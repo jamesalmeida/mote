@@ -32,6 +32,8 @@
 	<string>When you ask Mote about your reminders or to add one, it reads and adds to your reminders. They are only sent to the AI model when you ask about them.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

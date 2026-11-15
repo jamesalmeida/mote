@@ -16,7 +16,7 @@
 | M3 | Build | ✅ shipped; drawers in `2026.11.15.1` |
 | M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
-| M6 | Device tools | 🟡 calendar, reminders, timers and alarms; AlarmKit path unverified (simulator denies it); Live Activities not started |
+| M6 | Device tools | 🟡 calendar, reminders, timers and alarms (AlarmKit confirmed on a device), Live Activities (simulator; unshipped) |
 | M7 | Connections | 🟡 MCP over HTTP works; no data-bound components yet |
 | M8 | Accounts | ⏳ |
 
@@ -93,10 +93,24 @@ Feedback from the first real-device session (2026-11-15): the orb changing shape
 - [x] **Drawers**: panel `style` = `sheet` | `drawerLeading` | `drawerTrailing` (`DrawerOverlay`); half-width on an open Duo
 - [x] **Timers and alarms**: `AlarmCenter` schedules a fixed-date AlarmKit alarm (alert only, so no Live Activity or widget target is needed); falls back to a local notification when alarms are refused. Tools `start_timer`, `set_alarm`, `get_timers_and_alarms`, `cancel_timer_or_alarm`; list source `alarms.all`; countdown under the resting orb
 - [x] 51 backend tests, 32 Swift tests
-- [ ] **Not verified: AlarmKit itself.** The iOS 27.2 simulator answers the permission request with an immediate denial (no prompt is shown), so only the notification fallback has run. First thing to check on a device: the permission prompt, and that a timer rings with the app closed
+- [x] AlarmKit confirmed on a device by James (2026-11-15). The iOS 27.2 simulator still answers the permission request with an immediate denial, so only the notification fallback runs there
 - [ ] **Not verified by ear:** the neural voice. Audio was confirmed by level metering at the mixer (peak ~0.8) and by playback length, not by listening
 - [ ] Not verified on a device: the level-driven orb motion, listen → speak → listen with the new audio engine, a route change mid-reply
-- [ ] No repeating alarms, no pausing a timer, no Live Activity for a running timer
+- [ ] No repeating alarms, no pausing a timer
+
+## Live Activities (unshipped; on `main`)
+
+James confirmed on build `2026.11.15.1` (2026-11-15): the timer rings through AlarmKit on a real phone, the voice is good enough for now, captions and drawers work. He asked for Live Activities next.
+
+- [x] Widget extension target `MoteWidgets` (`com.gsv.mote.widgets`), sharing `Shared/MoteActivityAttributes.swift` with the app; `NSSupportsLiveActivities`
+- [x] One activity shape: title, optional second line, SF Symbol, and either a countdown or a percentage. Lock screen, Dynamic Island compact / minimal / expanded
+- [x] Timers get one automatically (`AlarmCenter` → `LiveActivityCenter.showTimer`); ended on cancel, on the next refresh after ringing, and by `TimerStoppedIntent` when Stop is tapped on a ringing AlarmKit timer
+- [x] Asked-for activities: tools `set_live_activity` (create or merge-update by key), `end_live_activity`, `get_live_activities`; three at once; eight-hour ceiling
+- [x] Verified in the simulator (iPhone 18 Pro): compact and expanded island, lock screen, the system's first-time allow prompt, update in place, a countdown to a clock time, a timer finishing with the app in the background
+- [x] 42 Swift tests
+- [ ] **Not verified: `TimerStoppedIntent`** (needs AlarmKit, which the simulator refuses). If it doesn't run, a finished timer's activity shows "Done" until Mote is next opened
+- [ ] Not verified: the percentage layout by eye, iPad lock screen, StandBy
+- [ ] An activity can't update itself: no push token, so nothing changes unless the person tells Mote while it is open. Following a delivery or a score needs ActivityKit push from the server
 
 ## M6 — Device tools (started)
 
@@ -107,7 +121,7 @@ Feedback from the first real-device session (2026-11-15): the orb changing shape
 - [x] Each turn carries the phone's local date, time and UTC offset
 - [x] Verified in the simulator: both permission prompts, creating and reading back an event and a reminder, the generated panel, ticking a reminder off
 - [ ] Changing or deleting events; reminder lists other than the default
-- [x] Timers and alarms (see "After build .3"); [ ] Live Activities (needs a widget extension target)
+- [x] Timers and alarms; [x] Live Activities (see above)
 - [ ] The app must be open for a phone request to be answered; there is no background path
 
 ## M7 — Connections (started)

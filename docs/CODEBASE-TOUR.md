@@ -41,6 +41,9 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/StreamedAudioPlayer.swift` | Plays PCM as it arrives (`AVAudioEngine`); `drain()` reads the player clock instead of trusting callbacks. |
 | `Mote/Services/PCMChunker.swift`, `AudioLevel.swift` | Bytes → samples across chunk boundaries; loudness as 0...1 for the orb. |
 | `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. |
+| `Mote/Services/LiveActivityCenter.swift` | Starts, updates and ends Live Activities by key; the rules for what the model may ask for; `TimerStoppedIntent`. |
+| `Shared/MoteActivityAttributes.swift` | The one Live Activity shape, compiled into the app and the widget. Changing it changes both. |
+| `MoteWidgets/` | The widget extension (`com.gsv.mote.widgets`): lock screen and Dynamic Island layouts. Takes its version and build number from the project-level settings. |
 | `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
 | `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit. Access requested on first use. |
 | `Mote/Services/PhoneBridge.swift` | Watches the server's request queue and runs each request once through `PhoneTools`. |
@@ -100,6 +103,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - Live queries return JSON **strings**, decoded with `JSONDecoder`, to stay clear of ConvexMobile's number encoding.
 - Undo batches come from `nextBatch`, never `Date.now()` alone: two changes in one millisecond would undo together (a test covers this).
 - Never give the chat model a provider's built-in (provider-executed) tool. Its record in the thread is not portable: the next turn on another provider fails with "item not found". Wrap it as an ordinary tool, as `search.ts` does.
+- `agent-device screenshot` does not capture the Dynamic Island; the T3 `device_screenshot` tool does. Reinstalling the app ends its Live Activities.
+- In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
 - The iOS simulator denies AlarmKit permission instantly without showing a prompt, so only the notification fallback runs there.
 - Drive `agent-device` from the repo directory; from another directory it reports the simulator as owned by a different workspace.
 - A phone request is only answered while the app is open; the tool waits up to 30 s (long enough for a permission prompt) and then tells the model the phone didn't answer.

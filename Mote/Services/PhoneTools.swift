@@ -2,7 +2,7 @@ import EventKit
 import Foundation
 
 /// What Mote can do on the phone itself: read and add calendar events and
-/// reminders, and set timers and alarms. The model can only name one of these tools and pass arguments;
+/// reminders, set timers and alarms, and keep Live Activities on the lock screen. The model can only name one of these tools and pass arguments;
 /// everything that touches the person's data is native code here.
 ///
 /// Access is requested the first time a tool needs it, never at launch.
@@ -81,6 +81,12 @@ final class PhoneTools {
                 throw Failure.badRequest("alarms.cancel needs the id from the list of timers and alarms.")
             }
             return Self.json(try AlarmCenter.shared.cancel(id: id))
+        case "activity.set":
+            return try await LiveActivityCenter.shared.set(arguments)
+        case "activity.end":
+            return try await LiveActivityCenter.shared.end(arguments)
+        case "activity.list":
+            return LiveActivityCenter.shared.list()
         default:
             throw Failure.unknownTool(tool)
         }
@@ -256,7 +262,7 @@ final class PhoneTools {
     }
 
     /// Local time with its UTC offset, so the model reads times the way the person lives them.
-    private static func timestamp(_ date: Date) -> String {
+    static func timestamp(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         formatter.timeZone = .current

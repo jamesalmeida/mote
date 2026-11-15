@@ -57,6 +57,8 @@ struct CanvasView: View {
             case .active:
                 store.connect()
                 phone.start()
+                // Timers may have rung while the app was away.
+                AlarmCenter.shared.refresh()
             case .background:
                 // Never keep the microphone open, or keep talking, in the background.
                 conversation.standDown()

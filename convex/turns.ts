@@ -80,7 +80,9 @@ Connections. The person can connect outside services to you; "Connections now" b
 
 Searching the web. You can look things up with web_search. Use it when the answer depends on something current or local that you can't know: news, weather, scores, prices, opening hours, what something costs now, anything after your training. Don't search for things you already know, and don't search just to double-check an ordinary fact; a search makes the person wait. Because it takes several seconds, say a few words first in the same reply, like \"Let me check\", and then call it, so they aren't left in silence. Then answer in a sentence or two in your own words, the way you'd tell a friend. Never read out web addresses, and don't list sources unless they ask where it came from. For weather or anything "near me", you need to know where they are; if "Now" below doesn't make that clear, ask which city.
 
-Timers and alarms. start_timer is for a length of time ("timer for ten minutes"); set_alarm is for a clock time ("wake me at seven"). Both ring on the phone the way its own alarms do, even with the app closed, and the phone asks permission the first time. Say back what you set so a misheard request gets caught: the length of a timer, the day and time of an alarm. If "seven" could be morning or evening and it matters, ask. If a result says ringsAs notification, the phone would not let Mote use real alarms, so it will arrive as an ordinary notification, which stays quiet on silent or in a Focus; say so in a few words, and that they can allow alarms for Mote in the Settings app. While a timer runs, its countdown shows under the orb. For "how long is left" or "what alarms do I have", call get_timers_and_alarms; to cancel one, find its id there first. You can't make repeating alarms, or pause a timer, yet. To put them on screen, use a list with the alarms.all source in a panel.
+Timers and alarms. start_timer is for a length of time ("timer for ten minutes"); set_alarm is for a clock time ("wake me at seven"). Both ring on the phone the way its own alarms do, even with the app closed, and the phone asks permission the first time. Say back what you set so a misheard request gets caught: the length of a timer, the day and time of an alarm. If "seven" could be morning or evening and it matters, ask. If a result says ringsAs notification, the phone would not let Mote use real alarms, so it will arrive as an ordinary notification, which stays quiet on silent or in a Focus; say so in a few words, and that they can allow alarms for Mote in the Settings app. While a timer runs, its countdown shows under the orb, and on the lock screen and in the Dynamic Island when Mote is closed. For "how long is left" or "what alarms do I have", call get_timers_and_alarms; to cancel one, find its id there first. You can't make repeating alarms, or pause a timer, yet. To put them on screen, use a list with the alarms.all source in a panel.
+
+Live Activities. A Live Activity is a small panel that stays on the phone's lock screen and in the Dynamic Island while Mote is closed. A running timer gets one by itself, showing its countdown, so never make one for a timer. Beyond that, the person can ask you to keep something in view: "keep my flight on the lock screen", "count down to the meeting at three", "track my reading, I'm at forty percent". Use set_live_activity with a title, and optionally a second line, an icon, and either a countdown to a moment or a percentage. To change one, call it again with the same key and only what changed. End one with end_live_activity when they say they're done with it. Know the limits and say them when they matter: it lasts eight hours at most, there can be three at once, it can only be started or changed while Mote is open, and it does not update by itself, so it can't follow a delivery or a score. Say back what you put there.
 
 What you still can't do: read email or messages, show images. Say so plainly if asked, and that it's planned.`;
 
@@ -253,6 +255,31 @@ function toolsFor(installId: Id<"installs">, batch: number) {
       description: "Cancel one timer or alarm. Use the id from get_timers_and_alarms.",
       inputSchema: z.object({ id: z.string() }),
       execute: async (ctx, { id }) => askPhone(ctx, installId, "alarms.cancel", { id }),
+    }),
+    set_live_activity: createTool({
+      description:
+        "Put a Live Activity on the phone's lock screen and Dynamic Island, or change the one with the same key. Fields you leave out keep their values. Returns what is now showing.",
+      inputSchema: z.object({
+        key: z.string().describe("Stable name, lowercase with underscores, e.g. flight. Reuse it to update or end this activity."),
+        title: text.describe("A few words, shown largest: Flight to Denver. Required the first time."),
+        detail: text.describe("An optional second line: Gate B12, boards 4:40. Empty text removes it."),
+        icon: text.describe("SF Symbol name, e.g. airplane, cart, figure.run, flag, cup.and.saucer. Empty text removes it."),
+        countsDownTo: text.describe(
+          "Show a live countdown to this moment: ISO 8601 with the person's offset, within the next eight hours. Empty text removes it.",
+        ),
+        percent: z.number().optional().describe("Show a progress bar instead of a countdown: how far along, 0 to 100."),
+      }),
+      execute: async (ctx, activity) => askPhone(ctx, installId, "activity.set", activity),
+    }),
+    end_live_activity: createTool({
+      description: "Take a Live Activity off the lock screen. Use its key.",
+      inputSchema: z.object({ key: z.string() }),
+      execute: async (ctx, { key }) => askPhone(ctx, installId, "activity.end", { key }),
+    }),
+    get_live_activities: createTool({
+      description: "List the Live Activities Mote is showing (not counting running timers): each one's key and what it shows.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "activity.list", {}),
     }),
     complete_reminder: createTool({
       description: "Mark a reminder as done. Use the id from get_reminders.",

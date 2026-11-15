@@ -144,6 +144,9 @@ final class AlarmCenter: NSObject, UNUserNotificationCenterDelegate {
         }
         entries.append(entry)
         refresh()
+        if entry.kind == .timer {
+            await LiveActivityCenter.shared.showTimer(id: entry.id, title: entry.title, startsAt: .now, endsAt: entry.firesAt)
+        }
         return entry
     }
 
@@ -156,7 +159,12 @@ final class AlarmCenter: NSObject, UNUserNotificationCenterDelegate {
         do {
             _ = try await AlarmManager.shared.schedule(
                 id: entry.id,
-                configuration: .alarm(schedule: .fixed(entry.firesAt), attributes: attributes)
+                configuration: .alarm(
+                    schedule: .fixed(entry.firesAt),
+                    attributes: attributes,
+                    // Stopping a ringing timer also clears its countdown from the lock screen.
+                    stopIntent: entry.kind == .timer ? TimerStoppedIntent(timerID: entry.id) : nil
+                )
             )
         } catch AlarmManager.AlarmError.maximumLimitReached {
             throw Failure.tooMany
@@ -210,6 +218,9 @@ final class AlarmCenter: NSObject, UNUserNotificationCenterDelegate {
         if let data = try? JSONEncoder().encode(entries) {
             UserDefaults.standard.set(data, forKey: Self.storageKey)
         }
+        // A timer that has rung or been cancelled shouldn't keep a countdown showing.
+        let running = Set(entries.filter { $0.kind == .timer }.map(\.id))
+        Task { await LiveActivityCenter.shared.endTimers(except: running) }
         sweep?.cancel()
         guard let next = entries.first else { return }
         sweep = Task { [weak self] in

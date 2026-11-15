@@ -2,6 +2,12 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- Live Activities. A running timer now shows its countdown on the lock screen and in the Dynamic Island, with Mote closed. Tapping Stop on a ringing timer clears it
+- Ask for a Live Activity of your own: "keep my flight to Denver on my lock screen, gate B12, counting down to boarding at 11:15", or "track my reading, I'm at forty percent". Say "the gate changed to D7" to update it and "take the flight off my lock screen" to end it
+- Limits worth knowing: a Live Activity lasts eight hours at most, there can be three at once (plus timers), and it only changes when you tell Mote while the app is open
+
 ## 2026.11.15.1 — 2026-11-15
 
 - A natural voice. Replies are spoken by a neural voice instead of the phone's robotic one. Ask "what voices do you have?" and "switch to Cedar" to change it. If Mote can't reach its server, or you pick the built-in voice, the phone's own voice covers

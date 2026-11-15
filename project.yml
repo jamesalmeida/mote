@@ -45,6 +45,8 @@ targets:
       - path: Mote
         excludes:
           - "**/.DS_Store"
+      # Shared with the widget extension, which draws what the app starts.
+      - path: Shared
     resources:
       - path: Mote/Resources/Assets.xcassets
       - path: Mote/Resources/RELEASE-NOTES.md
@@ -61,6 +63,7 @@ targets:
         CURRENT_PROJECT_VERSION: "2026.11.15.1"
         MARKETING_VERSION: "1.0"
     dependencies:
+      - target: MoteWidgets
       - package: GSVKit
         product: GSVAbout
       - package: GSVKit
@@ -92,8 +95,34 @@ targets:
         NSMicrophoneUsageDescription: Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.
         NSCalendarsFullAccessUsageDescription: When you ask Mote about your schedule or to add an event, it reads and adds to your calendar. Events are only sent to the AI model when you ask about them.
         NSRemindersFullAccessUsageDescription: When you ask Mote about your reminders or to add one, it reads and adds to your reminders. They are only sent to the AI model when you ask about them.
+        NSSupportsLiveActivities: true
         NSAlarmKitUsageDescription: Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.
         NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
+
+  # Draws Live Activities (a running timer, or one the person asked for) on
+  # the lock screen and in the Dynamic Island. Takes its version and build
+  # number from the project settings above, so they always match the app's.
+  MoteWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MoteWidgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gsv.mote.widgets
+        PRODUCT_NAME: MoteWidgets
+        INFOPLIST_FILE: MoteWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        SKIP_INSTALL: YES
+    info:
+      path: MoteWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Mote
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
   MoteTests:
     type: bundle.unit-test
