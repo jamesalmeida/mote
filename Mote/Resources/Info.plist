@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

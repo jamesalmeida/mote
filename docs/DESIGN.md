@@ -64,8 +64,8 @@ Model tools (first set): `add_component`, `update_component`, `remove_component`
 
 | Table | Holds |
 |-------|-------|
-| `users` | Identity. Anonymous per-install first; Sign in with Apple later, when the user asks to keep or move their Mote. |
-| `messages` | Every turn: role, text, provider and model used, tool calls. Saved from the first word, shown only when asked for. |
+| `installs` | Identity. Anonymous per-install first (Keychain secret, stored hashed); also holds the chosen model. Sign in with Apple later, when the user asks to keep or move their Mote. |
+| agent component thread | Every turn: role, text, model used, tool calls. Saved from the first word, shown only when asked for. (Lives in the agent component's tables, keyed by `installs.threadId`, instead of a hand-rolled `messages` table.) |
 | `components` | The user's UI tree, one row per component. |
 | `layoutOps` | Append-only log of UI changes, for undo and reset. |
 | `settings` | Built-in and user-added settings: key, type, value, label. Built-ins exist with no UI until requested. |
@@ -76,7 +76,8 @@ Model tools (first set): `add_component`, `update_component`, `remove_component`
 
 Keys are Convex environment variables: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `GOOGLE_API_KEY`, `TYPESAFE_API_KEY` (Jev).
 
-- **One internal message and tool format, one adapter per provider** (Anthropic, OpenAI, xAI, Google). Switching models never changes the tools or the stored history.
+- **One internal message and tool format, one adapter per provider** (Anthropic, OpenAI, xAI, Google). Switching models never changes the tools or the stored history. Implemented with Convex's agent component (threads + messages) over the AI SDK's provider packages, as the Convex guidelines require for durable LLM conversations.
+- Models are addressed as `provider:model`. The default is `anthropic:claude-opus-5-5` at low effort. A small tested catalog (`convex/models.ts`) is what the person can switch between by voice today.
 - **Which model answers is a built-in setting**, so comparing providers is itself something you ask the orb for ("let me pick the model").
 - **Jev makes the cheap, fast calls** before the expensive model runs: what kind of request this is, which tools to load, whether to ask a clarifying question. Same pattern as Memex's tag suggestions (`@typesafe-ai/sdk`, System One).
 
@@ -115,5 +116,4 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 - Vocabulary v1: exact prop schema per component type, and how slots resolve collisions.
 - How the model sees the current layout cheaply on every turn (cached prefix vs. `list_components` tool).
 - Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate).
-- Whether anonymous identity is a Keychain-held device key or a Convex-issued install token.
 - Dark mode: the canvas follows the system today; making it a built-in setting is the obvious first "change how you look" request.

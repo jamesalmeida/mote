@@ -81,6 +81,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.
+        NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
 
 schemes:
   Mote:

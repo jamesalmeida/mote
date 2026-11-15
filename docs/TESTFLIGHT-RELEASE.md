@@ -30,7 +30,7 @@ bash scripts/archive-testflight.sh --confirm        # archive → upload
 
 ### Rules (agents)
 
-- **Announce + explicit approval before every `--confirm`**
+- **Announce + explicit approval before every `--confirm`** — a commit or push is not approval. Uploads are batched (daily limit); ask once enough commits have accumulated.
 - Refuse dirty binary-affecting paths (`ALLOW_DIRTY_DEPLOY=1` to override)
 - **Never bumps** — committed `YYYY.MM.DD.N` wins (`manageAppVersionAndBuildNumber=false`)
 - Archives in `build/testflight/` (gitignored)

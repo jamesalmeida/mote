@@ -2,7 +2,7 @@
 
 **What user context exists, where it lives, how it reaches AI / features.**
 
-_Last updated: 2026-11-14 — nothing below is built yet; this is the M2+ plan so the first prompt assembler has a home._
+_Last updated: 2026-11-14 — the turn model and its thread are built; Jev triage, layout and connector context are still plan._
 
 ---
 
@@ -10,7 +10,7 @@ _Last updated: 2026-11-14 — nothing below is built yet; this is the M2+ plan s
 
 | Consumer | Where built | Entry |
 |---|---|---|
-| Turn model (any provider) | Convex action | planned `turns` module |
+| Turn model (any provider) | Convex action | `convex/turns.ts` (`send`) — system prompt in `INSTRUCTIONS` |
 | Jev triage | Convex action, before the turn model | planned |
 | Realtime voice session | provider session configured by Convex | planned (M5) |
 
@@ -34,7 +34,8 @@ _Last updated: 2026-11-14 — nothing below is built yet; this is the M2+ plan s
 | Capability registry (what this build can do) | compiled in, reported to Convex | stable system prefix |
 | Component vocabulary + tool definitions | Convex code | stable system prefix |
 | Current layout | `components` | compact summary each turn |
-| Recent conversation | `messages` | rolling window |
+| Recent conversation | agent component thread | the component's default recent-message window |
+| Which model is answering | `installs.model` | one line appended to the system prompt |
 | Settings (incl. the character's name) | `settings` | short block |
 | Connector / device data | fetched by tool call | only when a tool returns it |
 

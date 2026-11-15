@@ -7,8 +7,9 @@ import ThinkingOrbsKit
 /// the one element that can never be removed, and a long press on it always
 /// opens Safe Mode, so a user can't talk themselves into a dead end.
 struct CanvasView: View {
-    @State private var phase: OrbPhase = .idle
+    @State private var conversation = Conversation()
     @State private var showsSafeMode = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -20,8 +21,20 @@ struct CanvasView: View {
             }
         }
         .sheet(isPresented: $showsSafeMode) {
-            SafeModeView()
+            SafeModeView(conversation: conversation)
         }
+        .onChange(of: scenePhase) { _, newPhase in
+            // Never keep the microphone open, or keep talking, in the background.
+            if newPhase != .active { conversation.standDown() }
+        }
+        #if DEBUG
+        .task {
+            // Simulator hook: `-moteDebugSay "hello"` runs one turn without the mic.
+            if let text = UserDefaults.standard.string(forKey: "moteDebugSay"), !text.isEmpty {
+                conversation.debugSay(text)
+            }
+        }
+        #endif
     }
 
     /// The orb takes about 42% of the shorter edge it sits in: 168 pt on an
@@ -32,19 +45,18 @@ struct CanvasView: View {
     }
 
     private func orb(size: CGFloat) -> some View {
-        ThinkingOrb(state: phase.orbState, displaySize: size)
+        ThinkingOrb(state: conversation.phase.orbState, displaySize: size)
             .contentShape(Circle())
             .onTapGesture {
-                // No voice yet: a tap steps through the phases so the
-                // feedback states can be judged on a real device.
-                phase = phase.next
+                conversation.orbTapped()
             }
             .onLongPressGesture(minimumDuration: 0.6) {
                 showsSafeMode = true
             }
-            .sensoryFeedback(.selection, trigger: phase)
+            .sensoryFeedback(.selection, trigger: conversation.phase)
             .accessibilityElement()
-            .accessibilityLabel(phase.accessibilityLabel)
+            .accessibilityLabel(conversation.phase.accessibilityLabel)
+            .accessibilityHint(conversation.phase.accessibilityHint)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(named: "Open Safe Mode") {
                 showsSafeMode = true

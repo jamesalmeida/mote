@@ -53,7 +53,9 @@ mote/
 ├── Mote.xcodeproj          # generated; committed
 ├── Mote/
 │   ├── App/                # MoteApp
-│   ├── Features/Canvas/    # CanvasView, OrbPhase
+│   ├── Features/Canvas/    # CanvasView, OrbPhase, FoldAwareCenter
+│   ├── Features/Conversation/ # Conversation (voice loop)
+│   ├── Services/           # SpeechListener, SpeechVoice, MoteBackend, InstallIdentity, ConvexConfig
 │   ├── Features/SafeMode/  # SafeModeView (GSVBuildSection)
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
 ├── convex/                 # backend functions; `_generated/` is committed
@@ -82,6 +84,8 @@ mote/
 npm install
 npx convex dev --once     # push to dev
 npx convex run health:ping
+npx convex run providers:listModels   # which models each key can use
+npx convex run turns:send '{"installToken":"<32+ chars>","text":"hi","model":"xai"}'
 npx convex env list       # names only
 npx convex deploy         # push to prod (needed before a TestFlight build uses new backend code)
 ```
@@ -99,7 +103,7 @@ Provider keys live only in Convex env. Never put them in the iOS binary, `.env.l
 
 ## TestFlight releases (agent-runnable)
 
-`bash scripts/archive-testflight.sh --confirm` ships the committed build to TestFlight (archive → cloud-signed export → upload; needs network). **Commit & push ⇒ TestFlight** for all GSV iOS apps (bump build, update release notes if any, push, then `--confirm`) unless James says not to ship. Other uploads still need clear approval — burns the build number at Apple. `--archive-only` rehearses without uploading.
+`bash scripts/archive-testflight.sh --confirm` ships the committed build to TestFlight (archive → cloud-signed export → upload; needs network). **Never run `--confirm` unless James asked for that upload or approved it.** Committing and pushing does **not** imply an upload: there is a daily upload limit, so commits are batched until there is enough worth sending. When work is ready, say what has accumulated since the last build and ask. `--archive-only` rehearses without uploading and needs no approval. (James, 2026-11-14. This overrides the "Commit & push ⇒ TestFlight" wording in `template-ios-docs`.)
 
 Setup: ASC Admin API key → `~/.appstoreconnect/private_keys/`; `MOTE_ASC_KEY_ID` / `_ASC_ISSUER_ID` in `.env.local`. Full recipe: **`docs/TESTFLIGHT-RELEASE.md`**.
 

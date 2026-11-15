@@ -16,10 +16,12 @@
 
 ## Known debt
 
-- [ ] No per-user rate limit or spend cap (required before any external tester).
+- [ ] Rate limits exist (20 turns/min per install, 600/hour global) but there is no dollar spend cap, and anyone who extracts the deployment URL can mint installs. Needs App Attest or sign-in before external testers.
 - [ ] Anonymous identity only; losing the install loses the Mote until M8.
 - [ ] Provider keys are shared app-wide; no bring-your-own-key.
 - [ ] Layout sent to the model in full each turn; needs a summary once trees get large.
+- [ ] Replies are not streamed: the app waits for the whole answer before speaking. Sentence-level streaming would cut time-to-first-word.
+- [ ] Thread context is whatever the agent component's default window includes; no summarisation of long histories yet.
 - [ ] gsv-ios-kit pinned by revision instead of a tag.
 
 ---

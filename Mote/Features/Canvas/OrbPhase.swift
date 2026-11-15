@@ -27,9 +27,13 @@ enum OrbPhase: CaseIterable {
         }
     }
 
-    /// Placeholder until the voice loop drives phases for real.
-    var next: OrbPhase {
-        let all = OrbPhase.allCases
-        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    /// What a tap does in this phase.
+    var accessibilityHint: String {
+        switch self {
+        case .idle: return "Starts listening"
+        case .listening: return "Sends what you said"
+        case .thinking: return "Cancels"
+        case .speaking: return "Interrupts and listens"
+        }
     }
 }

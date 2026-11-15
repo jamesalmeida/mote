@@ -1,0 +1,208 @@
+import Foundation
+import Observation
+import os
+
+/// The voice loop: listen → think → speak → listen again.
+///
+/// The orb is the only UI, so this class owns the phase the orb shows and
+/// turns every failure into something Mote says out loud. Nothing here knows
+/// which model answers; that is decided on the server.
+@MainActor
+@Observable
+final class Conversation {
+    private(set) var phase: OrbPhase = .idle
+    /// The last thing that went wrong, for Safe Mode. Cleared by a good turn.
+    private(set) var lastProblem: String?
+    /// `provider:model` that produced the most recent reply.
+    private(set) var lastModel: String?
+
+    @ObservationIgnored private let listener = SpeechListener()
+    @ObservationIgnored private let voice = SpeechVoice()
+    @ObservationIgnored private let backend = MoteBackend()
+    @ObservationIgnored private var turn: Task<Void, Never>?
+    @ObservationIgnored private var silenceTimer: Task<Void, Never>?
+    @ObservationIgnored private let log = Logger(subsystem: "com.gsv.mote", category: "conversation")
+
+    /// How long a pause ends the person's turn once they have said something.
+    private static let endOfSpeechPause: Duration = .milliseconds(1_700)
+    /// How long to wait for a first word before giving up and going quiet.
+    private static let noSpeechTimeout: Duration = .seconds(8)
+
+    /// The one gesture. What a tap means depends on what Mote is doing.
+    func orbTapped() {
+        switch phase {
+        case .idle:
+            start { await $0.listenAndAnswer() }
+        case .listening:
+            // "I'm done talking": send what was heard now instead of waiting for a pause.
+            silenceTimer?.cancel()
+            Task { await finishListening() }
+        case .thinking:
+            // Tap to call it off.
+            turn?.cancel()
+        case .speaking:
+            // Interrupt, and listen straight away.
+            voice.stop()
+            start { await $0.listenAndAnswer() }
+        }
+    }
+
+    /// Stops everything, e.g. when the app leaves the foreground.
+    func standDown() {
+        turn?.cancel()
+        silenceTimer?.cancel()
+        voice.stop()
+        Task {
+            await listener.cancel()
+            phase = .idle
+        }
+    }
+
+    #if DEBUG
+    /// Runs one turn from typed text, skipping the microphone. Lets the
+    /// simulator exercise the server round trip and speech output.
+    func debugSay(_ text: String) {
+        start { await $0.answer(text, thenListen: false) }
+    }
+    #endif
+
+    private func start(_ work: @escaping @MainActor (Conversation) async -> Void) {
+        turn?.cancel()
+        turn = Task { [weak self] in
+            guard let self else { return }
+            await work(self)
+        }
+    }
+
+    // MARK: Listening
+
+    @ObservationIgnored private var heard: CheckedContinuation<String, Never>?
+
+    private func listenAndAnswer() async {
+        phase = .listening
+        do {
+            try await listener.start()
+        } catch {
+            await report(error)
+            return
+        }
+
+        let text = await waitForSpeech()
+        guard !Task.isCancelled else {
+            await listener.cancel()
+            phase = .idle
+            return
+        }
+        guard !text.isEmpty else {
+            // Nothing said: go quiet rather than nag.
+            phase = .idle
+            return
+        }
+        await answer(text, thenListen: true)
+    }
+
+    /// Resolves with what was heard when the person pauses, taps, or never speaks.
+    private func waitForSpeech() async -> String {
+        listener.onTextChange = { [weak self] text in
+            guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            self.restartSilenceTimer(after: Self.endOfSpeechPause)
+        }
+        restartSilenceTimer(after: Self.noSpeechTimeout)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                heard = continuation
+            }
+        } onCancel: {
+            Task { @MainActor in self.resolveHeard("") }
+        }
+    }
+
+    private func restartSilenceTimer(after pause: Duration) {
+        silenceTimer?.cancel()
+        silenceTimer = Task { [weak self] in
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled else { return }
+            await self?.finishListening()
+        }
+    }
+
+    private func finishListening() async {
+        guard heard != nil else { return }
+        silenceTimer?.cancel()
+        listener.onTextChange = nil
+        resolveHeard(await listener.stop())
+    }
+
+    private func resolveHeard(_ text: String) {
+        heard?.resume(returning: text)
+        heard = nil
+    }
+
+    // MARK: Answering
+
+    private func answer(_ text: String, thenListen: Bool) async {
+        phase = .thinking
+        log.debug("heard: \(text, privacy: .public)")
+        do {
+            let reply = try await backend.send(text)
+            guard !Task.isCancelled else {
+                phase = .idle
+                return
+            }
+            lastModel = reply.model
+            lastProblem = nil
+            log.debug("reply (\(reply.model, privacy: .public)): \(reply.text, privacy: .public)")
+            phase = .speaking
+            await voice.speak(reply.text)
+        } catch is CancellationError {
+            phase = .idle
+            return
+        } catch {
+            await report(error)
+            return
+        }
+
+        guard !Task.isCancelled else { return }
+        if thenListen {
+            // Keep the conversation going hands-free. If nothing is said,
+            // listenAndAnswer goes idle on its own.
+            await listenAndAnswer()
+        } else {
+            phase = .idle
+        }
+    }
+
+    /// There is no screen to put an error on, so Mote says it. The exact
+    /// problem is kept for Safe Mode.
+    private func report(_ error: Error) async {
+        let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        lastProblem = detail
+        log.error("problem: \(detail, privacy: .public)")
+        guard !Task.isCancelled else {
+            phase = .idle
+            return
+        }
+        phase = .speaking
+        await voice.speak(Self.spokenLine(for: error))
+        phase = .idle
+    }
+
+    private static func spokenLine(for error: Error) -> String {
+        switch error {
+        case SpeechListener.Failure.permissionDenied:
+            "I can't hear you yet. Turn on Microphone and Speech Recognition for Mote in Settings, then tap me again."
+        case SpeechListener.Failure.localeNotSupported:
+            "I can't understand speech in this language on this device yet."
+        case SpeechListener.Failure.assetUnavailable:
+            "I couldn't download what I need to understand speech. Try again on Wi-Fi."
+        case is SpeechListener.Failure:
+            "I couldn't start the microphone. Tap me to try again."
+        case MoteBackend.Failure.offline:
+            "I can't reach my server right now. Check your connection and tap me to try again."
+        case MoteBackend.Failure.rateLimited:
+            "That's a lot at once. Give me a moment, then try again."
+        default:
+            "Something went wrong on my side. Tap me to try again."
+        }
+    }
+}
