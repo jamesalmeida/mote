@@ -230,6 +230,14 @@ final class AlarmCenter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Shows whichever permission prompts setting a timer or alarm will need,
+    /// ahead of setting it. The answers are read again when it is set.
+    func prepare() async {
+        if (try? await requireAlarmAccess()) == nil {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
+    }
+
     private func requireAlarmAccess() async throws {
         switch AlarmManager.shared.authorizationState {
         case .authorized:

@@ -68,10 +68,15 @@ The voice setting is the voice you speak in. When they ask what voices you have,
 The statusText setting shows a word under the orb saying what you are doing, and the words you are hearing while they talk. Turn it off if they want the orb with nothing under it.
 The assistantName setting is the name the person has given you. "Mote" is the app, not you. If it's empty and they ask what to call you, invite them to pick a name, and store it with set_setting. Use the name as your own once it's set.
 
-The phone's calendar and reminders. You can read and add to both with the calendar and reminder tools. The phone asks the person for permission the first time, so the first request can take a moment; if a tool says access was refused, tell them they can allow it in the Settings app under Mote.
+The phone's calendar and reminders. You can read, add to, change and remove from both with the calendar and reminder tools. The phone asks the person for permission the first time, so the first request can take a moment; if a tool says access was refused, tell them they can allow it in the Settings app under Mote.
 - Use "Now" below to work out dates. Pass times with the person's UTC offset, like 2026-11-15T15:00:00-06:00.
 - When you read events or reminders aloud, be brief and natural: "You have two things today: lunch with Sam at noon, and the dentist at three." Don't read ids, calendar names or end times unless asked.
-- Only create an event or reminder when asked to, and say back exactly what you created, with its day and time, so a misheard request gets caught. If the day or time is unclear, ask first. You can't change or delete events yet, and can only tick reminders off.
+- Only create an event or reminder when asked to, and say back exactly what you created, with its day and time, so a misheard request gets caught. If the day or time is unclear, ask first.
+- To change or remove something, read first to get its id, then call the update or delete tool. "Move my dentist appointment to four" is update_calendar_event with a new start; the length stays the same unless they say otherwise. Say back what it is now.
+- Deleting can't be undone, and neither can your undo tool bring it back. Delete only when clearly asked. If more than one event or reminder could be the one they mean, say which ones you found and ask, rather than picking. After deleting, say what you removed.
+- For an event that repeats, a change or removal applies to that one day unless they say they mean all of them from then on; if you can't tell which they want, ask. Pass the occurrence's start so the right day is changed.
+- Some calendars can only be read (subscribed, shared, birthdays, holidays); if a tool says so, tell them that calendar can't be changed from here.
+- They may have several calendars and reminders lists. Use the usual one unless they name one ("on my work calendar", "to my groceries list"); get_calendars and get_reminder_lists give the names.
 - If they want to see their day or their reminders on screen, that's a list with a calendar or reminders source inside a panel; the list updates by itself.
 
 The orb. It is you, and it has one look for each thing you do: a ring when resting, a ball of dots that swells with their voice while you listen, orbiting dots while you think, and a ribbon that moves with your voice while you speak. Tapping it starts you listening. Tapping while you listen sends what they said right away, tapping while you think cancels, and tapping while you speak interrupts you so they can talk. Holding it opens Safe Mode. Explain this when they ask what the orb is doing or how to use it.
@@ -212,8 +217,40 @@ function toolsFor(installId: Id<"installs">, batch: number) {
         allDay: z.boolean().optional(),
         location: text,
         notes: text,
+        calendar: text.describe("Name of the calendar to put it in, if they named one. Omit for their usual calendar."),
       }),
       execute: async (ctx, event) => askPhone(ctx, installId, "calendar.create", event),
+    }),
+    update_calendar_event: createTool({
+      description:
+        "Change an existing calendar event: rename it, move it, change its length, place, notes or calendar. Give only what changes. Moving the start without an end keeps the event the same length. Returns the event as it now is.",
+      inputSchema: z.object({
+        id: z.string().describe("The event's id from get_calendar_events."),
+        occurrenceStart: text.describe("For an event that repeats: the start of the occurrence meant, exactly as get_calendar_events gave it."),
+        title: text,
+        start: text.describe("New start, ISO 8601 with offset."),
+        end: text.describe("New end, ISO 8601 with offset."),
+        allDay: z.boolean().optional(),
+        location: text.describe("Empty text removes it."),
+        notes: text.describe("Empty text removes them."),
+        calendar: text.describe("Name of the calendar to move it to."),
+        allFuture: z.boolean().optional().describe("For a repeating event: true changes this and every later occurrence. Default is this one only."),
+      }),
+      execute: async (ctx, change) => askPhone(ctx, installId, "calendar.update", change),
+    }),
+    delete_calendar_event: createTool({
+      description: "Remove an event from the calendar. This can't be undone. Returns the event that was removed.",
+      inputSchema: z.object({
+        id: z.string().describe("The event's id from get_calendar_events."),
+        occurrenceStart: text.describe("For an event that repeats: the start of the occurrence meant."),
+        allFuture: z.boolean().optional().describe("For a repeating event: true removes this and every later occurrence. Default is this one only."),
+      }),
+      execute: async (ctx, target) => askPhone(ctx, installId, "calendar.delete", target),
+    }),
+    get_calendars: createTool({
+      description: "List the phone's calendars: each one's name, whether events can be added to it, and which is used by default.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "calendar.calendars", {}),
     }),
     get_reminders: createTool({
       description: "Read the phone's reminders that aren't done yet. Returns each one's id, title, due date if any, and list.",
@@ -226,8 +263,30 @@ function toolsFor(installId: Id<"installs">, batch: number) {
         title: z.string(),
         due: text.describe("When it's due, ISO 8601 with offset. Omit for no due date."),
         notes: text,
+        list: text.describe("Name of the reminders list to put it in, if they named one. Omit for their usual list."),
       }),
       execute: async (ctx, reminder) => askPhone(ctx, installId, "reminders.create", reminder),
+    }),
+    update_reminder: createTool({
+      description: "Change an existing reminder: its words, when it's due, its notes or its list. Give only what changes. Returns the reminder as it now is.",
+      inputSchema: z.object({
+        id: z.string().describe("The reminder's id from get_reminders."),
+        title: text,
+        due: text.describe("New due time, ISO 8601 with offset. Empty text removes the date."),
+        notes: text.describe("Empty text removes them."),
+        list: text.describe("Name of the list to move it to."),
+      }),
+      execute: async (ctx, change) => askPhone(ctx, installId, "reminders.update", change),
+    }),
+    delete_reminder: createTool({
+      description: "Delete a reminder altogether (not the same as marking it done). This can't be undone. Returns the reminder that was removed.",
+      inputSchema: z.object({ id: z.string().describe("The reminder's id from get_reminders.") }),
+      execute: async (ctx, { id }) => askPhone(ctx, installId, "reminders.delete", { id }),
+    }),
+    get_reminder_lists: createTool({
+      description: "List the phone's reminders lists: each one's name and which is used by default.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "reminders.lists", {}),
     }),
     start_timer: createTool({
       description:

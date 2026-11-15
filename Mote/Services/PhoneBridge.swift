@@ -20,6 +20,8 @@ final class PhoneBridge {
     private let backend = MoteBackend()
     private var watching: Task<Void, Never>?
     private var handled: Set<String> = []
+    /// What the server is still waiting on, as of its latest word.
+    private var stillWanted: Set<String> = []
     private let log = Logger(subsystem: "com.gsv.mote", category: "phone")
 
     /// Requests older than this were for a turn that has already given up.
@@ -43,6 +45,7 @@ final class PhoneBridge {
     }
 
     private func take(_ requests: [Request]) {
+        stillWanted = Set(requests.map(\.id))
         for request in requests where !handled.contains(request.id) {
             handled.insert(request.id)
             let age = Date().timeIntervalSince1970 - request.at / 1_000
@@ -56,6 +59,15 @@ final class PhoneBridge {
         let result: String
         do {
             let arguments = (try? JSONSerialization.jsonObject(with: Data(request.args.utf8))) as? [String: Any] ?? [:]
+            // A permission prompt can sit on screen for longer than the server
+            // waits. By then the model has been told the phone didn't answer,
+            // and may ask again; carrying this one out as well would do the
+            // thing twice. So ask for access first, then check it's still wanted.
+            try await PhoneTools.shared.prepare(tool: request.tool)
+            guard stillWanted.contains(request.id) else {
+                log.debug("\(request.tool, privacy: .public) → dropped, the server stopped waiting")
+                return
+            }
             let value = try await PhoneTools.shared.run(tool: request.tool, arguments: arguments)
             let data = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
             result = String(decoding: data, as: UTF8.self)

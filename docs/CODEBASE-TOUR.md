@@ -45,7 +45,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Shared/MoteActivityAttributes.swift` | The one Live Activity shape, compiled into the app and the widget. Changing it changes both. |
 | `MoteWidgets/` | The widget extension (`com.gsv.mote.widgets`): lock screen and Dynamic Island layouts. Takes its version and build number from the project-level settings. |
 | `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
-| `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit. Access requested on first use. |
+| `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit (read, add, change, delete), and the entry points for timers and Live Activities. Access requested on first use. |
 | `Mote/Services/PhoneBridge.swift` | Watches the server's request queue and runs each request once through `PhoneTools`. |
 | `Mote/Features/Panels/PhoneLists.swift` | Calendar and reminder rows, read straight from the phone. |
 | `Mote/Services/MoteBackend.swift` | HTTP to Convex: the streamed turn (`/turn`), and touch changes (setting, undo, clear). |
@@ -107,6 +107,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
 - The iOS simulator denies AlarmKit permission instantly without showing a prompt, so only the notification fallback runs there.
 - Drive `agent-device` from the repo directory; from another directory it reports the simulator as owned by a different workspace.
+- A phone tool must do its waiting (permission prompts) in `PhoneTools.prepare`, not in `run`: `PhoneBridge` checks the request is still wanted between the two, which is what stops a timed-out request from being carried out after the model has already retried it.
 - A phone request is only answered while the app is open; the tool waits up to 30 s (long enough for a permission prompt) and then tells the model the phone didn't answer.
 - `SlotsOverlay` rows must contain a `Spacer` when their center is empty: an empty view with `maxWidth: .infinity` takes no space, and the corner buttons collapse into the middle.
 - HTTP actions live on the `.convex.site` host, everything else on `.convex.cloud` (`ConvexConfig`).

@@ -107,7 +107,7 @@ James confirmed on build `2026.11.15.1` (2026-11-15): the timer rings through Al
 - [x] Timers get one automatically (`AlarmCenter` → `LiveActivityCenter.showTimer`); ended on cancel, on the next refresh after ringing, and by `TimerStoppedIntent` when Stop is tapped on a ringing AlarmKit timer
 - [x] Asked-for activities: tools `set_live_activity` (create or merge-update by key), `end_live_activity`, `get_live_activities`; three at once; eight-hour ceiling
 - [x] Verified in the simulator (iPhone 18 Pro): compact and expanded island, lock screen, the system's first-time allow prompt, update in place, a countdown to a clock time, a timer finishing with the app in the background
-- [x] 42 Swift tests
+- [x] 48 Swift tests
 - [ ] **Not verified: `TimerStoppedIntent`** (needs AlarmKit, which the simulator refuses). If it doesn't run, a finished timer's activity shows "Done" until Mote is next opened
 - [ ] Not verified: the percentage layout by eye, iPad lock screen, StandBy
 - [ ] An activity can't update itself: no push token, so nothing changes unless the person tells Mote while it is open. Following a delivery or a score needs ActivityKit push from the server
@@ -120,7 +120,8 @@ James confirmed on build `2026.11.15.1` (2026-11-15): the timer rings through Al
 - [x] List sources `calendar.today`, `calendar.upcoming`, `reminders.open`, drawn by the app straight from the phone
 - [x] Each turn carries the phone's local date, time and UTC offset
 - [x] Verified in the simulator: both permission prompts, creating and reading back an event and a reminder, the generated panel, ticking a reminder off
-- [ ] Changing or deleting events; reminder lists other than the default
+- [x] Changing, moving and deleting events (one occurrence or all future ones of a series) and reminders; choosing a calendar or reminders list by name; read-only calendars refused with a reason (unshipped, on `main`; verified in the simulator)
+- [x] A request the server stopped waiting for is no longer carried out late: `PhoneBridge` asks for access first, then checks the request is still pending. Before this, a permission prompt left up for more than 30 s produced duplicates on retry
 - [x] Timers and alarms; [x] Live Activities (see above)
 - [ ] The app must be open for a phone request to be answered; there is no background path
 

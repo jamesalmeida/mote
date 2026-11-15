@@ -71,7 +71,8 @@ export async function askPhone(
   await ctx.runMutation(internal.device.abandon, { id });
   return {
     ok: false,
-    error: "The phone didn't answer. Mote has to be open on the phone, and may be waiting on a permission prompt.",
+    error:
+      "The phone didn't answer in time, so this was not done. Mote has to be open on the phone, and may be waiting on a permission prompt; once they have answered it, try again.",
   };
 }
 

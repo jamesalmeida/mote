@@ -8,6 +8,10 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 - Ask for a Live Activity of your own: "keep my flight to Denver on my lock screen, gate B12, counting down to boarding at 11:15", or "track my reading, I'm at forty percent". Say "the gate changed to D7" to update it and "take the flight off my lock screen" to end it
 - Limits worth knowing: a Live Activity lasts eight hours at most, there can be three at once (plus timers), and it only changes when you tell Mote while the app is open
 
+- Calendar and reminders can now be changed, not just read and added to: "move my dentist appointment to 4:30", "rename it to checkup", "delete that", "push the floss reminder to six". For an event that repeats, the change applies to that one day unless you say all of them
+- Say which calendar or list: "add it to my work calendar", "put milk on my groceries list". Ask "what calendars do I have?"
+- Fixed: if a permission prompt was left unanswered for a while, the request could still go through after Mote had given up on it, so asking again made a duplicate
+
 ## 2026.11.15.1 — 2026-11-15
 
 - A natural voice. Replies are spoken by a neural voice instead of the phone's robotic one. Ask "what voices do you have?" and "switch to Cedar" to change it. If Mote can't reach its server, or you pick the built-in voice, the phone's own voice covers
