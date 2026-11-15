@@ -12,6 +12,7 @@ struct CanvasView: View {
     @State private var conversation: Conversation
     @State private var router = PanelRouter()
     @State private var showsSafeMode = false
+    @State private var fold: FoldDivision?
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -26,11 +27,12 @@ struct CanvasView: View {
             Color(.systemBackground)
                 .ignoresSafeArea()
 
-            FoldAwareCenter { side in
+            FoldAwareCenter(onFoldChange: { fold = $0 }) { side in
                 orb(size: Self.orbSize(for: side))
             }
 
             SlotsOverlay()
+                .environment(\.foldDivision, fold)
         }
         .sheet(item: $router.open) { route in
             PanelView(panelKey: route.key)
@@ -48,11 +50,16 @@ struct CanvasView: View {
         .environment(router)
         .preferredColorScheme(store.colorScheme)
         .onChange(of: scenePhase, initial: true) { _, newPhase in
-            if newPhase == .active {
+            switch newPhase {
+            case .active:
                 store.connect()
-            } else {
+            case .background:
                 // Never keep the microphone open, or keep talking, in the background.
                 conversation.standDown()
+            default:
+                // `.inactive` also covers the permission prompts on first use;
+                // standing down there would cancel the very turn that asked.
+                break
             }
         }
         #if DEBUG

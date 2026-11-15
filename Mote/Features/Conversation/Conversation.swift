@@ -72,7 +72,7 @@ final class Conversation {
         silenceTimer?.cancel()
         start { conversation in
             await conversation.listener.cancel()
-            await conversation.answer(text, thenListen: false)
+            await conversation.answer(text)
         }
     }
 
@@ -81,10 +81,15 @@ final class Conversation {
         if phase == .idle { orbTapped() }
     }
 
+    /// Replaces whatever Mote was doing with `work`. The old turn is cancelled
+    /// and allowed to finish unwinding first, so its cleanup can never land
+    /// after the new turn has started and leave the orb showing the wrong phase.
     private func start(_ work: @escaping @MainActor (Conversation) async -> Void) {
-        turn?.cancel()
+        let previous = turn
+        previous?.cancel()
         turn = Task { [weak self] in
-            guard let self else { return }
+            await previous?.value
+            guard let self, !Task.isCancelled else { return }
             await work(self)
         }
     }
@@ -93,27 +98,31 @@ final class Conversation {
 
     @ObservationIgnored private var heard: CheckedContinuation<String, Never>?
 
+    /// The hands-free loop: listen, answer, and keep going until the person
+    /// stops talking, turns hands-free off, or something goes wrong.
     private func listenAndAnswer() async {
-        phase = .listening
-        do {
-            try await listener.start()
-        } catch {
-            await report(error)
-            return
-        }
+        while !Task.isCancelled {
+            phase = .listening
+            do {
+                try await listener.start()
+            } catch {
+                await report(error)
+                return
+            }
 
-        let text = await waitForSpeech()
-        guard !Task.isCancelled else {
-            await listener.cancel()
-            phase = .idle
-            return
+            let text = await waitForSpeech()
+            guard !Task.isCancelled else {
+                await listener.cancel()
+                phase = .idle
+                return
+            }
+            guard !text.isEmpty else {
+                // Nothing said: go quiet rather than nag.
+                phase = .idle
+                return
+            }
+            guard await answer(text), settings.flag("handsFree", default: true) else { return }
         }
-        guard !text.isEmpty else {
-            // Nothing said: go quiet rather than nag.
-            phase = .idle
-            return
-        }
-        await answer(text, thenListen: true)
     }
 
     /// Resolves with what was heard when the person pauses, taps, or never speaks.
@@ -155,14 +164,17 @@ final class Conversation {
 
     // MARK: Answering
 
-    private func answer(_ text: String, thenListen: Bool) async {
+    /// Sends `text`, speaks the reply, and leaves Mote idle. Returns whether
+    /// the turn completed, so the hands-free loop knows whether to listen again.
+    @discardableResult
+    private func answer(_ text: String) async -> Bool {
         phase = .thinking
         log.debug("heard: \(text, privacy: .public)")
         do {
             let reply = try await backend.send(text)
             guard !Task.isCancelled else {
                 phase = .idle
-                return
+                return false
             }
             lastModel = reply.model
             lastProblem = nil
@@ -173,20 +185,13 @@ final class Conversation {
             }
         } catch is CancellationError {
             phase = .idle
-            return
+            return false
         } catch {
             await report(error)
-            return
+            return false
         }
-
-        guard !Task.isCancelled else { return }
-        if thenListen, settings.flag("handsFree", default: true) {
-            // Keep the conversation going hands-free. If nothing is said,
-            // listenAndAnswer goes idle on its own.
-            await listenAndAnswer()
-        } else {
-            phase = .idle
-        }
+        phase = .idle
+        return !Task.isCancelled
     }
 
     /// There is no screen to put an error on, so Mote says it. The exact

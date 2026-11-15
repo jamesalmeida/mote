@@ -5,6 +5,7 @@ import SwiftUI
 /// while the orb stays where it is.
 struct SlotsOverlay: View {
     @Environment(CanvasStore.self) private var store
+    @Environment(\.foldDivision) private var fold
 
     var body: some View {
         ZStack {
@@ -13,12 +14,21 @@ struct SlotsOverlay: View {
                 if !components.isEmpty {
                     stack(for: slot, components)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: slot.alignment)
+                        .padding(.leading, leadingInset(for: slot))
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    /// On a partly folded Duo held like a book, the centered top and bottom
+    /// slots sit beside the orb on the trailing page instead of across the
+    /// hinge. Corner and side slots stay at the real edges of the screen.
+    private func leadingInset(for slot: Slot) -> CGFloat {
+        guard let fold, fold.isBookFold, slot == .top || slot == .bottom else { return 0 }
+        return fold.frame.maxX
     }
 
     @ViewBuilder

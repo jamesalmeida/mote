@@ -1,48 +1,73 @@
 import SwiftUI
 
-/// Centers its content in the part of the screen the user can comfortably see.
+/// Where the screen is divided by an active iPhone Duo fold, if anywhere.
 ///
-/// On iPhone and iPad that is simply the middle. On iPhone Duo, when the
-/// device is partly folded the system reports the fold as an active
-/// "division" region; anything centered would sit across the hinge. In that
-/// case the content moves to one side of the fold: the trailing half for a
-/// book fold, the lower half for a table fold (same convention as Memex).
-///
-/// `side` gives the content the shorter edge of the area it was placed in, so
-/// it can size itself to the space (the orb scales up on iPad and Duo).
+/// On iPhone and iPad there is no fold. On iPhone Duo, when the device is
+/// partly folded the system reports the fold as an active "division" region;
+/// anything centered would sit across the hinge. The orb, and anything in the
+/// centered top and bottom slots, moves to one side of it: the trailing half
+/// for a book fold, the lower half for a table fold (same convention as Memex).
+struct FoldDivision: Equatable {
+    /// The fold, in the coordinate space of the full screen.
+    var frame: CGRect
+    /// The full screen it divides.
+    var bounds: CGRect
+
+    /// A book fold runs top to bottom; a table fold runs side to side.
+    var isBookFold: Bool { frame.height > frame.width }
+
+    /// The side of the fold that centered content should use.
+    var usableArea: CGRect {
+        if isBookFold {
+            return CGRect(x: frame.maxX, y: bounds.minY, width: bounds.maxX - frame.maxX, height: bounds.height)
+        }
+        return CGRect(x: bounds.minX, y: frame.maxY, width: bounds.width, height: bounds.maxY - frame.maxY)
+    }
+
+    /// The active fold strictly inside `geometry`, or nil when the screen is whole.
+    static func active(in geometry: GeometryProxy) -> FoldDivision? {
+        let bounds = CGRect(origin: .zero, size: geometry.size)
+        guard #available(iOS 27.1, *),
+              let region = geometry.reservedRegions(kind: .division).first(where: { $0.isActive })
+        else { return nil }
+
+        let fold = region.frame.intersection(bounds)
+        guard !fold.isNull, fold.width > 0, fold.height > 0 else { return nil }
+        let division = FoldDivision(frame: fold, bounds: bounds)
+        // A fold touching an edge isn't dividing this view.
+        if division.isBookFold {
+            guard fold.minX > bounds.minX, fold.maxX < bounds.maxX else { return nil }
+        } else {
+            guard fold.minY > bounds.minY, fold.maxY < bounds.maxY else { return nil }
+        }
+        return division
+    }
+}
+
+extension EnvironmentValues {
+    /// The active fold across the canvas, for views that center things.
+    @Entry var foldDivision: FoldDivision?
+}
+
+/// Centers its content on the physical screen, or on the usable side of an
+/// active fold. `side` gives the content the shorter edge of the area it was
+/// placed in, so it can size itself to the space (the orb scales up on iPad
+/// and Duo). Reports the fold it found through `onFoldChange`.
 struct FoldAwareCenter<Content: View>: View {
+    var onFoldChange: (FoldDivision?) -> Void = { _ in }
     @ViewBuilder var content: (_ side: CGFloat) -> Content
 
     var body: some View {
         GeometryReader { geometry in
-            let area = usableArea(in: geometry)
+            let fold = FoldDivision.active(in: geometry)
+            let area = fold?.usableArea ?? CGRect(origin: .zero, size: geometry.size)
             content(min(area.width, area.height))
                 .position(x: area.midX, y: area.midY)
+                .onChange(of: fold, initial: true) { _, fresh in onFoldChange(fresh) }
         }
         // Center on the physical screen, not the safe area: an open Duo keeps
         // its status items in a strip down one side, which would otherwise
         // push the orb visibly off-center.
         .ignoresSafeArea()
-    }
-
-    private func usableArea(in geometry: GeometryProxy) -> CGRect {
-        let bounds = CGRect(origin: .zero, size: geometry.size)
-        guard #available(iOS 27.1, *),
-              let region = geometry.reservedRegions(kind: .division).first(where: { $0.isActive })
-        else { return bounds }
-
-        let fold = region.frame.intersection(bounds)
-        guard !fold.isNull, fold.width > 0, fold.height > 0 else { return bounds }
-
-        if fold.height > fold.width {
-            // Book fold: only displace when the fold is strictly inside the view.
-            guard fold.minX > bounds.minX, fold.maxX < bounds.maxX else { return bounds }
-            return CGRect(x: fold.maxX, y: bounds.minY,
-                          width: bounds.maxX - fold.maxX, height: bounds.height)
-        }
-        // Table fold.
-        guard fold.minY > bounds.minY, fold.maxY < bounds.maxY else { return bounds }
-        return CGRect(x: bounds.minX, y: fold.maxY,
-                      width: bounds.width, height: bounds.maxY - fold.maxY)
     }
 }
