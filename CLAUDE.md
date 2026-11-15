@@ -61,7 +61,8 @@ mote/
 │   ├── Services/           # CanvasStore, MoteConvex, MoteBackend, SpeechListener, SpeechVoice, InstallIdentity, ConvexConfig
 │   ├── Features/SafeMode/  # SafeModeView (GSVBuildSection)
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
-├── convex/                 # backend functions; `_generated/` is committed
+├── MoteTests/              # Swift Testing suite
+├── convex/                 # backend functions + tests; `_generated/` is committed
 ├── scripts/                # archive-testflight.sh
 ├── docs/
 ├── CLAUDE.md
@@ -87,6 +88,8 @@ mote/
 npm install
 npx convex dev --once     # push to dev
 npm test                  # backend tests (layout rules, undo, settings)
+# Swift tests: xcodebuild test -project Mote.xcodeproj -scheme Mote -destination 'platform=iOS Simulator,id=<udid>'
+# One turn without the app (streams NDJSON): curl -N https://valuable-mouse-246.convex.site/turn -d '{"installToken":"<32+ chars>","text":"hi"}'
 npx convex run health:ping
 npx convex run providers:listModels   # which models each key can use
 npx convex run turns:send '{"installToken":"<32+ chars>","text":"hi","model":"xai"}'

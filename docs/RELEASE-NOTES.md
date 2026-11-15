@@ -4,7 +4,8 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 ## Unreleased (not uploaded; copy into `Mote/Resources/RELEASE-NOTES.md` under the new build number when shipping)
 
-- Talk to Mote: tap the orb, speak, and it answers out loud. It keeps listening after it answers; stay quiet and it goes idle
+- Talk to Mote: tap the orb, speak, and it answers out loud, starting at the first sentence instead of waiting for the whole answer. It keeps listening after it answers; stay quiet and it goes idle
+- The orb shows a separate "getting ready" look until the microphone is actually open
 - Tap while it's listening to send right away, while it's thinking to cancel, while it's speaking to interrupt
 - Ask "which models can you use?" and "switch to Grok" (or Claude, GPT, Gemini) to change who answers
 - Everything said is remembered across launches
@@ -12,7 +13,8 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 - Settings exist from the start (AI model, appearance, hands-free, spoken answers, name); ask for a button to see them, or just say "go dark"
 - Ask for settings of your own ("add a setting for whether you should be formal") and Mote follows them
 - "Undo that" reverts the last request, on screen or in settings
-- Safe Mode (long-press the orb): undo the last change, clear the screen, see which model last answered and the last problem
+- Safe Mode (long-press the orb): type to Mote and read its reply (works with no microphone and nothing on screen), undo the last change, clear the screen, see which model last answered, how fast, and the last problem
+- Chat history labels each reply with the model that wrote it
 
 ## 2026.11.14.2 — 2026-11-14
 

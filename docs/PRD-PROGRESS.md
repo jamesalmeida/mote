@@ -75,6 +75,10 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Typed input (`textInput` component) and shortcut buttons (`sendMessage` action) run a turn without the microphone
 - [x] Undo log (`changes`) covering components **and** settings, one batch per request; Safe Mode can undo and clear without the model
 - [x] 28 backend tests (`npm test`): layout rules, undo, settings, install isolation
+- [x] 10 Swift tests (`MoteTests`): sentence splitting for speech, lenient canvas decoding, cache round trip
+- [x] Streamed replies (`POST /turn`): speech starts at the first sentence. Simulator timing: first words after ~1.7 s on a four-sentence answer
+- [x] Safe Mode typing fallback with the reply shown as text; time-to-first-words in Status; history labelled per model
+- [x] `preparing` orb phase until the microphone is really open
 - [ ] Jev triage in front of the model (key is set; nothing calls it yet)
 - [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
 
@@ -84,7 +88,7 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 
 - [ ] gsv-ios-kit is pinned by **revision** (unmerged branch `cursor/reexport-jakub-kits-eda3`), not `exactVersion`. Move to the tag once it lands.
 - [ ] No tests for the turn action itself (needs `mockModel`) or for any Swift code (`Conversation` phase transitions are the first candidate).
-- [ ] Turns that build UI take 6–12 s (several tool calls, no streaming).
+- [ ] Turns that build UI still take 4–10 s to finish (several tool calls); streaming only helps when the model says something before or between them.
 - [ ] On an open Duo the centered bottom/top slots are centered in the safe area, a little left of the orb, because of the side status strip.
 - [ ] A panel is always a sheet; there is no side drawer, so a "hamburger menu" slides up, not in from the side.
 - [ ] `google:gemini-3.8-flash` never answers on the generateContent API (Google points to its Interactions API); the catalog uses `gemini-3.5-flash`.

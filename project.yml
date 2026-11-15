@@ -92,8 +92,26 @@ targets:
         NSMicrophoneUsageDescription: Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.
         NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
 
+  MoteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MoteTests
+    dependencies:
+      - target: Mote
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gsv.mote.tests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Mote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mote"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
 schemes:
   Mote:
     build:
       targets:
         Mote: all
+        MoteTests: [test]
+    test:
+      targets:
+        - MoteTests

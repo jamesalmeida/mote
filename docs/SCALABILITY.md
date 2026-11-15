@@ -22,7 +22,6 @@
 - [ ] Layout and settings sent to the model in full each turn (capped at 40 components, 30 added settings).
 - [ ] The `changes` undo log is never pruned.
 - [ ] `history:list` returns the newest 200 messages in one page; no paging in the list UI.
-- [ ] Replies are not streamed: the app waits for the whole answer before speaking. Sentence-level streaming would cut time-to-first-word.
 - [ ] Thread context is whatever the agent component's default window includes; no summarisation of long histories yet.
 - [ ] gsv-ios-kit pinned by revision instead of a tag.
 

@@ -12,9 +12,10 @@ Mote is a native renderer for a UI tree the user builds by talking. The canvas, 
 
 ```
 words:   tap orb → SpeechListener (on-device text)  ─┐
-         text field / shortcut button ───────────────┴→ Conversation → MoteBackend POST turns:send
-         → Convex: hash token → install + thread + undo batch → rate limit → Agent.generateText
-         → reply text → SpeechVoice (if speakReplies) → listen again (if handsFree)
+         text field / shortcut / Safe Mode ──────────┴→ Conversation → MoteBackend POST <site>/turn
+         → Convex http.ts: prepareTurn (hash token → install + thread + undo batch → rate limit)
+         → Agent.streamText → NDJSON text lines → SentenceSplitter → SpeechVoice queue (if speakReplies)
+         → listen again (if handsFree)
 screen:  tool call → mutation (layout.ts validates, changes.ts logs) → components / settings rows
          → canvas:get re-runs → MoteConvex stream → CanvasStore (+ disk cache) → SwiftUI redraws
 touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → same query → same redraw
@@ -31,8 +32,9 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 | `Mote/Features/Canvas/FoldAwareCenter.swift` | Centers content on the physical screen and moves it off an active Duo fold. |
 | `Mote/Features/Conversation/Conversation.swift` | The voice loop state machine; owns the orb's phase; speaks every failure. |
 | `Mote/Services/SpeechListener.swift` | On-device speech recognition (`SpeechAnalyzer`), adapted from Relay. |
-| `Mote/Services/SpeechVoice.swift` | System speech synthesis; the piece a better voice replaces. |
-| `Mote/Services/MoteBackend.swift` | One HTTP call to Convex: `turns:send`. |
+| `Mote/Services/SpeechVoice.swift` | System speech synthesis as a queue of sentences; the piece a better voice replaces. |
+| `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
+| `Mote/Services/MoteBackend.swift` | HTTP to Convex: the streamed turn (`/turn`), and touch changes (setting, undo, clear). |
 | `Mote/Services/InstallIdentity.swift` | Anonymous Keychain secret; the app's only credential. |
 | `Mote/Services/ConvexConfig.swift` | Debug → dev deployment, Release → prod. |
 | `Mote/Models/CanvasModels.swift` | Swift mirror of the canvas JSON. Lenient on purpose: unknown types/slots/actions decode and are skipped. |
@@ -43,7 +45,8 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 | `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, status, `GSVBuildSection`. |
 | `Mote/Resources/` | Assets, generated `Info.plist`, entitlements, bundled `RELEASE-NOTES.md`. |
 | `scripts/archive-testflight.sh` | TestFlight upload. |
-| `convex/turns.ts` | The public turn action: system prompt (voice + vocabulary), per-turn tools, limits, timeout, fallback. |
+| `convex/turns.ts` | The turn's brain: system prompt (voice + vocabulary), per-turn tools, `prepareTurn` (limits, model choice), and `send`, the one-piece action for the CLI and tests. |
+| `convex/http.ts` | `POST /turn`: the same turn, streamed as NDJSON. This is what the app calls. |
 | `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |
@@ -51,6 +54,7 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 | `convex/history.ts` | The conversation for a `chat.history` list. |
 | `convex/identity.ts` | Token hashing and install lookup for public functions. |
 | `convex/*.test.ts` | `npm test`. |
+| `MoteTests/` | Swift Testing suite. Run: `xcodebuild test -project Mote.xcodeproj -scheme Mote -destination 'platform=iOS Simulator,id=<udid>'`. |
 | `convex/models.ts` | `provider:model` resolution and the switchable catalog. |
 | `convex/installs.ts` | Install lookup/creation by token hash; hands out the turn's undo batch. |
 | `convex/providers.ts` | `providers:listModels`: what each key can use; doubles as a key check. |
@@ -76,6 +80,9 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 - The simulator has no on-device speech model, so tapping the orb there ends in a spoken error. Use the Debug launch argument `-moteDebugSay "text"` to run a turn without the mic.
 - Live queries return JSON **strings**, decoded with `JSONDecoder`, to stay clear of ConvexMobile's number encoding.
 - Undo batches come from `nextBatch`, never `Date.now()` alone: two changes in one millisecond would undo together (a test covers this).
+- HTTP actions live on the `.convex.site` host, everything else on `.convex.cloud` (`ConvexConfig`).
+- A reply can come in several steps (words, tool calls, more words). `http.ts` puts a line break between steps; without it the text runs together and the splitter can't find the sentence end.
+- `AVSpeechSynthesizer` reports cancellations late. `SpeechVoice` tracks utterances by identity so an interrupted reply can't end the next one early.
 - SwiftUI's `.inactive` scene phase includes permission prompts. Only `.background` stands the conversation down.
 - ConvexMobile's simulator library is arm64 only, hence `EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64`.
 - In UI automation, a `Form` toggle only flips when the switch itself is tapped, and a menu picker only opens from its trailing label.

@@ -16,7 +16,8 @@
 - Convex backend on dev + prod: `turns:send`, four providers, voice model switching, anonymous installs, rate limits.
 - App voice loop: listen (on-device) → think → speak → listen again.
 - Generated UI: the model builds from six component types into slots and panels; the app renders them natively, live, with a disk cache; undo covers screen and settings.
-- 28 backend tests (`npm test`).
+- Replies streamed over `POST /turn` and spoken sentence by sentence.
+- 28 backend tests (`npm test`) and 10 Swift tests (`MoteTests`).
 
 ### ❌ What we don't have yet
 - A real-device test of anything: the voice loop can't run in the simulator, and the generated UI has only been driven there.
@@ -47,7 +48,7 @@
 ## Suggested next session
 
 1. **Put it on a phone.** Everything since `2026.11.14.2` is untested on hardware. Ship a build (ask James first) or install Debug on a connected device, then fix what real speech and real touch turn up. Tune `endOfSpeechPause` / `noSpeechTimeout` in `Conversation.swift`.
-2. **Make turns feel faster:** stream the reply and start speaking at the first sentence; consider a faster default model for build requests.
+2. **Make build turns feel faster:** replies are streamed now, but a request that builds UI is still several tool calls. Options: a faster default model for those, or having the model say a few words before it starts.
 3. **Jev triage** (finishes M4): decide per utterance whether tools are needed at all, so small talk skips the long tool prompt.
 4. **Grow the vocabulary from real misses:** log every "I can't build that yet" and pick the next component types from that list (a side drawer and a card are the likely first two).
 

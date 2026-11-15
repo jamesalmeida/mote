@@ -16,6 +16,7 @@
 		2A2E3560F01511BE9D2B7217 /* AudioBufferConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7243D0FC99A5350A21DD3218 /* AudioBufferConverter.swift */; };
 		2C4CB0279BC3D5BFF819CB15 /* CanvasActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B66B6F2F0160EC623BF4D3D /* CanvasActions.swift */; };
 		2F4CB248390A3640A44F5956 /* SpeechVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA37ABE684DE4A1705C6FAE /* SpeechVoice.swift */; };
+		36FFBA2FD1BAE43C2CCB1DD1 /* SentenceSplitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */; };
 		535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B195FB5425546EFC4654B1 /* SafeModeView.swift */; };
 		5EFBED445F812B3A320DA8E7 /* CanvasModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D853EB3C41394F20F0402D /* CanvasModels.swift */; };
 		6D25C68DFC9A6EEF6B641F2C /* HistoryList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42D5463F884F39385A857EC8 /* HistoryList.swift */; };
@@ -23,6 +24,7 @@
 		7B972923F2AF66ADCBDE86CC /* ConvexConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D62286C972D02E32AE5E4D /* ConvexConfig.swift */; };
 		822C4A9936CAEA2EA51AE739 /* InstallIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */; };
 		939D0C1306A623A6F1087D3F /* ConvexMobile in Frameworks */ = {isa = PBXBuildFile; productRef = 6B0D4F26D227F874FE58F2D5 /* ConvexMobile */; };
+		942D4D576FAFE3FAE0B920E0 /* CanvasModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB17B0D25494F55881A1AA9 /* CanvasModelsTests.swift */; };
 		9D891A0FA6025B1472757B4E /* MoteBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A647394BC2D58AF7F6DC817 /* MoteBackend.swift */; };
 		A2DD201B60532C46DF84E8E4 /* MoteConvex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2D032F767C4C5D1074BF8A /* MoteConvex.swift */; };
 		A2EE07398B1EB849F93520E8 /* SettingControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AEA6B0B36D2673C64867083 /* SettingControl.swift */; };
@@ -35,6 +37,16 @@
 		ED3983C9B9E757CD333A5F30 /* OrbPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E1FF3130C5E4E521FBE5D89 /* OrbPhase.swift */; };
 		F2A05000090AD2508C487561 /* CanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39D16C53FE5F3DAD355BC48C /* CanvasView.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2FA170B7D7DBCA5C239F96A9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 624276242F97300E4D6C0717 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B77315A0E468325DF7DABA35;
+			remoteInfo = Mote;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		0A647394BC2D58AF7F6DC817 /* MoteBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoteBackend.swift; sourceTree = "<group>"; };
@@ -51,13 +63,16 @@
 		42D5463F884F39385A857EC8 /* HistoryList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryList.swift; sourceTree = "<group>"; };
 		526AF832B826C93D967E52AD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		52B0C3EF38CB039774F20235 /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
+		5A4318681AC5BC34B78BD657 /* MoteTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceSplitter.swift; sourceTree = "<group>"; };
+		6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceSplitterTests.swift; sourceTree = "<group>"; };
 		6AEA6B0B36D2673C64867083 /* SettingControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingControl.swift; sourceTree = "<group>"; };
 		7243D0FC99A5350A21DD3218 /* AudioBufferConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioBufferConverter.swift; sourceTree = "<group>"; };
 		8B66B6F2F0160EC623BF4D3D /* CanvasActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasActions.swift; sourceTree = "<group>"; };
 		905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlotsOverlay.swift; sourceTree = "<group>"; };
 		9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallIdentity.swift; sourceTree = "<group>"; };
 		A5EA5409ACB643E69850BDED /* RELEASE-NOTES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "RELEASE-NOTES.md"; sourceTree = "<group>"; };
+		ADB17B0D25494F55881A1AA9 /* CanvasModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasModelsTests.swift; sourceTree = "<group>"; };
 		BD1C07F42E3C16DE4989EC71 /* Mote.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Mote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D629EA67BDB56B852D0FAAE0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D9A6BBE1400F23EDA07D0491 /* CanvasStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStore.swift; sourceTree = "<group>"; };
@@ -131,6 +146,15 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		4BD86E1EBFB2AF0B7CC476BD /* MoteTests */ = {
+			isa = PBXGroup;
+			children = (
+				ADB17B0D25494F55881A1AA9 /* CanvasModelsTests.swift */,
+				6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */,
+			);
+			path = MoteTests;
+			sourceTree = "<group>";
+		};
 		670EF6CA47973E713309DA33 /* Canvas */ = {
 			isa = PBXGroup;
 			children = (
@@ -165,6 +189,7 @@
 			isa = PBXGroup;
 			children = (
 				F30CFC7198C58DF0DEA0A0C5 /* Mote */,
+				4BD86E1EBFB2AF0B7CC476BD /* MoteTests */,
 				CA243D08135324FB867F8F58 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -173,6 +198,7 @@
 			isa = PBXGroup;
 			children = (
 				BD1C07F42E3C16DE4989EC71 /* Mote.app */,
+				5A4318681AC5BC34B78BD657 /* MoteTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -234,6 +260,24 @@
 			productReference = BD1C07F42E3C16DE4989EC71 /* Mote.app */;
 			productType = "com.apple.product-type.application";
 		};
+		D91ED63A6171328C8AC036A2 /* MoteTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D079644484E7C18351DE820 /* Build configuration list for PBXNativeTarget "MoteTests" */;
+			buildPhases = (
+				6AF4F424581AABCB448FD482 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D6C249795199A7A8598FC307 /* PBXTargetDependency */,
+			);
+			name = MoteTests;
+			packageProductDependencies = (
+			);
+			productName = MoteTests;
+			productReference = 5A4318681AC5BC34B78BD657 /* MoteTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -244,6 +288,10 @@
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
 					B77315A0E468325DF7DABA35 = {
+						DevelopmentTeam = WZRRA4NFBY;
+						ProvisioningStyle = Automatic;
+					};
+					D91ED63A6171328C8AC036A2 = {
 						DevelopmentTeam = WZRRA4NFBY;
 						ProvisioningStyle = Automatic;
 					};
@@ -268,6 +316,7 @@
 			projectRoot = "";
 			targets = (
 				B77315A0E468325DF7DABA35 /* Mote */,
+				D91ED63A6171328C8AC036A2 /* MoteTests */,
 			);
 		};
 /* End PBXProject section */
@@ -314,9 +363,43 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6AF4F424581AABCB448FD482 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				942D4D576FAFE3FAE0B920E0 /* CanvasModelsTests.swift in Sources */,
+				36FFBA2FD1BAE43C2CCB1DD1 /* SentenceSplitterTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		D6C249795199A7A8598FC307 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B77315A0E468325DF7DABA35 /* Mote */;
+			targetProxy = 2FA170B7D7DBCA5C239F96A9 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		63CB3573030468D652EB2B7A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.gsv.mote.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mote";
+			};
+			name = Release;
+		};
 		870860087199A9DE264EC174 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -500,9 +583,35 @@
 			};
 			name = Debug;
 		};
+		F9C9117DA99BFB079C058193 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.gsv.mote.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mote";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		5D079644484E7C18351DE820 /* Build configuration list for PBXNativeTarget "MoteTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F9C9117DA99BFB079C058193 /* Debug */,
+				63CB3573030468D652EB2B7A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		842B96BE716DB902A2622CC4 /* Build configuration list for PBXProject "Mote" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
