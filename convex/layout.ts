@@ -32,6 +32,8 @@ export const SOURCES = [
   "calendar.upcoming",
   "reminders.open",
 ] as const;
+/** How a panel appears: up from the bottom, or in from the left or right edge like a menu. */
+export const PANEL_STYLES = ["sheet", "drawerLeading", "drawerTrailing"] as const;
 export const ACTION_KINDS = ["openPanel", "closePanel", "sendMessage", "setSetting", "startListening"] as const;
 
 export const MAX_COMPONENTS = 40;
@@ -49,6 +51,7 @@ export type ComponentInput = {
   icon?: string;
   text?: string;
   source?: string;
+  style?: string;
   settingKey?: string;
   action?: { kind: string; panel?: string; text?: string; key?: string; value?: string | boolean };
 };
@@ -118,11 +121,18 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
       component.action = action.action;
       break;
     }
-    case "panel":
+    case "panel": {
       if (!text && !label) return { ok: false, error: "A panel needs a title; put it in text." };
       component.text = text ?? label;
       component.label = undefined;
+      const wanted = clean(input.style, 40);
+      const style = oneOf(PANEL_STYLES, wanted);
+      if (wanted && !style) return { ok: false, error: `style must be one of: ${PANEL_STYLES.join(", ")}.` };
+      // Changing a panel's title shouldn't quietly turn a drawer back into a sheet.
+      const chosen = style ?? previous?.style;
+      component.style = chosen === "sheet" ? undefined : chosen;
       break;
+    }
     case "list": {
       const source = oneOf(SOURCES, clean(input.source, 40));
       if (!source) return { ok: false, error: `A list needs a source. One of: ${SOURCES.join(", ")}.` };

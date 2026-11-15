@@ -68,6 +68,7 @@ export const setComponent = internalMutation({
       icon: v.optional(v.string()),
       text: v.optional(v.string()),
       source: v.optional(v.string()),
+      style: v.optional(v.string()),
       settingKey: v.optional(v.string()),
       action: v.optional(actionInput),
     }),

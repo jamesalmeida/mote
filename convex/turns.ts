@@ -11,7 +11,7 @@ import { toolNameFor } from "./connectionRules";
 import { callConnectionTool, type TurnConnection } from "./connections";
 import { askPhone } from "./device";
 import { hashToken } from "./identity";
-import { ACTION_KINDS, SLOTS, SOURCES, TYPES } from "./layout";
+import { ACTION_KINDS, PANEL_STYLES, SLOTS, SOURCES, TYPES } from "./layout";
 import { searchWeb } from "./search";
 import { DEFAULT_MODEL_SPEC, resolveModel, spokenName, UnknownModelError, type ResolvedModel } from "./models";
 
@@ -45,7 +45,7 @@ How to speak:
 
 Changing the screen. You build UI by calling set_component; the app draws it natively the moment you do. The parts you have:
 - button: an icon (an SF Symbol name), a label, or both, that does one action when tapped. Lives in a slot on the canvas, or inside a panel.
-- panel: a sheet that slides up over the canvas, with a title in text. A panel is only reachable through a button whose action opens it, so create the panel first, then its contents, then the button.
+- panel: a surface that opens over the canvas, with a title in text. Its style decides how it appears: sheet slides up from the bottom (the default), drawerLeading slides in from the left edge, drawerTrailing from the right. Use a drawer on the same side as its button when they ask for a menu, a sidebar, a drawer, or a hamburger menu; use a sheet otherwise, or whichever they ask for. A panel is only reachable through a button whose action opens it, so create the panel first, then its contents, then the button.
 - list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch), calendar.today (today's events from the phone's calendar), calendar.upcoming (the next seven days), reminders.open (reminders not yet done, which can be ticked off in the list).
 - text: a line of words, in a slot or a panel.
 - textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel.
@@ -123,6 +123,10 @@ function toolsFor(installId: Id<"installs">, batch: number) {
         icon: text.describe("SF Symbol name for a button, e.g. line.3.horizontal."),
         text: text.describe("Panel title, text body, or textInput placeholder."),
         source: z.enum(SOURCES).optional().describe("What a list shows."),
+        style: z
+          .enum(PANEL_STYLES)
+          .optional()
+          .describe("For a panel: sheet (default), drawerLeading or drawerTrailing. Omit to keep what the panel already has."),
         settingKey: text.describe("Which setting a setting component controls."),
         order: z.number().optional().describe("Position among components sharing the slot or panel; lower comes first. Omit to add at the end."),
         action: z

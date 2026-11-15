@@ -67,6 +67,22 @@ describe("canvas", () => {
     expect(await t.mutation(internal.canvas.undo, { installId })).toMatchObject({ undone: [] });
   });
 
+  test("a panel can be stored as a drawer, and undo turns it back into a sheet", async () => {
+    const { t, installId } = await setup();
+    await buildMenu(t, installId, 1);
+    const drawer = await t.mutation(internal.canvas.setComponent, {
+      installId,
+      batch: 2,
+      component: { key: "history_panel", type: "panel", text: "Chat History", style: "drawerLeading" },
+    });
+    expect(drawer).toMatchObject({ ok: true, component: { style: "drawerLeading" } });
+
+    const stored = async () => (await t.query(internal.canvas.snapshot, { installId })).components.find((c) => c.key === "history_panel");
+    expect((await stored())?.style).toBe("drawerLeading");
+    await t.mutation(internal.canvas.undo, { installId });
+    expect((await stored())?.style).toBeUndefined();
+  });
+
   test("undo reverts a whole request, then the one before it", async () => {
     const { t, installId, keys } = await setup();
     await buildMenu(t, installId, 1);

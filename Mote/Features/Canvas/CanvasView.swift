@@ -22,7 +22,6 @@ struct CanvasView: View {
     }
 
     var body: some View {
-        @Bindable var router = router
         ZStack {
             Color(.systemBackground)
                 .ignoresSafeArea()
@@ -34,7 +33,11 @@ struct CanvasView: View {
             SlotsOverlay()
                 .environment(\.foldDivision, fold)
         }
-        .sheet(item: $router.open) { route in
+        .overlay {
+            DrawerOverlay()
+                .environment(\.foldDivision, fold)
+        }
+        .sheet(item: sheetRoute) { route in
             PanelView(panelKey: route.key)
                 .environment(store)
                 .environment(conversation)
@@ -80,6 +83,18 @@ struct CanvasView: View {
             }
         }
         #endif
+    }
+
+    /// The open panel, if it is one that appears as a sheet. Drawers are drawn
+    /// by `DrawerOverlay` instead.
+    private var sheetRoute: Binding<PanelRouter.Route?> {
+        Binding(
+            get: {
+                guard let route = router.open, store.panel(route.key)?.panelStyle ?? .sheet == .sheet else { return nil }
+                return route
+            },
+            set: { router.open = $0 }
+        )
     }
 
     /// The orb takes about 42% of the shorter edge it sits in: 168 pt on an

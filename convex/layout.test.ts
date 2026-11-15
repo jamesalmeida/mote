@@ -137,3 +137,36 @@ describe("removal", () => {
     expect(removalSet("ghost", [panel])).toEqual([]);
   });
 });
+
+describe("panel styles", () => {
+  const build = (input: Record<string, unknown>, existing: Component[] = []) =>
+    buildComponent({ key: "menu", type: "panel", text: "Menu", ...input }, existing, settings);
+
+  test("a panel is a sheet unless a drawer is asked for", () => {
+    const sheet = build({});
+    expect(sheet.ok && sheet.component.style).toBeUndefined();
+    const explicit = build({ style: "sheet" });
+    expect(explicit.ok && explicit.component.style).toBeUndefined();
+    const drawer = build({ style: "drawerLeading" });
+    expect(drawer.ok && drawer.component.style).toBe("drawerLeading");
+  });
+
+  test("retitling a drawer keeps it a drawer; asking for a sheet turns it back", () => {
+    const drawer: Component = { key: "menu", type: "panel", order: 0, text: "Menu", style: "drawerTrailing" };
+    const retitled = build({ text: "Everything" }, [drawer]);
+    expect(retitled.ok && retitled.component).toMatchObject({ text: "Everything", style: "drawerTrailing" });
+    const sheet = build({ style: "sheet" }, [drawer]);
+    expect(sheet.ok && sheet.component.style).toBeUndefined();
+  });
+
+  test("an unknown style is explained, and only panels carry one", () => {
+    const bad = build({ style: "popover" });
+    expect(!bad.ok && bad.error).toContain("style must be one of");
+    const button = buildComponent(
+      { key: "b", type: "button", slot: "top", label: "Go", style: "drawerLeading", action: { kind: "startListening" } },
+      [],
+      settings,
+    );
+    expect(button.ok && button.component.style).toBeUndefined();
+  });
+});

@@ -33,6 +33,9 @@ export const sourceValidator = v.union(
   v.literal("reminders.open"),
 );
 
+/** How a panel appears. A missing style is a sheet. */
+export const panelStyleValidator = v.union(v.literal("sheet"), v.literal("drawerLeading"), v.literal("drawerTrailing"));
+
 export const actionValidator = v.union(
   v.object({ kind: v.literal("openPanel"), panel: v.string() }),
   v.object({ kind: v.literal("closePanel") }),
@@ -61,6 +64,8 @@ export const componentFields = {
   /** Body of a `text`; title of a `panel`; placeholder of a `textInput`. */
   text: v.optional(v.string()),
   source: v.optional(sourceValidator),
+  /** Panels only: a sheet from the bottom, or a drawer from one side. */
+  style: v.optional(panelStyleValidator),
   /** Which setting a `setting` component controls. */
   settingKey: v.optional(v.string()),
   action: v.optional(actionValidator),

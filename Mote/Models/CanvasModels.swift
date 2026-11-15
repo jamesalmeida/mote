@@ -23,10 +23,13 @@ struct Component: Codable, Equatable, Identifiable {
     var icon: String?
     var text: String?
     var source: String?
+    var style: String?
     var settingKey: String?
     var action: Action?
 
     var id: String { key }
+    /// How a panel appears. Anything this build doesn't know is a sheet.
+    var panelStyle: PanelStyle { style.flatMap(PanelStyle.init(rawValue:)) ?? .sheet }
     var kind: Kind? { Kind(rawValue: type) }
     var canvasSlot: Slot? { slot.flatMap(Slot.init(rawValue:)) }
 
@@ -41,6 +44,11 @@ struct Component: Codable, Equatable, Identifiable {
         var key: String?
         var value: SettingValue?
     }
+}
+
+/// A panel slides up from the bottom, or in from one side like a menu.
+enum PanelStyle: String {
+    case sheet, drawerLeading, drawerTrailing
 }
 
 /// The fixed places around the orb. The center is the orb's.
