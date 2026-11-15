@@ -62,6 +62,18 @@ struct SafeModeView: View {
                     if let time = conversation.lastAnswerTime {
                         LabeledContent("First words after", value: time.formatted(.units(allowed: [.seconds], width: .abbreviated, fractionalPart: .show(length: 1))))
                     }
+                    LabeledContent("Voice", value: voiceName)
+                    if let voice = conversation.lastVoice {
+                        if let after = voice.soundAfter {
+                            LabeledContent("Sound after", value: after.formatted(.units(allowed: [.seconds], width: .abbreviated, fractionalPart: .show(length: 1))))
+                        }
+                        if let problem = voice.problem {
+                            LabeledContent("Voice problem") {
+                                Text("Used the phone's voice: \(problem)")
+                                    .multilineTextAlignment(.trailing)
+                            }
+                        }
+                    }
                     if let problem = conversation.lastProblem {
                         LabeledContent("Last problem") {
                             Text(problem)
@@ -84,6 +96,12 @@ struct SafeModeView: View {
                 }
             }
         }
+    }
+
+    /// The chosen voice as the settings list names it.
+    private var voiceName: String {
+        guard let setting = store.setting("voice"), let value = setting.value.stringValue else { return "Default" }
+        return setting.options?.first { $0.value == value }?.label ?? value
     }
 
     private func sendDraft() {

@@ -27,6 +27,8 @@ final class Conversation {
     private(set) var lastModel: String?
     /// What Mote last said, for Safe Mode's typing fallback (where there may be no sound).
     private(set) var lastReply: String?
+    /// How the last reply was spoken: which kind of voice, how soon, and what went wrong if anything.
+    private(set) var lastVoice: SpeechVoice.Summary?
     /// How long the last turn took to produce its first words, for comparing models.
     private(set) var lastAnswerTime: Duration?
 
@@ -255,6 +257,7 @@ final class Conversation {
         log.debug("reply (\(self.lastModel ?? "?", privacy: .public)): \(self.lastReply ?? "", privacy: .public)")
 
         await voice.finish()
+        if aloud { lastVoice = voice.summary }
         phase = .idle
         return !Task.isCancelled
     }

@@ -32,6 +32,17 @@ final class SpeechVoice {
     /// True while the phone's own voice is covering for the server's.
     private(set) var fellBack = false
 
+    /// How the most recent reply was spoken, for Safe Mode.
+    struct Summary: Equatable {
+        /// The server's voice was asked for.
+        var natural = false
+        /// Why the phone's voice took over, if it did.
+        var problem: String?
+        /// From the first sentence being ready to the first sound.
+        var soundAfter: Duration?
+    }
+    private(set) var summary: Summary?
+
     private struct Sentence {
         let text: String
         /// Already being fetched; nil when this reply uses the phone's voice.
@@ -88,6 +99,7 @@ final class SpeechVoice {
         began = .now
         loudest = 0
         soundStarted = false
+        summary = Summary(natural: neural)
         activateSession()
         let (sentences, feed) = AsyncStream<Sentence>.makeStream()
         self.feed = feed
@@ -138,6 +150,7 @@ final class SpeechVoice {
             // wait on a service that just failed. A sentence that was cut off
             // part way is not repeated.
             fellBack = true
+            summary?.problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.error("natural voice failed, using the phone's: \(error.localizedDescription, privacy: .public)")
             player.endOfPiece()
             if !heardAny {
@@ -152,6 +165,7 @@ final class SpeechVoice {
     private func noteSound() {
         guard !soundStarted else { return }
         soundStarted = true
+        summary?.soundAfter = ContinuousClock.now - began
         onSound?()
     }
 
