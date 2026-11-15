@@ -41,18 +41,24 @@ struct MoteBackend {
     /// What the person said (or typed) in; Mote's reply out, piece by piece as
     /// the model writes it, so speech can start before the answer is complete.
     /// The stream ends after `.done`, or throws.
-    func turn(_ text: String) -> AsyncThrowingStream<TurnEvent, Error> {
+    ///
+    /// `attachments` are ids from `upload(_:)`. `fromShareSheet` tells the
+    /// server the person is in another app, reading rather than listening.
+    func turn(_ text: String, attachments: [String] = [], fromShareSheet: Bool = false) -> AsyncThrowingStream<TurnEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     var request = URLRequest(url: ConvexConfig.siteURL.appendingPathComponent("turn"))
                     request.httpMethod = "POST"
                     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    request.httpBody = try JSONSerialization.data(withJSONObject: [
+                    var body: [String: Any] = [
                         "installToken": InstallIdentity.token(),
                         "text": text,
                         "now": Self.now(),
-                    ])
+                    ]
+                    if !attachments.isEmpty { body["attachments"] = attachments }
+                    if fromShareSheet { body["surface"] = "share" }
+                    request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
                     let lines: URLSession.AsyncBytes
                     do {
@@ -93,6 +99,34 @@ struct MoteBackend {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// Sends one picture (a JPEG from `ImagePrep`) ahead of the turn it goes
+    /// with, and returns the id to list in that turn's `attachments`.
+    func upload(_ jpeg: Data) async throws -> String {
+        var request = URLRequest(url: ConvexConfig.siteURL.appendingPathComponent("upload"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(InstallIdentity.token())", forHTTPHeaderField: "Authorization")
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await Self.session.upload(for: request, from: jpeg)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw Failure.offline
+        }
+        let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if (response as? HTTPURLResponse)?.statusCode == 429 { throw Failure.rateLimited }
+        guard (response as? HTTPURLResponse)?.statusCode == 200, let id = answer?["id"] as? String else {
+            throw Failure.server(answer?["message"] as? String ?? "The picture couldn't be sent.")
+        }
+        return id
     }
 
     /// The sample rate of the audio `speech(_:)` returns.

@@ -59,8 +59,24 @@ struct HistoryList: View {
                     Text(speaker(of: message))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    Text(message.text)
-                        .textSelection(.enabled)
+                    if let images = message.images, !images.isEmpty {
+                        HStack(spacing: 6) {
+                            ForEach(images, id: \.self) { address in
+                                AsyncImage(url: URL(string: address)) { image in
+                                    image.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color(.secondarySystemFill)
+                                }
+                                .frame(width: 64, height: 64)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .accessibilityLabel("Picture")
+                            }
+                        }
+                    }
+                    if !message.text.isEmpty {
+                        Text(message.text)
+                            .textSelection(.enabled)
+                    }
                 }
                 .padding(.vertical, 2)
                 .id(message.id)

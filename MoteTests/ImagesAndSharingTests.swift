@@ -1,0 +1,71 @@
+import ImageIO
+import Testing
+import UIKit
+@testable import Mote
+
+@Suite struct ImagePrepTests {
+    private func picture(width: CGFloat, height: CGFloat) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+    }
+
+    private func size(of data: Data) -> CGSize? {
+        UIImage(data: data).map { CGSize(width: $0.size.width * $0.scale, height: $0.size.height * $0.scale) }
+    }
+
+    @Test func aLargePictureIsShrunkToTheLongestEdgeAndKeepsItsShape() throws {
+        let jpeg = try #require(ImagePrep.jpeg(from: picture(width: 4_000, height: 3_000)))
+        let result = try #require(size(of: jpeg))
+        #expect(result.width == 1_568)
+        #expect(abs(result.height - 1_176) <= 1)
+        #expect(jpeg.prefix(2) == Data([0xFF, 0xD8]), "always a JPEG")
+    }
+
+    @Test func aSmallPictureIsNotBlownUp() throws {
+        let jpeg = try #require(ImagePrep.jpeg(from: picture(width: 300, height: 200)))
+        #expect(try #require(size(of: jpeg)) == CGSize(width: 300, height: 200))
+    }
+
+    @Test func somethingThatIsNotAPictureIsRefused() {
+        #expect(ImagePrep.jpeg(from: Data("not an image".utf8)) == nil)
+        #expect(ImagePrep.jpeg(from: Data()) == nil)
+    }
+}
+
+@Suite struct ShareTextTests {
+    @Test func whatWasSharedIsJoinedOnceEachAndClipped() {
+        #expect(ShareText.joined([" https://example.com ", "", "A headline", "https://example.com"]) == "https://example.com\nA headline")
+        #expect(ShareText.joined([String(repeating: "a", count: 9_000)]).count == ShareText.mostSharedCharacters)
+        #expect(ShareText.joined([]) == "")
+    }
+
+    @Test func theNoteAndTheSharedTextAreToldApart() {
+        #expect(ShareText.message(note: "", sharedText: "") == "", "pictures alone: the server explains")
+        #expect(ShareText.message(note: " Summarize this ", sharedText: "") == "Summarize this")
+        #expect(ShareText.message(note: "", sharedText: "https://example.com").hasSuffix("\n\nhttps://example.com"))
+        let both = ShareText.message(note: "Is this any good?", sharedText: "https://example.com")
+        #expect(both.hasPrefix("Is this any good?\n\n"))
+        #expect(both.hasSuffix("https://example.com"))
+    }
+}
+
+@Suite struct AttachmentModelTests {
+    @Test func aFieldWithAPhotoButtonAndAPhotoActionBothDecode() throws {
+        let json = #"{"components":[{"key":"input","type":"textInput","slot":"bottom","order":0,"attach":true},{"key":"cam","type":"button","slot":"bottomTrailing","order":0,"icon":"photo","action":{"kind":"sendImage","text":"What is this?"}}],"settings":[]}"#
+        let state = try JSONDecoder().decode(CanvasState.self, from: Data(json.utf8))
+        #expect(state.components[0].attach == true)
+        #expect(state.components[1].action?.kind == "sendImage")
+        #expect(state.components[1].action?.text == "What is this?")
+    }
+
+    @Test func historyCarriesPictureAddressesWhenThereAreSome() throws {
+        let json = #"[{"id":"a","role":"user","text":"","at":1,"model":null,"images":["https://x.convex.cloud/api/storage/1"]},{"id":"b","role":"assistant","text":"A boarding pass.","at":2,"model":"claude-opus-5-5"}]"#
+        let messages = try JSONDecoder().decode([HistoryMessage].self, from: Data(json.utf8))
+        #expect(messages[0].images == ["https://x.convex.cloud/api/storage/1"])
+        #expect(messages[1].images == nil)
+    }
+}

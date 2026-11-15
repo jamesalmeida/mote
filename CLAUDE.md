@@ -62,7 +62,8 @@ mote/
 │   ├── Features/SafeMode/  # SafeModeView (GSVBuildSection)
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
 ├── MoteWidgets/            # widget extension: draws Live Activities (lock screen, Dynamic Island)
-├── Shared/                 # compiled into both the app and the widget (MoteActivityAttributes)
+├── MoteShare/              # share extension: text, links and pictures from other apps
+├── Shared/                 # compiled into the app and its extensions (activity attributes, image prep, share text)
 ├── MoteTests/              # Swift Testing suite
 ├── convex/                 # backend functions + tests; `_generated/` is committed
 ├── scripts/                # archive-testflight.sh

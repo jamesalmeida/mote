@@ -24,6 +24,8 @@ struct Component: Codable, Equatable, Identifiable {
     var text: String?
     var source: String?
     var style: String?
+    /// A text field that can also send photos.
+    var attach: Bool?
     var settingKey: String?
     var action: Action?
 
@@ -122,6 +124,8 @@ struct HistoryMessage: Codable, Equatable, Identifiable {
     var text: String
     var at: Double
     var model: String?
+    /// Addresses of pictures sent with the message.
+    var images: [String]?
 
     var isFromPerson: Bool { role == "user" }
 }

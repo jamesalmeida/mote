@@ -43,6 +43,9 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. |
 | `Mote/Services/LiveActivityCenter.swift` | Starts, updates and ends Live Activities by key; the rules for what the model may ask for; `TimerStoppedIntent`. |
 | `Shared/MoteActivityAttributes.swift` | The one Live Activity shape, compiled into the app and the widget. Changing it changes both. |
+| `MoteShare/` | The share extension (`com.gsv.mote.share`): `ShareSession` reads what was shared and sends it, `ShareView` shows the note field and the reply. Compiles `MoteBackend`, `InstallIdentity`, `ConvexConfig` and `CanvasModels` from the app's sources. |
+| `Shared/ImagePrep.swift`, `Shared/ShareText.swift` | Shrinking a picture to a JPEG with ImageIO (low memory, for the extension); how shared text and a note become one message. |
+| `Mote/Features/Components/PickedPhoto.swift` | A photo chosen in the app, ready to send. |
 | `MoteWidgets/` | The widget extension (`com.gsv.mote.widgets`): lock screen and Dynamic Island layouts. Takes its version and build number from the project-level settings. |
 | `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
 | `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit (read, add, change, delete), and the entry points for timers and Live Activities. Access requested on first use. |
@@ -63,6 +66,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/turns.ts` | The turn's brain: system prompt (voice + vocabulary), per-turn tools, `prepareTurn` (limits, model choice), and `send`, the one-piece action for the CLI and tests. |
 | `convex/http.ts` | `POST /turn`: the same turn, streamed as NDJSON. `POST /speak`: one sentence as streamed audio. |
 | `convex/speech.ts`, `convex/voices.ts` | Voice synthesis (limits, the request, the upstream call) and the voice list. The list is its own file because settings and speech import each other. |
+| `convex/attachments.ts` | Pictures: the upload check, ownership, and the addresses a turn hands the model. |
 | `convex/search.ts` | Web search as one tool for every model: a separate small request whose plain-text answer is all that enters the thread. |
 | `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
@@ -84,7 +88,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 
 1. Bundle ID `com.gsv.mote`.
 2. The orb and Safe Mode are never part of the generated component tree and can never be removed by the model.
-3. No provider key, connector credential or model call in the iOS binary. All of it goes through Convex.
+3. No provider key, connector credential or model call in the iOS binary or its extensions. All of it goes through Convex.
 4. Generated UI is data rendered natively. No downloaded code, no web view fallback.
 5. A connection's `authorization` never leaves the server: not in a public query, not in a tool result, not in the prompt.
 6. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
@@ -105,6 +109,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - Never give the chat model a provider's built-in (provider-executed) tool. Its record in the thread is not portable: the next turn on another provider fails with "item not found". Wrap it as an ordinary tool, as `search.ts` does.
 - `agent-device screenshot` does not capture the Dynamic Island; the T3 `device_screenshot` tool does. Reinstalling the app ends its Live Activities.
 - In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
+- The app and the share extension must name the same Keychain group (`keychain-access-groups` in both entitlements files, `AppIdentifierPrefix` in both Info.plists). Change one without the other and things shared to Mote arrive as a stranger.
+- A share sheet's app row scrolls: a newly installed extension is usually off to the right, not missing.
 - The iOS simulator denies AlarmKit permission instantly without showing a prompt, so only the notification fallback runs there.
 - Drive `agent-device` from the repo directory; from another directory it reports the simulator as owned by a different workspace.
 - A phone tool must do its waiting (permission prompts) in `PhoneTools.prepare`, not in `run`: `PhoneBridge` checks the request is still wanted between the two, which is what stops a timed-out request from being carried out after the model has already retried it.

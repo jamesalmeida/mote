@@ -12,6 +12,15 @@ final class PanelRouter {
     }
 
     var open: Route?
+
+    /// A button asked for a photo to send; the canvas shows the picker.
+    struct PhotoRequest: Equatable {
+        let id = UUID()
+        /// Words to send with the photo, if the button has any.
+        var text: String?
+    }
+
+    var photoRequest: PhotoRequest?
 }
 
 /// Runs what a generated button does. The vocabulary of actions is fixed and
@@ -33,6 +42,16 @@ struct CanvasActions {
         case "sendMessage":
             guard let text = action.text, !text.isEmpty else { return }
             conversation.say(text)
+        case "sendImage":
+            // The photo picker is shown from the canvas, so a panel has to be out of the way first.
+            let panelWasOpen = router.open != nil
+            router.open = nil
+            let router = router
+            let words = action.text
+            Task { @MainActor in
+                if panelWasOpen { try? await Task.sleep(for: .milliseconds(450)) }
+                router.photoRequest = .init(text: words)
+            }
         case "setSetting":
             guard let key = action.key, let value = action.value else { return }
             store.set(key, to: value)

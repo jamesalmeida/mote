@@ -101,12 +101,14 @@ final class Conversation {
     /// A turn from text instead of speech: the typing field, or a shortcut
     /// button. Interrupts whatever Mote was doing. Doesn't open the microphone
     /// afterwards, since the person chose not to speak.
-    func say(_ text: String) {
+    ///
+    /// `images` are JPEGs (see `ImagePrep`) to send along with the words.
+    func say(_ text: String, images: [Data] = []) {
         voice.stop()
         silenceTimer?.cancel()
         start { conversation in
             await conversation.listener.cancel()
-            await conversation.answer(text)
+            await conversation.answer(text, images: images)
         }
     }
 
@@ -220,7 +222,7 @@ final class Conversation {
     /// Returns whether the turn completed, so the hands-free loop knows
     /// whether to listen again.
     @discardableResult
-    private func answer(_ text: String) async -> Bool {
+    private func answer(_ text: String, images: [Data] = []) async -> Bool {
         phase = .thinking
         lastReply = nil
         sayingFade?.cancel()
@@ -239,7 +241,12 @@ final class Conversation {
         }
 
         do {
-            for try await event in backend.turn(text) {
+            // Pictures go up first; the turn then names them.
+            var attachments: [String] = []
+            for image in images {
+                attachments.append(try await backend.upload(image))
+            }
+            for try await event in backend.turn(text, attachments: attachments) {
                 switch event {
                 case .text(let piece):
                     if firstWords == nil { firstWords = ContinuousClock.now - asked }

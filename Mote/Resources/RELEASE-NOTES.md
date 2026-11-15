@@ -10,6 +10,9 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 - Calendar and reminders can now be changed, not just read and added to: "move my dentist appointment to 4:30", "rename it to checkup", "delete that", "push the floss reminder to six". For an event that repeats, the change applies to that one day unless you say all of them
 - Say which calendar or list: "add it to my work calendar", "put milk on my groceries list". Ask "what calendars do I have?"
+- Share to Mote. Mote is now in the share sheet: from Photos, Safari or any app, share a picture, a link or some text, add a note if you like ("when should I leave for this?"), and read the answer right there. It joins the same conversation as the app
+- Send pictures in the app. Ask "let me attach photos in my text field" for a photo button beside the field (up to four per message), or "add a button that sends you a photo and asks what it is" for a one-tap button. Mote sees the picture: it can read text in it, say what it is, or act on it
+- Pictures you send show as thumbnails in chat history
 - Captions: Mote's words now appear under the orb as it says them, a sentence at a time. With speech turned off, the whole answer appears there instead, for long enough to read. "Hide the captions" turns them off
 - The keyboard goes away when you send a message, and when you tap an empty part of the screen or the orb. Before, it stayed up and covered things
 - The send arrow is easier to hit

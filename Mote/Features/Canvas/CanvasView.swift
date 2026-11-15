@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// The whole app: an empty canvas, the mote, and whatever the person has
@@ -13,6 +14,9 @@ struct CanvasView: View {
     @State private var phone = PhoneBridge()
     @State private var showsSafeMode = false
     @State private var fold: FoldDivision?
+    @State private var showsPhotoPicker = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var wordsForPhoto = ""
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -45,6 +49,23 @@ struct CanvasView: View {
                 .environment(conversation)
                 .environment(router)
                 .preferredColorScheme(store.colorScheme)
+        }
+        // A "send a photo" button: pick one, and it goes to Mote with the button's words.
+        .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedPhoto, matching: .images)
+        .onChange(of: router.photoRequest) { _, request in
+            guard let request else { return }
+            wordsForPhoto = request.text ?? ""
+            router.photoRequest = nil
+            showsPhotoPicker = true
+        }
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            pickedPhoto = nil
+            let words = wordsForPhoto
+            Task {
+                guard let photo = await PickedPhoto.load(item) else { return }
+                conversation.say(words, images: [photo.jpeg])
+            }
         }
         .sheet(isPresented: $showsSafeMode) {
             SafeModeView(conversation: conversation, store: store)

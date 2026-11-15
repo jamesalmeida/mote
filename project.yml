@@ -64,6 +64,7 @@ targets:
         MARKETING_VERSION: "1.0"
     dependencies:
       - target: MoteWidgets
+      - target: MoteShare
       - package: GSVKit
         product: GSVAbout
       - package: GSVKit
@@ -95,6 +96,8 @@ targets:
         NSMicrophoneUsageDescription: Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.
         NSCalendarsFullAccessUsageDescription: When you ask Mote about your schedule, or to add, change or remove an event, it reads and edits your calendar. Events are only sent to the AI model when you ask about them.
         NSRemindersFullAccessUsageDescription: When you ask Mote about your reminders, or to add, change or remove one, it reads and edits your reminders. They are only sent to the AI model when you ask about them.
+        # Read at run time to name the Keychain group shared with the share extension.
+        AppIdentifierPrefix: "$(AppIdentifierPrefix)"
         NSSupportsLiveActivities: true
         NSAlarmKitUsageDescription: Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.
         NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
@@ -123,6 +126,53 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  # Mote in the share sheet: text, a link or pictures from any app, sent as a
+  # message, with the answer shown in the sheet. It compiles the same network
+  # and identity code as the app, and shares the app's Keychain group so that
+  # what is shared arrives as the same person.
+  MoteShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MoteShare
+      - path: Shared/ImagePrep.swift
+      - path: Shared/ShareText.swift
+      - path: Mote/Services/MoteBackend.swift
+      - path: Mote/Services/ConvexConfig.swift
+      - path: Mote/Services/InstallIdentity.swift
+      - path: Mote/Models/CanvasModels.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gsv.mote.share
+        PRODUCT_NAME: MoteShare
+        INFOPLIST_FILE: MoteShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: MoteShare/MoteShare.entitlements
+        GENERATE_INFOPLIST_FILE: false
+        SKIP_INSTALL: YES
+    info:
+      path: MoteShare/Info.plist
+      properties:
+        CFBundleDisplayName: Mote
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        AppIdentifierPrefix: "$(AppIdentifierPrefix)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            # Offered whenever what is shared includes a picture, a link or
+            # some text, whatever else comes with it. (The simpler dictionary
+            # form requires every attachment to be of a listed kind.) Anything
+            # Mote can't read is ignored, and the sheet says so if that is all
+            # there was.
+            NSExtensionActivationRule: >-
+              SUBQUERY(extensionItems, $item,
+              SUBQUERY($item.attachments, $attachment,
+              ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
+              ).@count >= 1).@count >= 1
 
   MoteTests:
     type: bundle.unit-test

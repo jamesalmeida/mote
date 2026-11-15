@@ -40,6 +40,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 
 - [ ] Realtime voice engines (OpenAI, xAI, Gemini)
 - [x] Device tools: calendar ✓, reminders ✓, alarms/timers ✓, Live Activities ✓ (self-updating ones still to do)
+- [x] Pictures in, and Mote in the share sheet
 - [ ] Connections: MCP servers ✓, API-key services, data-bound components
 - [ ] Accounts and multi-device
 

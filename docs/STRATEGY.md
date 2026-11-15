@@ -25,7 +25,7 @@
 
 ### ❌ What we don't have yet
 - A real-device check of AlarmKit (the simulator refuses it) and a listen by ear to the neural voice.
-- A build on TestFlight with Live Activities (on `main` only).
+- A build on TestFlight with Live Activities, calendar editing, captions, pictures or the share sheet (all on `main` only).
 - Jev in the loop, components fed by connection data, Live Activities that update by push, realtime speech-to-speech.
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).
 

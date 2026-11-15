@@ -28,16 +28,40 @@ enum InstallIdentity {
         return bytes.map { String(format: "%02x", $0) }.joined()
     }
 
+    /// The Keychain group the app shares with its share extension, so that
+    /// something shared to Mote arrives as the same person. It is also the
+    /// group the app's items were in before there was an extension, so an
+    /// existing install keeps its identity.
+    static let accessGroup: String? = {
+        guard let prefix = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String, !prefix.isEmpty else {
+            return nil
+        }
+        return prefix + "com.gsv.mote"
+    }()
+
     private static var baseQuery: [String: Any] {
-        [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+        if let accessGroup { query[kSecAttrAccessGroup as String] = accessGroup }
+        return query
     }
 
     private static func read() -> String? {
-        var query = baseQuery
+        if let token = read(matching: baseQuery) { return token }
+        // An item saved before the shared group was named would normally be in
+        // it anyway; look without the group too rather than risk minting a
+        // new identity, which would orphan the person's whole Mote.
+        guard accessGroup != nil else { return nil }
+        var anywhere = baseQuery
+        anywhere[kSecAttrAccessGroup as String] = nil
+        return read(matching: anywhere)
+    }
+
+    private static func read(matching base: [String: Any]) -> String? {
+        var query = base
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?

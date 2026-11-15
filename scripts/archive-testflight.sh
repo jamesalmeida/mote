@@ -28,7 +28,7 @@ SCHEME=Mote
 TEAM_ID=WZRRA4NFBY
 BUILD_DIR=build/testflight
 ARCHIVE="$BUILD_DIR/Mote.xcarchive"
-DIRTY_PATHS=(Mote MoteWidgets Shared MoteTests Mote.xcodeproj project.yml scripts docs CLAUDE.md README.md)
+DIRTY_PATHS=(Mote MoteWidgets MoteShare Shared MoteTests Mote.xcodeproj project.yml scripts docs CLAUDE.md README.md)
 ENV_KEY=MOTE_ASC_KEY_ID
 ENV_ISSUER=MOTE_ASC_ISSUER_ID
 

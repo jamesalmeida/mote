@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Draws one generated component. `Placement` picks the styling: glass chrome
@@ -26,7 +27,7 @@ struct ComponentView: View {
                 .foregroundStyle(placement == .canvas ? .secondary : .primary)
                 .multilineTextAlignment(.center)
         case .textInput:
-            MessageField(placeholder: component.text, placement: placement)
+            MessageField(placeholder: component.text, attaches: component.attach == true, placement: placement)
         case .setting:
             if let key = component.settingKey, let setting = store.setting(key) {
                 SettingControl(setting: setting, placement: placement)
@@ -100,40 +101,100 @@ private struct GeneratedButton: View {
 /// A place to type to Mote instead of speaking.
 private struct MessageField: View {
     let placeholder: String?
+    /// Whether photos can be added to the message (the person asked for that).
+    let attaches: Bool
     let placement: ComponentView.Placement
 
     @Environment(Conversation.self) private var conversation
     @State private var draft = ""
+    @State private var picks: [PhotosPickerItem] = []
+    @State private var photos: [PickedPhoto] = []
     @FocusState private var focused: Bool
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSend: Bool { !trimmed.isEmpty || !photos.isEmpty }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(placeholder ?? "Message", text: $draft, axis: .vertical)
-                .lineLimit(1...4)
-                .focused($focused)
-                .submitLabel(.send)
-                .onSubmit(send)
-                .accessibilityLabel("Message to Mote")
-            Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 26))
-                    // The arrow is small; the place to tap shouldn't be.
-                    .frame(width: 40, height: 36)
-                    .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 8) {
+            if !photos.isEmpty { chosenPhotos }
+            HStack(alignment: .bottom, spacing: 8) {
+                if attaches {
+                    PhotosPicker(selection: $picks, maxSelectionCount: PickedPhoto.most - photos.count, matching: .images) {
+                        Image(systemName: "photo.badge.plus")
+                            .font(.system(size: 20))
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(photos.count >= PickedPhoto.most)
+                    .accessibilityLabel("Add photos")
+                }
+                TextField(placeholder ?? "Message", text: $draft, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($focused)
+                    .submitLabel(.send)
+                    .onSubmit(send)
+                    .padding(.vertical, 7)
+                    .accessibilityLabel("Message to Mote")
+                Button(action: send) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 26))
+                        // The arrow is small; the place to tap shouldn't be.
+                        .frame(width: 40, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSend)
+                .accessibilityLabel("Send")
             }
-            .buttonStyle(.plain)
-            .disabled(trimmed.isEmpty)
-            .accessibilityLabel("Send")
         }
-        .modifier(FieldChrome(placement: placement))
+        .modifier(FieldChrome(placement: placement, leadingInset: attaches ? 8 : 16))
+        .onChange(of: picks) { _, chosen in
+            guard !chosen.isEmpty else { return }
+            picks = []
+            Task {
+                for item in chosen where photos.count < PickedPhoto.most {
+                    if let photo = await PickedPhoto.load(item) { photos.append(photo) }
+                }
+            }
+        }
+    }
+
+    /// The photos waiting to go with the message, each removable.
+    private var chosenPhotos: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(photos) { photo in
+                    Image(uiImage: photo.preview)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(alignment: .topTrailing) {
+                            Button {
+                                photos.removeAll { $0.id == photo.id }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 18))
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, .black.opacity(0.6))
+                                    .padding(2)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove photo")
+                        }
+                        .accessibilityLabel("Photo to send")
+                }
+            }
+            .padding(.top, 4)
+        }
     }
 
     private func send() {
-        guard !trimmed.isEmpty else { return }
-        conversation.say(trimmed)
+        guard canSend else { return }
+        conversation.say(trimmed, images: photos.map(\.jpeg))
         draft = ""
+        photos = []
         // Put the keyboard away: it covers the orb, and the answer is about to appear there.
         focused = false
     }
@@ -141,14 +202,15 @@ private struct MessageField: View {
 
 private struct FieldChrome: ViewModifier {
     let placement: ComponentView.Placement
+    var leadingInset: CGFloat = 16
 
     func body(content: Content) -> some View {
         switch placement {
         case .canvas:
             content
-                .padding(.leading, 16)
+                .padding(.leading, leadingInset)
                 .padding(.trailing, 8)
-                .padding(.vertical, 8)
+                .padding(.vertical, 4)
                 .frame(minHeight: 44)
                 .frame(maxWidth: 520)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
