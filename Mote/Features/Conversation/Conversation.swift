@@ -17,7 +17,7 @@ final class Conversation {
     private(set) var lastModel: String?
     /// What Mote last said, for Safe Mode's typing fallback (where there may be no sound).
     private(set) var lastReply: String?
-    /// How long the server took to answer the last turn, for comparing models.
+    /// How long the last turn took to produce its first words, for comparing models.
     private(set) var lastAnswerTime: Duration?
 
     /// Where the person's `handsFree` and `speakReplies` choices are read from.
@@ -175,35 +175,57 @@ final class Conversation {
 
     // MARK: Answering
 
-    /// Sends `text`, speaks the reply, and leaves Mote idle. Returns whether
-    /// the turn completed, so the hands-free loop knows whether to listen again.
+    /// Sends `text`, speaks the reply as it arrives, and leaves Mote idle.
+    /// Returns whether the turn completed, so the hands-free loop knows
+    /// whether to listen again.
     @discardableResult
     private func answer(_ text: String) async -> Bool {
         phase = .thinking
+        lastReply = nil
         log.debug("heard: \(text, privacy: .public)")
+
+        let aloud = settings.flag("speakReplies", default: true)
+        let asked = ContinuousClock.now
+        var reply = ""
+        var sentences = SentenceSplitter()
+        var firstWords: Duration?
+
+        func say(_ chunk: String) {
+            guard aloud else { return }
+            phase = .speaking
+            voice.enqueue(chunk)
+        }
+
         do {
-            let asked = ContinuousClock.now
-            let reply = try await backend.send(text)
-            guard !Task.isCancelled else {
-                phase = .idle
-                return false
+            for try await event in backend.turn(text) {
+                switch event {
+                case .text(let piece):
+                    if firstWords == nil { firstWords = ContinuousClock.now - asked }
+                    reply += piece
+                    lastReply = reply
+                    // Start talking at the first whole sentence instead of waiting for the end.
+                    sentences.push(piece).forEach(say)
+                case .done(let model):
+                    lastModel = model
+                }
             }
-            lastAnswerTime = ContinuousClock.now - asked
-            lastModel = reply.model
-            lastReply = reply.text
-            lastProblem = nil
-            log.debug("reply (\(reply.model, privacy: .public)): \(reply.text, privacy: .public)")
-            if settings.flag("speakReplies", default: true) {
-                phase = .speaking
-                await voice.speak(reply.text)
-            }
-        } catch is CancellationError {
-            phase = .idle
-            return false
+            sentences.finish().map(say)
         } catch {
-            await report(error)
+            voice.stop()
+            if error is CancellationError || Task.isCancelled {
+                phase = .idle
+            } else {
+                await report(error)
+            }
             return false
         }
+
+        lastReply = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        lastAnswerTime = firstWords
+        lastProblem = nil
+        log.debug("reply (\(self.lastModel ?? "?", privacy: .public)): \(self.lastReply ?? "", privacy: .public)")
+
+        await voice.finish()
         phase = .idle
         return !Task.isCancelled
     }

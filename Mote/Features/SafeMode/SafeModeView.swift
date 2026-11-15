@@ -41,12 +41,12 @@ struct SafeModeView: View {
                         Button("Send", action: sendDraft)
                             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversation.phase == .thinking)
                     }
-                    if conversation.phase == .thinking {
-                        Text("Thinking…")
-                            .foregroundStyle(.secondary)
-                    } else if let reply = conversation.lastReply {
+                    if let reply = conversation.lastReply {
                         Text(reply)
                             .textSelection(.enabled)
+                    } else if conversation.phase == .thinking {
+                        Text("Thinking…")
+                            .foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Type to Mote")
@@ -58,7 +58,7 @@ struct SafeModeView: View {
                     LabeledContent("On screen", value: "\(store.state.components.count) components")
                     LabeledContent("Last answered by", value: conversation.lastModel ?? "Nothing yet")
                     if let time = conversation.lastAnswerTime {
-                        LabeledContent("Last answer took", value: time.formatted(.units(allowed: [.seconds], width: .abbreviated, fractionalPart: .show(length: 1))))
+                        LabeledContent("First words after", value: time.formatted(.units(allowed: [.seconds], width: .abbreviated, fractionalPart: .show(length: 1))))
                     }
                     if let problem = conversation.lastProblem {
                         LabeledContent("Last problem") {

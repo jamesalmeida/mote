@@ -4,8 +4,13 @@ import Foundation
 /// Release (TestFlight) builds use prod. Never point Debug at prod.
 enum ConvexConfig {
     #if DEBUG
-    static let deploymentURL = URL(string: "https://valuable-mouse-246.convex.cloud")!
+    private static let deployment = "valuable-mouse-246"
     #else
-    static let deploymentURL = URL(string: "https://tough-giraffe-877.convex.cloud")!
+    private static let deployment = "tough-giraffe-877"
     #endif
+
+    /// Queries, mutations and actions (WebSocket and `/api/...`).
+    static let deploymentURL = URL(string: "https://\(deployment).convex.cloud")!
+    /// HTTP actions, i.e. the streaming `/turn` endpoint.
+    static let siteURL = URL(string: "https://\(deployment).convex.site")!
 }

@@ -12,6 +12,7 @@ import type * as canvas from "../canvas.js";
 import type * as changes from "../changes.js";
 import type * as health from "../health.js";
 import type * as history from "../history.js";
+import type * as http from "../http.js";
 import type * as identity from "../identity.js";
 import type * as installs from "../installs.js";
 import type * as layout from "../layout.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   changes: typeof changes;
   health: typeof health;
   history: typeof history;
+  http: typeof http;
   identity: typeof identity;
   installs: typeof installs;
   layout: typeof layout;

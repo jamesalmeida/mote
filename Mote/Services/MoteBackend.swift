@@ -1,15 +1,9 @@
 import Foundation
 
-/// One-shot calls to the server over HTTP: a conversational turn, and the
+/// Calls to the server over HTTP: a conversational turn (streamed), and the
 /// changes the person makes by touch. Model calls, keys and history all live
 /// in Convex; live data comes through `MoteConvex`.
 struct MoteBackend {
-    struct Reply: Equatable {
-        let text: String
-        /// `provider:model` that produced this reply.
-        let model: String
-    }
-
     enum Failure: LocalizedError {
         case offline
         case rateLimited
@@ -36,14 +30,68 @@ struct MoteBackend {
         return URLSession(configuration: config)
     }()
 
-    /// What the person said (or typed) in, what Mote says out.
-    func send(_ text: String) async throws -> Reply {
-        let value = try await call(.action, "turns:send", ["text": text])
-        guard let fields = value as? [String: Any],
-              let reply = fields["reply"] as? String,
-              let model = fields["model"] as? String
-        else { throw Failure.server("The server's answer was missing its reply.") }
-        return Reply(text: reply, model: model)
+    /// A piece of a streamed turn.
+    enum TurnEvent: Equatable {
+        /// The next bit of Mote's reply, in order.
+        case text(String)
+        /// The turn finished; `model` is the `provider:model` that answered.
+        case done(model: String)
+    }
+
+    /// What the person said (or typed) in; Mote's reply out, piece by piece as
+    /// the model writes it, so speech can start before the answer is complete.
+    /// The stream ends after `.done`, or throws.
+    func turn(_ text: String) -> AsyncThrowingStream<TurnEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    var request = URLRequest(url: ConvexConfig.siteURL.appendingPathComponent("turn"))
+                    request.httpMethod = "POST"
+                    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    request.httpBody = try JSONSerialization.data(withJSONObject: [
+                        "installToken": InstallIdentity.token(),
+                        "text": text,
+                    ])
+
+                    let lines: URLSession.AsyncBytes
+                    do {
+                        (lines, _) = try await Self.session.bytes(for: request)
+                    } catch let error as URLError where error.code == .cancelled {
+                        throw CancellationError()
+                    } catch {
+                        throw Failure.offline
+                    }
+
+                    var finished = false
+                    for try await line in lines.lines {
+                        guard let event = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                              let type = event["type"] as? String
+                        else { continue }
+                        switch type {
+                        case "text":
+                            if let piece = event["text"] as? String { continuation.yield(.text(piece)) }
+                        case "done":
+                            finished = true
+                            continuation.yield(.done(model: event["model"] as? String ?? ""))
+                        case "error":
+                            if event["code"] as? String == "rate_limited" { throw Failure.rateLimited }
+                            throw Failure.server(event["message"] as? String ?? "The server couldn't answer.")
+                        default:
+                            // A line type from a newer server: ignore it.
+                            break
+                        }
+                    }
+                    // A stream that just stops (connection lost mid-answer) is a failure, not an ending.
+                    guard finished else { throw Failure.offline }
+                    continuation.finish()
+                } catch let error as URLError where error.code == .cancelled {
+                    continuation.finish(throwing: CancellationError())
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     /// The person moved a control on screen.

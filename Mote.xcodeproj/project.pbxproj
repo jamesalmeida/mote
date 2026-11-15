@@ -26,6 +26,7 @@
 		9D891A0FA6025B1472757B4E /* MoteBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A647394BC2D58AF7F6DC817 /* MoteBackend.swift */; };
 		A2DD201B60532C46DF84E8E4 /* MoteConvex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2D032F767C4C5D1074BF8A /* MoteConvex.swift */; };
 		A2EE07398B1EB849F93520E8 /* SettingControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AEA6B0B36D2673C64867083 /* SettingControl.swift */; };
+		AE504F12E3227B97D16EF066 /* SentenceSplitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */; };
 		C856118B78E592E1298F3268 /* SlotsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */; };
 		E4B93AE7C19E94A1A130CF91 /* PanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2CC0B1AEB2FDE3D5DC4055 /* PanelView.swift */; };
 		E6CF72E02842ACE3A492595E /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 10AD08AE020499C3A37BCEA8 /* ThinkingOrbsKit */; };
@@ -50,6 +51,7 @@
 		42D5463F884F39385A857EC8 /* HistoryList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryList.swift; sourceTree = "<group>"; };
 		526AF832B826C93D967E52AD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		52B0C3EF38CB039774F20235 /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
+		65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceSplitter.swift; sourceTree = "<group>"; };
 		6AEA6B0B36D2673C64867083 /* SettingControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingControl.swift; sourceTree = "<group>"; };
 		7243D0FC99A5350A21DD3218 /* AudioBufferConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioBufferConverter.swift; sourceTree = "<group>"; };
 		8B66B6F2F0160EC623BF4D3D /* CanvasActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasActions.swift; sourceTree = "<group>"; };
@@ -103,6 +105,7 @@
 				9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */,
 				0A647394BC2D58AF7F6DC817 /* MoteBackend.swift */,
 				0B2D032F767C4C5D1074BF8A /* MoteConvex.swift */,
+				65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */,
 				ECC77B56C066D3008A38FCC3 /* SpeechListener.swift */,
 				3CA37ABE684DE4A1705C6FAE /* SpeechVoice.swift */,
 			);
@@ -303,6 +306,7 @@
 				ED3983C9B9E757CD333A5F30 /* OrbPhase.swift in Sources */,
 				E4B93AE7C19E94A1A130CF91 /* PanelView.swift in Sources */,
 				535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */,
+				AE504F12E3227B97D16EF066 /* SentenceSplitter.swift in Sources */,
 				A2EE07398B1EB849F93520E8 /* SettingControl.swift in Sources */,
 				C856118B78E592E1298F3268 /* SlotsOverlay.swift in Sources */,
 				1D1C32D4CD3DE0C51827E955 /* SpeechListener.swift in Sources */,

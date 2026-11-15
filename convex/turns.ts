@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { z } from "zod";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action } from "./_generated/server";
+import { action, type ActionCtx } from "./_generated/server";
 import type { CanvasState } from "./canvas";
 import { hashToken } from "./identity";
 import { ACTION_KINDS, SLOTS, SOURCES, TYPES } from "./layout";
@@ -151,14 +151,109 @@ function toolsFor(installId: Id<"installs">, batch: number) {
   };
 }
 
+/** Everything a turn needs before the model runs. Shared by the plain action and the streaming endpoint. */
+export type PreparedTurn = {
+  installId: Id<"installs">;
+  threadId: string;
+  text: string;
+  canvas: CanvasState;
+  model: ResolvedModel;
+  tools: ReturnType<typeof toolsFor>;
+};
+
+export type TurnArgs = { installToken: string; text: string; model?: string };
+
 /**
- * One conversational turn: the person's words in, Mote's spoken reply out.
- * The exchange is stored in the install's thread; any screen or settings
- * changes the model makes reach the app through its live `canvas:get` query.
+ * Check the request, find (or create) the install, apply the rate limits and
+ * read what the model needs to see. Throws `ConvexError` with a `code` for
+ * anything the caller got wrong.
  *
  * `installToken` is the app's Keychain secret; it is the credential, and is
  * only ever stored hashed. `model` overrides the install's model for this one
  * turn (`provider` or `provider:modelId`), which is how providers get compared.
+ */
+export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<PreparedTurn> {
+  const tokenHash = await hashToken(args.installToken);
+  const text = args.text.trim();
+  if (!text) throw new ConvexError({ code: "empty", message: "Nothing to send." });
+  if (text.length > MAX_TEXT_CHARS) {
+    throw new ConvexError({ code: "too_long", message: "That message is too long." });
+  }
+
+  const install: { installId: Id<"installs">; threadId: string; batch: number } = await ctx.runMutation(
+    internal.installs.ensure,
+    { tokenHash },
+  );
+
+  const perInstall = await limiter.limit(ctx, "turnsPerInstall", { key: install.installId });
+  const global = perInstall.ok ? await limiter.limit(ctx, "turnsGlobal") : perInstall;
+  if (!perInstall.ok || !global.ok) {
+    throw new ConvexError({ code: "rate_limited", message: "Too many requests. Try again in a moment." });
+  }
+
+  const canvas: CanvasState = await ctx.runQuery(internal.canvas.snapshot, { installId: install.installId });
+  const chosen = canvas.settings.find((s) => s.key === "model")?.value;
+
+  let model: ResolvedModel;
+  try {
+    model = resolveModel(args.model ?? (typeof chosen === "string" ? chosen : undefined));
+  } catch (error) {
+    if (error instanceof UnknownModelError) {
+      throw new ConvexError({ code: "unknown_model", message: error.message });
+    }
+    throw error;
+  }
+
+  return {
+    installId: install.installId,
+    threadId: install.threadId,
+    text,
+    canvas,
+    model,
+    // Everything this turn changes on screen or in settings shares one undo batch.
+    tools: toolsFor(install.installId, install.batch),
+  };
+}
+
+/** The agent for one turn on one model, and the arguments every generation shares. */
+export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
+  const mote = new Agent(components.agent, {
+    name: "Mote",
+    languageModel: model.model,
+    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model)}`,
+    tools: turn.tools,
+    // A menu is three components plus the spoken answer; leave headroom for a corrected call.
+    stopWhen: stepCountIs(10),
+  });
+  const thread = { threadId: turn.threadId, userId: turn.installId };
+  const request = {
+    prompt: turn.text,
+    // A spoken reply should start fast, so every provider is asked to think
+    // lightly. Each provider reads only its own block.
+    providerOptions: {
+      anthropic: { effort: "low" },
+      openai: { reasoningEffort: "low" },
+      google: { thinkingConfig: { thinkingLevel: "low" } },
+    },
+    // Someone is waiting in silence; fail rather than hang.
+    abortSignal: AbortSignal.timeout(TURN_TIMEOUT_MS),
+    maxRetries: 1,
+  };
+  return { mote, thread, request };
+}
+
+/** The model to fall back to when the chosen one fails, or null if it already was the default. */
+export function fallbackFor(model: ResolvedModel): ResolvedModel | null {
+  return model.spec === DEFAULT_MODEL_SPEC ? null : resolveModel(DEFAULT_MODEL_SPEC);
+}
+
+/**
+ * One conversational turn, answered in one piece: the person's words in,
+ * Mote's reply out. The app uses the streaming endpoint in `http.ts`, which
+ * shares everything above; this is the simple form for the CLI and tests.
+ *
+ * The exchange is stored in the install's thread; any screen or settings
+ * changes the model makes reach the app through its live `canvas:get` query.
  */
 export const send = action({
   args: {
@@ -167,79 +262,24 @@ export const send = action({
     model: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ reply: string; model: string }> => {
-    const tokenHash = await hashToken(args.installToken);
-    const text = args.text.trim();
-    if (!text) throw new ConvexError({ code: "empty", message: "Nothing to send." });
-    if (text.length > MAX_TEXT_CHARS) {
-      throw new ConvexError({ code: "too_long", message: "That message is too long." });
-    }
-
-    const install: { installId: Id<"installs">; threadId: string; batch: number } = await ctx.runMutation(
-      internal.installs.ensure,
-      { tokenHash },
-    );
-
-    const perInstall = await limiter.limit(ctx, "turnsPerInstall", { key: install.installId });
-    const global = perInstall.ok ? await limiter.limit(ctx, "turnsGlobal") : perInstall;
-    if (!perInstall.ok || !global.ok) {
-      throw new ConvexError({ code: "rate_limited", message: "Too many requests. Try again in a moment." });
-    }
-
-    const canvas: CanvasState = await ctx.runQuery(internal.canvas.snapshot, { installId: install.installId });
-    const chosen = canvas.settings.find((s) => s.key === "model")?.value;
-
-    let resolved: ResolvedModel;
-    try {
-      resolved = resolveModel(args.model ?? (typeof chosen === "string" ? chosen : undefined));
-    } catch (error) {
-      if (error instanceof UnknownModelError) {
-        throw new ConvexError({ code: "unknown_model", message: error.message });
-      }
-      throw error;
-    }
-
-    // Everything this turn changes on screen shares one undo batch.
-    const tools = toolsFor(install.installId, install.batch);
+    const turn = await prepareTurn(ctx, args);
 
     const ask = async (model: ResolvedModel) => {
-      const mote = new Agent(components.agent, {
-        name: "Mote",
-        languageModel: model.model,
-        instructions: `${INSTRUCTIONS}\n\n${situation(canvas, model)}`,
-        tools,
-        // A menu is three components plus the spoken answer; leave headroom for a corrected call.
-        stopWhen: stepCountIs(10),
-      });
-      const result = await mote.generateText(
-        ctx,
-        { threadId: install.threadId, userId: install.installId },
-        {
-          prompt: text,
-          // A spoken reply should start fast, so every provider is asked to
-          // think lightly. Each provider reads only its own block.
-          providerOptions: {
-            anthropic: { effort: "low" },
-            openai: { reasoningEffort: "low" },
-            google: { thinkingConfig: { thinkingLevel: "low" } },
-          },
-          // Someone is waiting in silence; fail rather than hang.
-          abortSignal: AbortSignal.timeout(TURN_TIMEOUT_MS),
-          maxRetries: 1,
-        },
-      );
-      return result.text.trim();
+      const { mote, thread, request } = agentFor(turn, model);
+      return (await mote.generateText(ctx, thread, request)).text.trim();
     };
 
-    let used = resolved;
+    let used = turn.model;
     let reply: string;
     try {
-      reply = await ask(resolved);
+      reply = await ask(used);
     } catch (error) {
       // A chosen model that is down or misbehaving must not strand the person
       // with a mute orb: answer this turn with the default instead.
-      if (resolved.spec === DEFAULT_MODEL_SPEC) throw error;
-      console.warn(`turn failed on ${resolved.spec}; retrying on ${DEFAULT_MODEL_SPEC}`, error);
-      used = resolveModel(DEFAULT_MODEL_SPEC);
+      const fallback = fallbackFor(used);
+      if (!fallback) throw error;
+      console.warn(`turn failed on ${used.spec}; retrying on ${fallback.spec}`, error);
+      used = fallback;
       reply = await ask(used);
     }
 
