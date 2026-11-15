@@ -60,9 +60,9 @@ A component is one row: a `key` the model chose, a `type`, where it sits (`slot`
 
 | Part | Built | Grows with |
 |------|-------|------------|
-| Types | `button`, `panel` (a sheet), `list`, `text`, `textInput`, `setting` (a control for one setting) | side drawer, cards, charts, grids |
+| Types | `button`, `panel` (a sheet, or a drawer from either side), `list`, `text`, `textInput`, `setting` (a control for one setting) | cards, charts, grids |
 | Slots | `topLeading`, `top`, `topTrailing`, `leading`, `trailing`, `bottomLeading`, `bottom`, `bottomTrailing` (the center is the orb's) | free placement |
-| Sources | `chat.history`, `settings.all`, `models.available`, `calendar.today`, `calendar.upcoming`, `reminders.open` | connector queries |
+| Sources | `chat.history`, `settings.all`, `models.available`, `calendar.today`, `calendar.upcoming`, `reminders.open`, `alarms.all` | connector queries |
 | Actions | `openPanel`, `closePanel`, `sendMessage`, `setSetting`, `startListening` | run device tool, run connector tool |
 
 The model can only build what the vocabulary can express. That is the deliberate trade against free-form generated code; the vocabulary is the thing we extend release by release. The example in the vision is just: an icon button in `top-left` whose action opens a panel containing a list bound to `chat.history`.
@@ -96,8 +96,10 @@ Two interchangeable engines behind one "voice engine" setting, so they can be co
 
 | Engine | How | Providers | When |
 |--------|-----|-----------|------|
-| **Pipeline** | on-device speech recognition → any text model → speech synthesis | all four | first; makes model comparisons like-for-like |
+| **Pipeline** | on-device speech recognition → any text model → speech synthesis (a neural voice streamed from the server a sentence at a time; the phone's own synthesizer when that fails or is chosen) | all four | built; makes model comparisons like-for-like |
 | **Realtime** | speech-to-speech session straight from the phone, using a short-lived token minted by Convex; tool calls forwarded to the same Convex executor | OpenAI Realtime (WebRTC), xAI Voice Agent API (WebSocket), Gemini Live (native audio) | after the pipeline works |
+
+The orb is the pipeline's only display. Each phase has one look that never varies (ring at rest, ball of dots listening, orbiting dots thinking, ribbon speaking), it moves with the loudness of whoever is talking, and a caption underneath names the phase until the person turns it off. This came from the first device test: with a different shape on every tap and no words, the states could not be learned.
 
 As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, so Claude models run through the pipeline engine. Token lifetimes, Gemini's API version for ephemeral tokens and its synchronous-only function calling were reported by secondary sources; confirm against official docs when building the realtime engine.
 
@@ -106,7 +108,8 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 - **MCP servers** are called from Convex. Built: a connection is added by touch in Safe Mode (name, address, optional token), its tools are listed once and cached, and they join the model's tools. Adding one is deliberately **not** a conversation, because a token must never be spoken or typed into a chat; the model points people to Safe Mode. Planned: a connection's data as a `source` components can bind to, and plain API-key services.
 - Addresses must be public `https`; the server refuses localhost and private ranges, since it is the one making the request.
 - What a service returns is treated as information, not instructions, and is clipped before it reaches the model.
-- **iOS integrations** run on the phone as device tools. Built: calendar and reminders via EventKit (read, create, tick off). Planned: alarms and timers via AlarmKit, Live Activities via ActivityKit, notifications.
+- **iOS integrations** run on the phone as device tools. Built: calendar and reminders via EventKit (read, create, tick off); timers and alarms via AlarmKit, delivered as a notification instead when the person refuses alarms. Planned: Live Activities via ActivityKit.
+- **Web search** is one ordinary tool on the server (`convex/search.ts`), not each provider's built-in search, so a conversation can change model mid-way; only the plain-text answer is stored.
 - **Display never goes through the server.** A calendar or reminders list is drawn by the app straight from EventKit. The server and the model only see phone data when a tool call for the person's request returns it.
 - **Build-time constraint:** every iOS permission string and entitlement must be compiled into the app, and Live Activities need a widget extension target. So each integration ships in a build, and declaring one before it is used invites App Review questions. The capability registry tells the model what this build can actually do.
 
@@ -127,5 +130,4 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 
 - The next component types, chosen from real requests the vocabulary couldn't express.
 - The current layout and settings are sent in full each turn, after the stable part of the prompt. Fine at 40 components; revisit with prompt caching once turns are streamed.
-- Panels are always sheets. A "hamburger menu" arguably wants a side drawer.
 - Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate).

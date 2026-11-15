@@ -28,9 +28,9 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 
 ## Stage 1 — The core loop (M2–M4)
 
-- [x] Talk: voice in, any provider, voice out, history saved in Convex _(voice untested on a device)_
+- [x] Talk: voice in, any provider, voice out (neural voice), history saved in Convex
 - [x] Build: UI by request, persisted, restored instantly from local cache
-- [ ] Grow: settings ✓, typing ✓, model picker ✓, undo/reset ✓, voice picker, Jev triage
+- [ ] Grow: settings ✓, typing ✓, model picker ✓, undo/reset ✓, voice picker ✓, web search ✓, Jev triage
 
 **Done when:** a new install can be talked into a personal layout that survives relaunch, and broken layouts can be undone.
 
@@ -39,7 +39,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 ## Stage 2 — Ground zero (M5–M8)
 
 - [ ] Realtime voice engines (OpenAI, xAI, Gemini)
-- [ ] Device tools: calendar ✓, reminders ✓, alarms/timers, Live Activities
+- [ ] Device tools: calendar ✓, reminders ✓, alarms/timers ✓, Live Activities
 - [ ] Connections: MCP servers ✓, API-key services, data-bound components
 - [ ] Accounts and multi-device
 

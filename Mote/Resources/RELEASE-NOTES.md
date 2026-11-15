@@ -2,6 +2,17 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- A natural voice. Replies are spoken by a neural voice instead of the phone's robotic one. Ask "what voices do you have?" and "switch to Cedar" to change it. If Mote can't reach its server, or you pick the built-in voice, the phone's own voice covers
+- The orb has one look per state, and says what it's doing underneath: a ring at rest, a ball of dots while listening (it swells with your voice, and shows the words it's hearing), orbiting dots while thinking, a ribbon while speaking (it moves with Mote's voice). Looks fade into each other instead of snapping. "Hide the status text" turns the words off
+- "Getting ready" no longer has a look of its own: the listening look fades in while the microphone opens
+- The orb says "Speaking" when sound actually starts, not while the voice is still loading
+- Web search: ask about the weather, news, scores, prices. Mote says "let me check" and answers in a sentence or two. Works on every model
+- Timers and alarms: "set a pasta timer for ten minutes", "wake me at seven". They ring like the Clock app's, even on silent, with Mote closed. iOS asks permission the first time; if you decline, they arrive as notifications instead. A running timer counts down under the orb. Ask "how long is left?" or for a timers panel
+- Menus can be drawers: ask for a menu that slides in from the left or right instead of up from the bottom. Tap outside it or push it back to close
+- Fixed: words Mote says before doing something ("Let me check.") are spoken right away instead of after the work finishes
+
 ## 2026.11.14.3 — 2026-11-14
 
 - Talk to Mote: tap the orb, speak, and it answers out loud, starting at the first sentence instead of waiting for the whole answer. It keeps listening after it answers; stay quiet and it goes idle

@@ -4,7 +4,7 @@
 
 On first launch Mote is an empty screen and an orb you talk to. You ask for the things you want to see, such as a menu with your chat history, a settings button or a text field, and they appear, are saved, and come back next launch. Each person's Mote ends up unique, and over time it becomes their one dashboard for every service they use.
 
-> **Status:** The core loop works in the simulator: talk or type, any of four AI providers answers, and asking for UI puts native components on screen that persist. TestFlight still has only the blank canvas; voice has not been tried on a device — see [`docs/DESIGN.md`](docs/DESIGN.md).
+> **Status:** On TestFlight (`2026.11.14.3`): talk or type, any of four AI providers answers out loud, and asking for UI puts native components on screen that persist. On `main`, not yet shipped: a natural voice, a clearer orb, web search, timers and alarms, drawer menus — see [`docs/DESIGN.md`](docs/DESIGN.md).
 
 **Bundle ID:** `com.gsv.mote`
 

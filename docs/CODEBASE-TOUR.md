@@ -15,6 +15,8 @@ words:   tap orb → SpeechListener (on-device text)  ─┐
          text field / shortcut / Safe Mode ──────────┴→ Conversation → MoteBackend POST <site>/turn
          → Convex http.ts: prepareTurn (hash token → install + thread + undo batch → rate limit)
          → Agent.streamText → NDJSON text lines → SentenceSplitter → SpeechVoice queue (if speakReplies)
+voice:   each sentence → MoteBackend POST <site>/speak → speech.ts (limits, voice setting) → OpenAI TTS
+         → raw PCM streamed back → StreamedAudioPlayer; on any failure the phone's synthesizer says it
          → listen again (if handsFree)
 screen:  tool call → mutation (layout.ts validates, changes.ts logs) → components / settings rows
          → canvas:get re-runs → MoteConvex stream → CanvasStore (+ disk cache) → SwiftUI redraws
@@ -30,11 +32,15 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `project.yml` | XcodeGen source of truth. Edit this, then `xcodegen generate`; never hand-edit the `.xcodeproj`. |
 | `Mote/App/MoteApp.swift` | Entry point; shows `CanvasView`. |
 | `Mote/Features/Canvas/CanvasView.swift` | The canvas and the orb's gestures. |
-| `Mote/Features/Canvas/OrbPhase.swift` | The four conversation phases and their orb animations. |
+| `Mote/Features/Canvas/OrbPhase.swift` | The conversation phases; each has exactly one orb look and one caption. |
+| `Mote/Features/Canvas/OrbView.swift` | The orb as drawn: crossfade between looks, scale with the sound level, caption (phase, heard words, or a running timer). |
 | `Mote/Features/Canvas/FoldAwareCenter.swift` | Centers content on the physical screen and moves it off an active Duo fold. |
 | `Mote/Features/Conversation/Conversation.swift` | The voice loop state machine; owns the orb's phase; speaks every failure. |
 | `Mote/Services/SpeechListener.swift` | On-device speech recognition (`SpeechAnalyzer`), adapted from Relay. |
-| `Mote/Services/SpeechVoice.swift` | System speech synthesis as a queue of sentences; the piece a better voice replaces. |
+| `Mote/Services/SpeechVoice.swift` | Speaks a queue of sentences: the server's neural voice, or the phone's synthesizer when that fails or is chosen. |
+| `Mote/Services/StreamedAudioPlayer.swift` | Plays PCM as it arrives (`AVAudioEngine`); `drain()` reads the player clock instead of trusting callbacks. |
+| `Mote/Services/PCMChunker.swift`, `AudioLevel.swift` | Bytes → samples across chunk boundaries; loudness as 0...1 for the orb. |
+| `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. |
 | `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
 | `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit. Access requested on first use. |
 | `Mote/Services/PhoneBridge.swift` | Watches the server's request queue and runs each request once through `PhoneTools`. |
@@ -46,13 +52,15 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/CanvasStore.swift` | The screen as data: live query, disk cache, setting reads, optimistic setting writes. |
 | `Mote/Services/MoteConvex.swift` | WebSocket client; `live(path)` turns a JSON-string query into a decoded stream. |
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one component), `SettingControl`, `CanvasActions` (what buttons do) + `PanelRouter`. |
-| `Mote/Features/Panels/` | `PanelView` (a generated sheet), `HistoryList`, the model list. |
+| `Mote/Features/Panels/` | `PanelView` (a generated panel's contents), `DrawerOverlay` (panels that slide in from a side), `HistoryList`, the model list. |
 | `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, type to Mote, connections, status, `GSVBuildSection`. |
 | `Mote/Features/SafeMode/ConnectionsSection.swift` | List, connect and disconnect outside services. |
 | `Mote/Resources/` | Assets, generated `Info.plist`, entitlements, bundled `RELEASE-NOTES.md`. |
 | `scripts/archive-testflight.sh` | TestFlight upload. |
 | `convex/turns.ts` | The turn's brain: system prompt (voice + vocabulary), per-turn tools, `prepareTurn` (limits, model choice), and `send`, the one-piece action for the CLI and tests. |
-| `convex/http.ts` | `POST /turn`: the same turn, streamed as NDJSON. This is what the app calls. |
+| `convex/http.ts` | `POST /turn`: the same turn, streamed as NDJSON. `POST /speak`: one sentence as streamed audio. |
+| `convex/speech.ts`, `convex/voices.ts` | Voice synthesis (limits, the request, the upstream call) and the voice list. The list is its own file because settings and speech import each other. |
+| `convex/search.ts` | Web search as one tool for every model: a separate small request whose plain-text answer is all that enters the thread. |
 | `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |
@@ -77,7 +85,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 4. Generated UI is data rendered natively. No downloaded code, no web view fallback.
 5. A connection's `authorization` never leaves the server: not in a public query, not in a tool result, not in the prompt.
 6. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
-7. Phone data is only ever read by `PhoneTools`. A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
+7. Phone data is only ever read by `PhoneTools` (alarms through `AlarmCenter`). A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
 8. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
 9. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
@@ -91,6 +99,9 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - The simulator has no on-device speech model, so tapping the orb there ends in a spoken error. Use the Debug launch argument `-moteDebugSay "text"` to run a turn without the mic.
 - Live queries return JSON **strings**, decoded with `JSONDecoder`, to stay clear of ConvexMobile's number encoding.
 - Undo batches come from `nextBatch`, never `Date.now()` alone: two changes in one millisecond would undo together (a test covers this).
+- Never give the chat model a provider's built-in (provider-executed) tool. Its record in the thread is not portable: the next turn on another provider fails with "item not found". Wrap it as an ordinary tool, as `search.ts` does.
+- The iOS simulator denies AlarmKit permission instantly without showing a prompt, so only the notification fallback runs there.
+- Drive `agent-device` from the repo directory; from another directory it reports the simulator as owned by a different workspace.
 - A phone request is only answered while the app is open; the tool waits up to 30 s (long enough for a permission prompt) and then tells the model the phone didn't answer.
 - `SlotsOverlay` rows must contain a `Spacer` when their center is empty: an empty view with `maxWidth: .infinity` takes no space, and the corner buttons collapse into the middle.
 - HTTP actions live on the `.convex.site` host, everything else on `.convex.cloud` (`ConvexConfig`).

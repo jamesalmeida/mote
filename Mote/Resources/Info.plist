@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>When you ask Mote about your schedule or to add an event, it reads and adds to your calendar. Events are only sent to the AI model when you ask about them.</string>
 	<key>NSMicrophoneUsageDescription</key>

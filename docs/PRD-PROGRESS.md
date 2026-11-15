@@ -1,6 +1,6 @@
 # Mote Progress Tracker
 
-> **Last updated:** 2026-11-14
+> **Last updated:** 2026-11-15
 
 > Bundle ID: `com.gsv.mote`
 
@@ -12,11 +12,11 @@
 |---|---|---|
 | M0 | Foundation + archive script | ✅ |
 | M1 | First TestFlight | ✅ |
-| M2 | Talk | 🟡 needs a real-device voice test |
-| M3 | Build | ✅ in the simulator; not yet on TestFlight |
+| M2 | Talk | 🟡 works on a device (James, build .3); the neural voice and reworked orb are unshipped |
+| M3 | Build | ✅ shipped in `.3`; drawers unshipped |
 | M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
-| M6 | Device tools | 🟡 calendar and reminders work in the simulator; timers, alarms, Live Activities not started |
+| M6 | Device tools | 🟡 calendar, reminders, timers and alarms; AlarmKit path unverified (simulator denies it); Live Activities not started |
 | M7 | Connections | 🟡 MCP over HTTP works; no data-bound components yet |
 | M8 | Accounts | ⏳ |
 
@@ -82,6 +82,22 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [ ] Jev: key is set; nothing calls it. Model routing was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s on chat turns; a triage call costs more than that). The promising use is end-of-speech detection, which needs a device
 - [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
 
+## After build .3 (unshipped; all on `main`)
+
+Feedback from the first real-device session (2026-11-15): the orb changing shape on every tap was confusing, and the system voice was "super robotic". Both addressed, plus three roadmap items.
+
+- [x] **Orb**: one look per phase (`OrbPhase.orbState`), crossfaded; `preparing` is the listening look faded; scales with the microphone or output level (`AudioLevel`); a caption under it names the phase and shows the words heard while listening (`OrbView`). Setting `statusText` turns the caption off
+- [x] **Neural voice**: `POST /speak` (`convex/speech.ts`) streams one sentence as 24 kHz PCM from OpenAI `gpt-4o-mini-tts`; `StreamedAudioPlayer` plays it as it arrives; the next sentence is fetched while the current one plays. Setting `voice` (eight voices + `system`). Falls back to `AVSpeechSynthesizer` per reply when the endpoint fails. Simulator: first sound 0.6–1.2 s after the sentence is ready
+- [x] **Web search**: one `web_search` tool for every model (`convex/search.ts`), run as a separate Haiku request with Anthropic's search tool. Provider-native search was tried first and rejected: its records in the thread broke the next turn on a different provider
+- [x] Text before a tool call is flushed with a line break when the call starts, and the app speaks up to a line break at once ("Let me check." is heard during the search)
+- [x] **Drawers**: panel `style` = `sheet` | `drawerLeading` | `drawerTrailing` (`DrawerOverlay`); half-width on an open Duo
+- [x] **Timers and alarms**: `AlarmCenter` schedules a fixed-date AlarmKit alarm (alert only, so no Live Activity or widget target is needed); falls back to a local notification when alarms are refused. Tools `start_timer`, `set_alarm`, `get_timers_and_alarms`, `cancel_timer_or_alarm`; list source `alarms.all`; countdown under the resting orb
+- [x] 51 backend tests, 32 Swift tests
+- [ ] **Not verified: AlarmKit itself.** The iOS 27.2 simulator answers the permission request with an immediate denial (no prompt is shown), so only the notification fallback has run. First thing to check on a device: the permission prompt, and that a timer rings with the app closed
+- [ ] **Not verified by ear:** the neural voice. Audio was confirmed by level metering at the mixer (peak ~0.8) and by playback length, not by listening
+- [ ] Not verified on a device: the level-driven orb motion, listen → speak → listen with the new audio engine, a route change mid-reply
+- [ ] No repeating alarms, no pausing a timer, no Live Activity for a running timer
+
 ## M6 — Device tools (started)
 
 - [x] Phone bridge: `deviceActions` queue; the model's tool waits while the app runs the request and reports back (`convex/device.ts`, `PhoneBridge.swift`); 5 backend tests
@@ -91,7 +107,7 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Each turn carries the phone's local date, time and UTC offset
 - [x] Verified in the simulator: both permission prompts, creating and reading back an event and a reminder, the generated panel, ticking a reminder off
 - [ ] Changing or deleting events; reminder lists other than the default
-- [ ] Timers and alarms (AlarmKit), Live Activities (needs a widget extension target)
+- [x] Timers and alarms (see "After build .3"); [ ] Live Activities (needs a widget extension target)
 - [ ] The app must be open for a phone request to be answered; there is no background path
 
 ## M7 — Connections (started)
@@ -109,10 +125,12 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 ## Known gaps
 
 - [ ] gsv-ios-kit is pinned by **revision** (unmerged branch `cursor/reexport-jakub-kits-eda3`), not `exactVersion`. Move to the tag once it lands.
-- [ ] No tests for the turn action itself (needs `mockModel`) or for any Swift code (`Conversation` phase transitions are the first candidate).
+- [ ] No tests for the turn action itself (needs `mockModel`) or for `Conversation` phase transitions.
+- [ ] A searched answer takes 8–10 s (the search is a second model request); "let me check" covers the wait.
+- [ ] First sound of a reply is ~1 s later than with the system voice (the synthesis round trip).
+- [ ] `/speak` and `web_search` each cost a provider call per use; limits are in `speech.ts` (per install and global) and the turn limiter.
 - [ ] Turns that build UI still take 4–10 s to finish (several tool calls); streaming only helps when the model says something before or between them.
 - [ ] On an open Duo the centered bottom/top slots are centered in the safe area, a little left of the orb, because of the side status strip.
-- [ ] A panel is always a sheet; there is no side drawer, so a "hamburger menu" slides up, not in from the side.
 - [ ] `google:gemini-3.8-flash` never answers on the generateContent API (Google points to its Interactions API); the catalog uses `gemini-3.5-flash`.
 - [ ] The speech listener is a second copy of Relay's; a third user means moving it to gsv-ios-kit.
 - [ ] App icon is a generated placeholder.

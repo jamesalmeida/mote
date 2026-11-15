@@ -19,12 +19,14 @@
 - Replies streamed over `POST /turn` and spoken sentence by sentence.
 - Calendar and reminders through a phone bridge: the model asks, the app does it with EventKit and reports back; live calendar and reminder lists.
 - Outside services over MCP: connected in Safe Mode, their tools available to whichever model is answering.
-- 40 backend tests (`npm test`) and 14 Swift tests (`MoteTests`).
+- A neural voice streamed from the server (`/speak`), with the phone's voice as fallback; an orb with one captioned look per phase that moves with the sound.
+- Web search as one tool that works on every model; timers and alarms (AlarmKit, notification fallback); panels as side drawers.
+- 51 backend tests (`npm test`) and 32 Swift tests (`MoteTests`).
 
 ### ❌ What we don't have yet
-- A real-device test of anything: the voice loop can't run in the simulator, and the generated UI has only been driven there.
-- A TestFlight build containing any of this (last upload is `2026.11.14.2`, the blank canvas).
-- Jev in the loop, components fed by connection data, and the rest of the device tools (timers, alarms, Live Activities).
+- A build on TestFlight with anything after `2026.11.14.3`: the new voice, orb, search, timers and drawers are on `main` only.
+- A real-device check of AlarmKit (the simulator refuses it) and a listen by ear to the neural voice.
+- Jev in the loop, components fed by connection data, Live Activities, realtime speech-to-speech.
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).
 
 ---
@@ -35,11 +37,11 @@
 |---|---|---|---|
 | **M0** | Foundation + docs + TestFlight script | Simulator run; Release archive compiles; script present | ✅ |
 | **M1** | First TestFlight | Bundle ID registered, ASC app created, build installable from TestFlight | ✅ |
-| **M2** | Talk | Speak to the orb and hear an answer from any of the four providers; every turn saved in Convex; nothing new on screen | 🟡 code complete; needs a real-device voice test |
+| **M2** | Talk | Speak to the orb and hear an answer from any of the four providers; every turn saved in Convex; nothing new on screen | ✅ on a device in `.3`; neural voice unshipped |
 | **M3** | Build | "Put a menu top left that shows our chat history" works, and is still there after a relaunch, drawn from the local cache before the network answers | ✅ simulator |
-| **M4** | Grow | Built-in + user-added settings, typed input, model and voice pickers as askable settings, undo/reset in Safe Mode, Jev triage in front of the model | 🟡 all but Jev triage and a voice picker |
+| **M4** | Grow | Built-in + user-added settings, typed input, model and voice pickers as askable settings, undo/reset in Safe Mode, Jev triage in front of the model | 🟡 all but Jev |
 | **M5** | Realtime voice | OpenAI, xAI and Gemini speech-to-speech selectable as the voice engine, calling the same tools | ⏳ |
-| **M6** | Device tools | Calendar, reminders, timers/alarms, Live Activities, each requested just-in-time | 🟡 calendar + reminders (simulator) |
+| **M6** | Device tools | Calendar, reminders, timers/alarms, Live Activities, each requested just-in-time | 🟡 all but Live Activities; AlarmKit unverified on a device |
 | **M7** | Connections | Add an MCP server or API-key service; bind components to its data | 🟡 MCP servers (added in Safe Mode); no data binding yet |
 | **M8** | Accounts | Sign in with Apple; the same Mote on a second device | ⏳ |
 
@@ -49,10 +51,11 @@
 
 ## Suggested next session
 
-1. **Put it on a phone.** Everything since `2026.11.14.2` is untested on hardware. Ship a build (ask James first) or install Debug on a connected device, then fix what real speech and real touch turn up. Tune `endOfSpeechPause` / `noSpeechTimeout` in `Conversation.swift`.
-2. **Make build turns feel faster:** replies are streamed now, but a request that builds UI is still several tool calls. Options: a faster default model for those, or having the model say a few words before it starts.
-3. **Jev, where it pays.** Routing chat to a faster model does not: measured 2026-11-14 on short chat turns, time to first words was 1.4 s on Claude Opus 5.5, 1.1 s on Sonnet 5.5 and 1.0 s on Haiku 5.5, so a Jev call in front (a few hundred ms plus a runtime hop) would cost more than it saves. The place a cheap, fast yes/no is worth it is **end of speech**: "has this person finished their sentence?" could replace the fixed 1.7 s pause in `Conversation.swift`. That needs a real device to tune, so it waits for the first hardware test. The `TYPESAFE_API_KEY` is set on both deployments; Memex's `convex/tags.ts` shows the SDK call (`"use node"`, `TypeSafeClient.systemOne`, `noul`).
-4. **Grow the vocabulary from real misses:** log every "I can't build that yet" and pick the next component types from that list (a side drawer and a card are the likely first two).
+1. **Ship what's on `main` and listen to it** (ask James before uploading). On the device, check in this order: the voice by ear, the timer permission prompt and a ring with the app closed, the orb following your voice, a drawer menu.
+2. **Voice latency.** First sound is about a second after the first sentence is ready. Options: a realtime speech-to-speech engine (M5), or starting synthesis on the first clause instead of the first sentence.
+3. **Jev for end of speech.** The fixed 1.7 s pause in `Conversation.swift` is the last piece of the loop that isn't adaptive. Routing chat to a cheaper model was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s). `TYPESAFE_API_KEY` is set on both deployments; Memex's `convex/tags.ts` shows the SDK call.
+4. **Live Activity for a running timer** (needs a widget extension target and its own bundle ID), then repeating alarms and pause/resume.
+5. **Grow the vocabulary from real misses:** a card, an image, and lists fed by a connection are the likely next component types.
 
 ---
 

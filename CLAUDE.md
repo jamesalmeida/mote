@@ -53,12 +53,12 @@ mote/
 ├── Mote.xcodeproj          # generated; committed
 ├── Mote/
 │   ├── App/                # MoteApp
-│   ├── Features/Canvas/    # CanvasView, OrbPhase, FoldAwareCenter
+│   ├── Features/Canvas/    # CanvasView, OrbView, OrbPhase, FoldAwareCenter
 │   ├── Features/Conversation/ # Conversation (voice loop)
 │   ├── Features/Components/ # renderer for generated UI: slots, component views, actions
-│   ├── Features/Panels/    # generated sheets, history and model lists
+│   ├── Features/Panels/    # generated sheets and drawers; history, model, calendar, reminder and alarm lists
 │   ├── Models/             # CanvasModels (Swift mirror of the canvas JSON)
-│   ├── Services/           # CanvasStore, MoteConvex, MoteBackend, SpeechListener, SpeechVoice, InstallIdentity, ConvexConfig
+│   ├── Services/           # CanvasStore, MoteConvex, MoteBackend, SpeechListener, SpeechVoice (+ StreamedAudioPlayer), AlarmCenter, PhoneTools, InstallIdentity, ConvexConfig
 │   ├── Features/SafeMode/  # SafeModeView (GSVBuildSection)
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
 ├── MoteTests/              # Swift Testing suite
