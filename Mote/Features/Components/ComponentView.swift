@@ -119,6 +119,9 @@ private struct MessageField: View {
             Button(action: send) {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.system(size: 26))
+                    // The arrow is small; the place to tap shouldn't be.
+                    .frame(width: 40, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(trimmed.isEmpty)
@@ -131,6 +134,8 @@ private struct MessageField: View {
         guard !trimmed.isEmpty else { return }
         conversation.say(trimmed)
         draft = ""
+        // Put the keyboard away: it covers the orb, and the answer is about to appear there.
+        focused = false
     }
 }
 

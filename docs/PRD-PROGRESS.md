@@ -112,6 +112,16 @@ James confirmed on build `2026.11.15.1` (2026-11-15): the timer rings through Al
 - [ ] Not verified: the percentage layout by eye, iPad lock screen, StandBy
 - [ ] An activity can't update itself: no push token, so nothing changes unless the person tells Mote while it is open. Following a delivery or a score needs ActivityKit push from the server
 
+## Captions and the keyboard (unshipped; on `main`)
+
+Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up after sending and tapping the canvas didn't close it; nothing on the main screen showed what Mote had said; and Mote, asked to fix either, could do neither.
+
+- [x] The keyboard closes on send and on a tap on the empty canvas or the orb
+- [x] Setting `captions` (on by default): the sentence being spoken shows under the orb, following the player's clock so a sentence fetched ahead isn't shown early; with `speakReplies` off the whole reply shows, for a reading time of 0.45 s a word (6–60 s)
+- [x] The model is told about captions and about the keyboard, so it stops offering workarounds
+- [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
+- [ ] Not verified on an iPad, where it was reported
+
 ## M6 — Device tools (started)
 
 - [x] Phone bridge: `deviceActions` queue; the model's tool waits while the app runs the request and reports back (`convex/device.ts`, `PhoneBridge.swift`); 5 backend tests

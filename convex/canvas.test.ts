@@ -37,7 +37,7 @@ describe("canvas", () => {
     const t = convexTest(schema, modules);
     const canvas: CanvasState = JSON.parse(await t.query(api.canvas.get, { installToken: "n".repeat(64) }));
     expect(canvas.components).toEqual([]);
-    expect(canvas.settings.map((s) => s.key)).toEqual(["model", "appearance", "handsFree", "speakReplies", "voice", "statusText", "assistantName"]);
+    expect(canvas.settings.map((s) => s.key)).toEqual(["model", "appearance", "handsFree", "speakReplies", "voice", "statusText", "captions", "assistantName"]);
     expect(canvas.settings.find((s) => s.key === "model")?.value).toBe("anthropic:claude-opus-5-5");
   });
 

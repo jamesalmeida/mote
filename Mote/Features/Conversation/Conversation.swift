@@ -21,6 +21,10 @@ final class Conversation {
     let level = AudioLevel()
     /// The words recognized so far in the turn being listened to.
     private(set) var heardSoFar = ""
+    /// Mote's own words, for captions: the sentence it is saying right now, or,
+    /// when it isn't speaking aloud, the reply so far. Empty when there is nothing to show.
+    private(set) var saying = ""
+    @ObservationIgnored private var sayingFade: Task<Void, Never>?
     /// The last thing that went wrong, for Safe Mode. Cleared by a good turn.
     private(set) var lastProblem: String?
     /// `provider:model` that produced the most recent reply.
@@ -52,6 +56,9 @@ final class Conversation {
         voice.onLevel = { [level] in level.set($0) }
         // The orb says "speaking" when sound starts, not while the voice is
         // still being fetched: a silent orb labelled Speaking looks broken.
+        voice.onSentence = { [weak self] sentence in
+            self?.saying = sentence ?? ""
+        }
         voice.onSound = { [weak self] in
             guard let self, self.phase == .thinking else { return }
             self.phase = .speaking
@@ -80,6 +87,8 @@ final class Conversation {
 
     /// Stops everything, e.g. when the app leaves the foreground.
     func standDown() {
+        sayingFade?.cancel()
+        saying = ""
         turn?.cancel()
         silenceTimer?.cancel()
         voice.stop()
@@ -214,6 +223,8 @@ final class Conversation {
     private func answer(_ text: String) async -> Bool {
         phase = .thinking
         lastReply = nil
+        sayingFade?.cancel()
+        saying = ""
         log.debug("heard: \(text, privacy: .public)")
 
         let aloud = settings.flag("speakReplies", default: true)
@@ -234,6 +245,8 @@ final class Conversation {
                     if firstWords == nil { firstWords = ContinuousClock.now - asked }
                     reply += piece
                     lastReply = reply
+                    // With speech off, the caption is the only place the answer appears.
+                    if !aloud { saying = reply.trimmingCharacters(in: .whitespacesAndNewlines) }
                     // Start talking at the first whole sentence instead of waiting for the end.
                     sentences.push(piece).forEach(say)
                 case .done(let model):
@@ -257,9 +270,30 @@ final class Conversation {
         log.debug("reply (\(self.lastModel ?? "?", privacy: .public)): \(self.lastReply ?? "", privacy: .public)")
 
         await voice.finish()
-        if aloud { lastVoice = voice.summary }
+        if aloud {
+            lastVoice = voice.summary
+        } else {
+            leaveCaptionUp(for: Self.readingTime(for: saying))
+        }
         phase = .idle
         return !Task.isCancelled
+    }
+
+    /// Takes a silent reply's caption down once there has been time to read it.
+    private func leaveCaptionUp(for time: Duration) {
+        sayingFade?.cancel()
+        sayingFade = Task { [weak self] in
+            try? await Task.sleep(for: time)
+            guard !Task.isCancelled else { return }
+            self?.saying = ""
+        }
+    }
+
+    /// Long enough to read `text` at an unhurried pace: never under six
+    /// seconds, never over a minute.
+    static func readingTime(for text: String) -> Duration {
+        let words = text.split(whereSeparator: \.isWhitespace).count
+        return .seconds(min(max(Double(words) * 0.45, 6), 60))
     }
 
     /// There is no screen to put an error on, so Mote says it. The exact

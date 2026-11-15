@@ -25,6 +25,8 @@ struct CanvasView: View {
         ZStack {
             Color(.systemBackground)
                 .ignoresSafeArea()
+                // Tapping an empty part of the canvas puts the keyboard away.
+                .onTapGesture(perform: Self.dismissKeyboard)
 
             FoldAwareCenter(onFoldChange: { fold = $0 }) { side in
                 orb(size: Self.orbSize(for: side))
@@ -99,6 +101,10 @@ struct CanvasView: View {
         )
     }
 
+    static func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     /// The orb takes about 42% of the shorter edge it sits in: 168 pt on an
     /// iPhone, larger on iPad and an open Duo, capped so it stays an orb and
     /// not a backdrop.
@@ -110,6 +116,7 @@ struct CanvasView: View {
         OrbView(size: size)
             .contentShape(Circle())
             .onTapGesture {
+                Self.dismissKeyboard()
                 conversation.orbTapped()
             }
             .onLongPressGesture(minimumDuration: 0.6) {

@@ -29,6 +29,10 @@ final class SpeechVoice {
     /// Called once per reply, at the moment sound actually starts. Until then
     /// Mote is still fetching its voice, which is not yet speaking.
     var onSound: (() -> Void)?
+    /// Called with the sentence that has just started to sound, and with nil
+    /// when speech ends. Sentences are fetched ahead of being played, so this
+    /// follows the player's clock rather than the order they were queued in.
+    var onSentence: ((String?) -> Void)?
     /// True while the phone's own voice is covering for the server's.
     private(set) var fellBack = false
 
@@ -57,6 +61,10 @@ final class SpeechVoice {
     private var neural = true
     private var sessionActive = false
     private var soundStarted = false
+    /// When each queued sentence starts, on the player's clock.
+    private var timeline: [(start: Double, text: String)] = []
+    private var sounding: String?
+    private var ticker: Task<Void, Never>?
     private var began = ContinuousClock.now
     private var loudest = 0.0
     private let log = Logger(subsystem: "com.gsv.mote", category: "voice")
@@ -100,6 +108,14 @@ final class SpeechVoice {
         loudest = 0
         soundStarted = false
         summary = Summary(natural: neural)
+        timeline = []
+        sounding = nil
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(80))
+                self?.noteSentence()
+            }
+        }
         activateSession()
         let (sentences, feed) = AsyncStream<Sentence>.makeStream()
         self.feed = feed
@@ -118,6 +134,13 @@ final class SpeechVoice {
     private func end() {
         pump = nil
         feed = nil
+        ticker?.cancel()
+        ticker = nil
+        timeline = []
+        if sounding != nil {
+            sounding = nil
+            onSentence?(nil)
+        }
         player.stop()
         deactivateSession()
     }
@@ -127,6 +150,7 @@ final class SpeechVoice {
             await player.drain()
             guard !Task.isCancelled else { return }
             noteSound()
+            announce(sentence.text)
             await system.speak(sentence.text)
             return
         }
@@ -136,6 +160,7 @@ final class SpeechVoice {
                 // A stream that was cancelled still hands over what it had
                 // buffered; playing that would restart speech after a stop.
                 guard !Task.isCancelled else { return }
+                if !heardAny { timeline.append((player.nextStart, sentence.text)) }
                 try player.schedule(piece)
                 if !heardAny {
                     log.debug("natural voice: sound after \(ContinuousClock.now - self.began, privacy: .public)")
@@ -157,9 +182,30 @@ final class SpeechVoice {
                 await player.drain()
                 guard !Task.isCancelled else { return }
                 noteSound()
+                announce(sentence.text)
                 await system.speak(sentence.text)
             }
         }
+    }
+
+    /// The phone's voice says one sentence at a time, so the one handed to it is the one sounding.
+    private func announce(_ text: String) {
+        timeline = []
+        sounding = text
+        onSentence?(text)
+    }
+
+    /// Works out which streamed sentence the player has reached.
+    private func noteSentence() {
+        guard !timeline.isEmpty, let now = player.playerTime else { return }
+        guard let current = Self.sentence(at: now, in: timeline), current != sounding else { return }
+        sounding = current
+        onSentence?(current)
+    }
+
+    /// The sentence sounding at `time`: the latest one whose start has been reached.
+    nonisolated static func sentence(at time: Double, in timeline: [(start: Double, text: String)]) -> String? {
+        timeline.last { $0.start <= time + 0.05 }?.text
     }
 
     private func noteSound() {

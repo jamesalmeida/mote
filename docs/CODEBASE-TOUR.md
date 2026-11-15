@@ -33,7 +33,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/App/MoteApp.swift` | Entry point; shows `CanvasView`. |
 | `Mote/Features/Canvas/CanvasView.swift` | The canvas and the orb's gestures. |
 | `Mote/Features/Canvas/OrbPhase.swift` | The conversation phases; each has exactly one orb look and one caption. |
-| `Mote/Features/Canvas/OrbView.swift` | The orb as drawn: crossfade between looks, scale with the sound level, caption (phase, heard words, or a running timer). |
+| `Mote/Features/Canvas/OrbView.swift` | The orb as drawn: crossfade between looks, scale with the sound level, and what sits under it (Mote's words, else the phase or heard words, else a running timer). |
 | `Mote/Features/Canvas/FoldAwareCenter.swift` | Centers content on the physical screen and moves it off an active Duo fold. |
 | `Mote/Features/Conversation/Conversation.swift` | The voice loop state machine; owns the orb's phase; speaks every failure. |
 | `Mote/Services/SpeechListener.swift` | On-device speech recognition (`SpeechAnalyzer`), adapted from Relay. |

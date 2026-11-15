@@ -84,8 +84,13 @@ final class StreamedAudioPlayer {
         return queue.remaining(playerTime: playerTime)
     }
 
-    /// Where the player is on its own timeline, in seconds.
-    private var playerTime: Double? {
+    /// The player time at which audio queued now would start to sound.
+    var nextStart: Double {
+        max(queue.endsAt, playerTime ?? 0)
+    }
+
+    /// Where the player is on its own timeline, in seconds. Nil until sound is rendering.
+    var playerTime: Double? {
         guard let renderTime = node.lastRenderTime, renderTime.isSampleTimeValid,
               let time = node.playerTime(forNodeTime: renderTime)
         else { return nil }

@@ -41,7 +41,19 @@ struct OrbView: View {
 
     @ViewBuilder
     private func caption(for phase: OrbPhase) -> some View {
-        if store.flag("statusText", default: true) {
+        if store.flag("captions", default: true), !conversation.saying.isEmpty {
+            // Mote's own words: what it is saying now, or its answer when it isn't speaking aloud.
+            Text(conversation.saying)
+                .font(.callout)
+                .foregroundStyle(.primary.opacity(0.85))
+                .multilineTextAlignment(.center)
+                .lineLimit(8)
+                .frame(width: Self.captionWidth(orb: size))
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: conversation.saying)
+                .transition(.opacity)
+                .accessibilityLabel("Mote said: \(conversation.saying)")
+        } else if store.flag("statusText", default: true) {
             if let words = Self.captionText(phase: phase, heard: conversation.heardSoFar) {
                 Text(words)
                     .font(.footnote)
@@ -70,6 +82,12 @@ struct OrbView: View {
                 .accessibilityLabel("\(timer.title) running")
             }
         }
+    }
+
+    /// Wide enough for a sentence to sit on two or three lines, narrow enough
+    /// to clear the edges of the smallest phone.
+    static func captionWidth(orb size: CGFloat) -> CGFloat {
+        min(size * 2.1, 460)
     }
 
     /// While listening, the words heard so far replace the label: it is the

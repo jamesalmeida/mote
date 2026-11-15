@@ -67,6 +67,34 @@ import Testing
     }
 }
 
+@Suite struct CaptionTests {
+    private let timeline: [(start: Double, text: String)] = [(0, "Let me check."), (7, "It's 39 degrees."), (9.5, "Bring a coat.")]
+
+    @Test func theCaptionIsTheSentenceThePlayerHasReached() {
+        #expect(SpeechVoice.sentence(at: 0, in: timeline) == "Let me check.")
+        #expect(SpeechVoice.sentence(at: 5, in: timeline) == "Let me check.", "still up during the silence of a search")
+        #expect(SpeechVoice.sentence(at: 7, in: timeline) == "It's 39 degrees.")
+        #expect(SpeechVoice.sentence(at: 30, in: timeline) == "Bring a coat.")
+    }
+
+    @Test func aSentenceFetchedAheadIsNotShownBeforeItSounds() {
+        // The second sentence is queued while the first is still playing.
+        #expect(SpeechVoice.sentence(at: 6.8, in: timeline) == "Let me check.")
+        #expect(SpeechVoice.sentence(at: 0, in: []) == nil)
+    }
+
+    @MainActor @Test func aSilentReplyStaysUpLongEnoughToRead() {
+        #expect(Conversation.readingTime(for: "Yes.") == .seconds(6))
+        #expect(Conversation.readingTime(for: Array(repeating: "word", count: 40).joined(separator: " ")) == .seconds(18))
+        #expect(Conversation.readingTime(for: Array(repeating: "word", count: 500).joined(separator: " ")) == .seconds(60))
+    }
+
+    @Test func captionsFitTheSmallestPhoneAndStopGrowingOnAnIPad() {
+        #expect(OrbView.captionWidth(orb: 140) <= 320 - 2 * 12)
+        #expect(OrbView.captionWidth(orb: 260) == 460)
+    }
+}
+
 @Suite struct AudioLevelTests {
     @Test func silenceIsZeroAndLoudSpeechIsOne() {
         #expect(AudioLevel.level(rms: 0) == 0)

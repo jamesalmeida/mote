@@ -26,7 +26,7 @@ type Definition = Omit<SettingView, "value" | "custom"> & { default: SettingValu
 /**
  * Settings every Mote has from the first launch, with no UI until the person
  * asks for some. The app reads `appearance`, `handsFree`, `speakReplies`,
- * `statusText` and (to choose between the server's voice and the phone's)
+ * `statusText`, `captions` and (to choose between the server's voice and the phone's)
  * `voice` directly; the server reads `model`, `voice` and `assistantName`.
  */
 export const BUILTIN_SETTINGS: Definition[] = [
@@ -52,6 +52,7 @@ export const BUILTIN_SETTINGS: Definition[] = [
   { key: "speakReplies", label: "Speak answers out loud", kind: "toggle", default: true },
   { key: "voice", label: "Voice", kind: "choice", options: VOICE_OPTIONS, default: DEFAULT_VOICE },
   { key: "statusText", label: "Show what Mote is doing under the orb", kind: "toggle", default: true },
+  { key: "captions", label: "Show Mote's words under the orb", kind: "toggle", default: true },
   { key: "assistantName", label: "Name", kind: "text", default: "" },
 ];
 

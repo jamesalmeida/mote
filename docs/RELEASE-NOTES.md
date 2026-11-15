@@ -10,6 +10,9 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 - Calendar and reminders can now be changed, not just read and added to: "move my dentist appointment to 4:30", "rename it to checkup", "delete that", "push the floss reminder to six". For an event that repeats, the change applies to that one day unless you say all of them
 - Say which calendar or list: "add it to my work calendar", "put milk on my groceries list". Ask "what calendars do I have?"
+- Captions: Mote's words now appear under the orb as it says them, a sentence at a time. With speech turned off, the whole answer appears there instead, for long enough to read. "Hide the captions" turns them off
+- The keyboard goes away when you send a message, and when you tap an empty part of the screen or the orb. Before, it stayed up and covered things
+- The send arrow is easier to hit
 - Fixed: if a permission prompt was left unanswered for a while, the request could still go through after Mote had given up on it, so asking again made a duplicate
 
 ## 2026.11.15.1 — 2026-11-15
