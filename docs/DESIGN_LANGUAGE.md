@@ -33,7 +33,8 @@ The app is monochrome on purpose. Color belongs to the user: it arrives when the
 
 ## 2. Layout
 
-- First launch: background and the orb, centered, 168 pt. Nothing else. No title, no hint text, no tab bar.
+- First launch: background and the orb, centered on the physical screen (not the safe area). Nothing else. No title, no hint text, no tab bar.
+- Universal: iPhone, iPad and iPhone Duo all render natively. On a partly folded Duo the orb moves to the trailing half (book fold) or lower half (table fold) so it never sits across the hinge (`FoldAwareCenter`).
 - Generated components sit in named anchor slots around the orb; panels and sheets open over it.
 - The orb never moves off screen and is never covered permanently.
 
@@ -43,7 +44,7 @@ The app is monochrome on purpose. Color belongs to the user: it arrives when the
 
 | Component | Spec |
 |-----------|------|
-| Orb | `ThinkingOrb` at `displaySize: 168`. Phases: idle `.breathing`, listening `.listening`, thinking `.working`, speaking `.composing`. Tap: start/stop a turn (steps phases until voice lands). Long-press 0.6 s: Safe Mode. |
+| Orb | `ThinkingOrb` sized to 42% of the shorter edge of its area, clamped 140–260 pt (≈168 on an iPhone). Phases: idle `.breathing`, listening `.listening`, thinking `.working`, speaking `.composing`. Tap: start/stop a turn (steps phases until voice lands). Long-press 0.6 s: Safe Mode. |
 | Safe Mode | Standard sheet, `Form`, inline title, Done button. Plain system styling so it never looks like generated UI. |
 | Generated components | Specified with the vocabulary in M3. |
 

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		18B6350B42DF329916DB9864 /* MoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA8261AF132FB7B0E65829C2 /* MoteApp.swift */; };
 		27EF0AEDD774F22A7BDDCA50 /* GSVAbout in Frameworks */ = {isa = PBXBuildFile; productRef = 35A34531B4AC3C8ABB706627 /* GSVAbout */; };
+		2927636D99E680EAC8B02817 /* FoldAwareCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3B93D9206BAD944F1196A8 /* FoldAwareCenter.swift */; };
 		535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B195FB5425546EFC4654B1 /* SafeModeView.swift */; };
 		E6CF72E02842ACE3A492595E /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 10AD08AE020499C3A37BCEA8 /* ThinkingOrbsKit */; };
 		EC47998B21209CBE5DEF351F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 526AF832B826C93D967E52AD /* Assets.xcassets */; };
@@ -19,6 +20,7 @@
 
 /* Begin PBXFileReference section */
 		16B195FB5425546EFC4654B1 /* SafeModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeModeView.swift; sourceTree = "<group>"; };
+		2F3B93D9206BAD944F1196A8 /* FoldAwareCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldAwareCenter.swift; sourceTree = "<group>"; };
 		39D16C53FE5F3DAD355BC48C /* CanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasView.swift; sourceTree = "<group>"; };
 		3E1FF3130C5E4E521FBE5D89 /* OrbPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbPhase.swift; sourceTree = "<group>"; };
 		526AF832B826C93D967E52AD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -73,6 +75,7 @@
 			isa = PBXGroup;
 			children = (
 				39D16C53FE5F3DAD355BC48C /* CanvasView.swift */,
+				2F3B93D9206BAD944F1196A8 /* FoldAwareCenter.swift */,
 				3E1FF3130C5E4E521FBE5D89 /* OrbPhase.swift */,
 			);
 			path = Canvas;
@@ -192,6 +195,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F2A05000090AD2508C487561 /* CanvasView.swift in Sources */,
+				2927636D99E680EAC8B02817 /* FoldAwareCenter.swift in Sources */,
 				18B6350B42DF329916DB9864 /* MoteApp.swift in Sources */,
 				ED3983C9B9E757CD333A5F30 /* OrbPhase.swift in Sources */,
 				535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */,
@@ -237,7 +241,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2026.11.14.1;
+				CURRENT_PROJECT_VERSION = 2026.11.14.2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = WZRRA4NFBY;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -261,7 +265,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -301,7 +305,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2026.11.14.1;
+				CURRENT_PROJECT_VERSION = 2026.11.14.2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = WZRRA4NFBY;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -332,7 +336,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -343,7 +347,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Mote/Resources/Mote.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2026.11.14.1;
+				CURRENT_PROJECT_VERSION = 2026.11.14.2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Mote/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -366,7 +370,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Mote/Resources/Mote.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2026.11.14.1;
+				CURRENT_PROJECT_VERSION = 2026.11.14.2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Mote/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

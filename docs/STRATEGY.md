@@ -15,8 +15,7 @@
 - `scripts/archive-testflight.sh`, placeholder app icon, bundled release notes.
 
 ### ❌ What we don't have yet
-- Git history and a GitHub remote (nothing committed).
-- Convex project, any model call, any voice, any generated UI.
+- Any model call, any voice, any generated UI. (Convex project `mote` in team `gsv` exists with the five provider keys set on dev and prod.)
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).
 
 ---
@@ -26,7 +25,7 @@
 | # | Milestone | Done when | Status |
 |---|---|---|---|
 | **M0** | Foundation + docs + TestFlight script | Simulator run; Release archive compiles; script present | ✅ |
-| **M1** | First TestFlight | Bundle ID registered, ASC app created, build installable from TestFlight | ⏳ needs James (browser steps) |
+| **M1** | First TestFlight | Bundle ID registered, ASC app created, build installable from TestFlight | ✅ |
 | **M2** | Talk | Speak to the orb and hear an answer from any of the four providers; every turn saved in Convex; nothing new on screen | ⏳ |
 | **M3** | Build | "Put a menu top left that shows our chat history" works, and is still there after a relaunch, drawn from the local cache before the network answers | ⏳ |
 | **M4** | Grow | Built-in + user-added settings, typed input, model and voice pickers as askable settings, undo/reset in Safe Mode, Jev triage in front of the model | ⏳ |
