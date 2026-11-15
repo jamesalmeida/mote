@@ -24,7 +24,6 @@
 - 51 backend tests (`npm test`) and 32 Swift tests (`MoteTests`).
 
 ### ❌ What we don't have yet
-- A build on TestFlight with anything after `2026.11.14.3`: the new voice, orb, search, timers and drawers are on `main` only.
 - A real-device check of AlarmKit (the simulator refuses it) and a listen by ear to the neural voice.
 - Jev in the loop, components fed by connection data, Live Activities, realtime speech-to-speech.
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).
@@ -51,7 +50,7 @@
 
 ## Suggested next session
 
-1. **Ship what's on `main` and listen to it** (ask James before uploading). On the device, check in this order: the voice by ear, the timer permission prompt and a ring with the app closed, the orb following your voice, a drawer menu.
+1. **Listen to build `2026.11.15.1` on a device.** Check in this order: the voice by ear, the timer permission prompt and a ring with the app closed, the orb following your voice, a drawer menu.
 2. **Voice latency.** First sound is about a second after the first sentence is ready. Options: a realtime speech-to-speech engine (M5), or starting synthesis on the first clause instead of the first sentence.
 3. **Jev for end of speech.** The fixed 1.7 s pause in `Conversation.swift` is the last piece of the loop that isn't adaptive. Routing chat to a cheaper model was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s). `TYPESAFE_API_KEY` is set on both deployments; Memex's `convex/tags.ts` shows the SDK call.
 4. **Live Activity for a running timer** (needs a widget extension target and its own bundle ID), then repeating alarms and pause/resume.

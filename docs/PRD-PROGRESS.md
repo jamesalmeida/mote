@@ -12,8 +12,8 @@
 |---|---|---|
 | M0 | Foundation + archive script | ✅ |
 | M1 | First TestFlight | ✅ |
-| M2 | Talk | 🟡 works on a device (James, build .3); the neural voice and reworked orb are unshipped |
-| M3 | Build | ✅ shipped in `.3`; drawers unshipped |
+| M2 | Talk | 🟡 works on a device (James, build .3); neural voice and reworked orb shipped in `2026.11.15.1`, awaiting a listen |
+| M3 | Build | ✅ shipped; drawers in `2026.11.15.1` |
 | M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
 | M6 | Device tools | 🟡 calendar, reminders, timers and alarms; AlarmKit path unverified (simulator denies it); Live Activities not started |
@@ -37,7 +37,7 @@
 
 ## M1 — First TestFlight
 
-_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections)._
+_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers)._
 
 - [x] Initial commit `9b60143`; private GitHub repo `jamesalmeida/mote`
 - [x] Register App ID `com.gsv.mote` (name "Mote", registered 2026-11-14 via ASC API; no capabilities enabled yet)
@@ -82,7 +82,7 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [ ] Jev: key is set; nothing calls it. Model routing was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s on chat turns; a triage call costs more than that). The promising use is end-of-speech detection, which needs a device
 - [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
 
-## After build .3 (unshipped; all on `main`)
+## Build `2026.11.15.1` — after the first device session
 
 Feedback from the first real-device session (2026-11-15): the orb changing shape on every tap was confusing, and the system voice was "super robotic". Both addressed, plus three roadmap items.
 

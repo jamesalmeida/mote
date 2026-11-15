@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.15.1 — 2026-11-15
 
 - A natural voice. Replies are spoken by a neural voice instead of the phone's robotic one. Ask "what voices do you have?" and "switch to Cedar" to change it. If Mote can't reach its server, or you pick the built-in voice, the phone's own voice covers
 - The orb has one look per state, and says what it's doing underneath: a ring at rest, a ball of dots while listening (it swells with your voice, and shows the words it's hearing), orbiting dots while thinking, a ribbon while speaking (it moves with Mote's voice). Looks fade into each other instead of snapping. "Hide the status text" turns the words off
