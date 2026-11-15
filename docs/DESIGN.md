@@ -88,7 +88,7 @@ Keys are Convex environment variables: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `X
 - **One internal message and tool format, one adapter per provider** (Anthropic, OpenAI, xAI, Google). Switching models never changes the tools or the stored history. Implemented with Convex's agent component (threads + messages) over the AI SDK's provider packages, as the Convex guidelines require for durable LLM conversations.
 - Models are addressed as `provider:model`. The default is `anthropic:claude-opus-5-5` at low effort. A small tested catalog (`convex/models.ts`) is what the person can switch between by voice today.
 - **Which model answers is a built-in setting**, so comparing providers is itself something you ask the orb for ("let me pick the model").
-- **Jev makes the cheap, fast calls** before the expensive model runs (planned; the key is set but nothing calls it yet): what kind of request this is, which tools to load, whether to ask a clarifying question. Same pattern as Memex's tag suggestions (`@typesafe-ai/sdk`, System One).
+- **Jev makes cheap, fast yes/no calls** (planned; the key is set but nothing calls it yet). Putting it in front of every turn was measured and dropped, see `STRATEGY.md`; the intended first use is deciding when the person has finished speaking. The original idea was triage: what kind of request this is, which tools to load, whether to ask a clarifying question. Same pattern as Memex's tag suggestions (`@typesafe-ai/sdk`, System One).
 
 ## Voice
 

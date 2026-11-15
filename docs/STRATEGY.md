@@ -51,7 +51,7 @@
 
 1. **Put it on a phone.** Everything since `2026.11.14.2` is untested on hardware. Ship a build (ask James first) or install Debug on a connected device, then fix what real speech and real touch turn up. Tune `endOfSpeechPause` / `noSpeechTimeout` in `Conversation.swift`.
 2. **Make build turns feel faster:** replies are streamed now, but a request that builds UI is still several tool calls. Options: a faster default model for those, or having the model say a few words before it starts.
-3. **Jev triage** (finishes M4): decide per utterance whether tools are needed at all, so small talk skips the long tool prompt.
+3. **Jev, where it pays.** Routing chat to a faster model does not: measured 2026-11-14 on short chat turns, time to first words was 1.4 s on Claude Opus 5.5, 1.1 s on Sonnet 5.5 and 1.0 s on Haiku 5.5, so a Jev call in front (a few hundred ms plus a runtime hop) would cost more than it saves. The place a cheap, fast yes/no is worth it is **end of speech**: "has this person finished their sentence?" could replace the fixed 1.7 s pause in `Conversation.swift`. That needs a real device to tune, so it waits for the first hardware test. The `TYPESAFE_API_KEY` is set on both deployments; Memex's `convex/tags.ts` shows the SDK call (`"use node"`, `TypeSafeClient.systemOne`, `noul`).
 4. **Grow the vocabulary from real misses:** log every "I can't build that yet" and pick the next component types from that list (a side drawer and a card are the likely first two).
 
 ---

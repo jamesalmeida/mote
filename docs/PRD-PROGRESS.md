@@ -79,7 +79,7 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Streamed replies (`POST /turn`): speech starts at the first sentence. Simulator timing: first words after ~1.7 s on a four-sentence answer
 - [x] Safe Mode typing fallback with the reply shown as text; time-to-first-words in Status; history labelled per model
 - [x] `preparing` orb phase until the microphone is really open
-- [ ] Jev triage in front of the model (key is set; nothing calls it yet)
+- [ ] Jev: key is set; nothing calls it. Model routing was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s on chat turns; a triage call costs more than that). The promising use is end-of-speech detection, which needs a device
 - [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
 
 ## M6 — Device tools (started)
