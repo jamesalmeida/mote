@@ -9,7 +9,15 @@
     "typecheck": "tsc -p convex --noEmit"
   },
   "dependencies": {
-    "convex": "^1.42.1"
+    "@ai-sdk/anthropic": "^4.0.105",
+    "@ai-sdk/google": "^4.0.121",
+    "@ai-sdk/openai": "^4.0.118",
+    "@ai-sdk/xai": "^5.0.46",
+    "@convex-dev/agent": "^0.7.9",
+    "@convex-dev/rate-limiter": "^0.4.3",
+    "ai": "^7.0.173",
+    "convex": "^1.42.1",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

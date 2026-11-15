@@ -9,6 +9,10 @@
  */
 
 import type * as health from "../health.js";
+import type * as installs from "../installs.js";
+import type * as models from "../models.js";
+import type * as providers from "../providers.js";
+import type * as turns from "../turns.js";
 
 import type {
   ApiFromModules,
@@ -18,6 +22,10 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   health: typeof health;
+  installs: typeof installs;
+  models: typeof models;
+  providers: typeof providers;
+  turns: typeof turns;
 }>;
 
 /**
@@ -46,4 +54,7 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  agent: import("@convex-dev/agent/_generated/component.js").ComponentApi<"agent">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};
