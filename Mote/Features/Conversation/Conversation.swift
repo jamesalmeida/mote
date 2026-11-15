@@ -48,6 +48,12 @@ final class Conversation {
         self.settings = settings
         voice.usesNeuralVoice = { [settings] in settings.usesNeuralVoice }
         voice.onLevel = { [level] in level.set($0) }
+        // The orb says "speaking" when sound starts, not while the voice is
+        // still being fetched: a silent orb labelled Speaking looks broken.
+        voice.onSound = { [weak self] in
+            guard let self, self.phase == .thinking else { return }
+            self.phase = .speaking
+        }
         listener.onLevel = { [level] in level.set($0) }
     }
 
@@ -216,7 +222,6 @@ final class Conversation {
 
         func say(_ chunk: String) {
             guard aloud else { return }
-            phase = .speaking
             voice.enqueue(chunk)
         }
 
@@ -264,7 +269,7 @@ final class Conversation {
             phase = .idle
             return
         }
-        phase = .speaking
+        phase = .thinking
         await voice.speak(Self.spokenLine(for: error))
         phase = .idle
     }

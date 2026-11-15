@@ -9,6 +9,11 @@ import AVFoundation
 /// stopped engine can never leave a caller waiting forever.
 @MainActor
 final class StreamedAudioPlayer {
+    enum Failure: Error {
+        /// There is nowhere for sound to go right now.
+        case noOutput
+    }
+
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
     private let format: AVAudioFormat
@@ -23,7 +28,6 @@ final class StreamedAudioPlayer {
     init(sampleRate: Double) {
         format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
         engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
     }
 
     /// Adds raw 16-bit little-endian mono PCM to the end of what is playing.
@@ -93,7 +97,16 @@ final class StreamedAudioPlayer {
             }
             return
         }
+        // The output can be missing for a moment while the audio route is
+        // changing (a call ending, headphones connecting). Starting the engine
+        // then is a crash, not an error, so check first; the caller falls back
+        // to the phone's own voice.
+        let hardware = engine.outputNode.outputFormat(forBus: 0)
+        guard hardware.sampleRate > 0, hardware.channelCount > 0 else { throw Failure.noOutput }
+
         let mixer = engine.mainMixerNode
+        // Connected afresh each time: the route may have changed since last time.
+        engine.connect(node, to: mixer, format: format)
         let onLevel = onLevel
         mixer.installTap(onBus: 0, bufferSize: 1_024, format: nil) { buffer, _ in
             let level = AudioLevel.level(of: buffer)

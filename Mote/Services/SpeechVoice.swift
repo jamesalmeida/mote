@@ -26,6 +26,9 @@ final class SpeechVoice {
             }
         }
     }
+    /// Called once per reply, at the moment sound actually starts. Until then
+    /// Mote is still fetching its voice, which is not yet speaking.
+    var onSound: (() -> Void)?
     /// True while the phone's own voice is covering for the server's.
     private(set) var fellBack = false
 
@@ -42,6 +45,7 @@ final class SpeechVoice {
     private var pump: Task<Void, Never>?
     private var neural = true
     private var sessionActive = false
+    private var soundStarted = false
     private var began = ContinuousClock.now
     private var loudest = 0.0
     private let log = Logger(subsystem: "com.gsv.mote", category: "voice")
@@ -83,6 +87,7 @@ final class SpeechVoice {
         fellBack = false
         began = .now
         loudest = 0
+        soundStarted = false
         activateSession()
         let (sentences, feed) = AsyncStream<Sentence>.makeStream()
         self.feed = feed
@@ -109,6 +114,7 @@ final class SpeechVoice {
         guard let audio = sentence.audio, !fellBack else {
             await player.drain()
             guard !Task.isCancelled else { return }
+            noteSound()
             await system.speak(sentence.text)
             return
         }
@@ -118,6 +124,7 @@ final class SpeechVoice {
                 try player.schedule(piece)
                 if !heardAny {
                     log.debug("natural voice: sound after \(ContinuousClock.now - self.began, privacy: .public)")
+                    noteSound()
                 }
                 heardAny = true
             }
@@ -133,9 +140,16 @@ final class SpeechVoice {
             if !heardAny {
                 await player.drain()
                 guard !Task.isCancelled else { return }
+                noteSound()
                 await system.speak(sentence.text)
             }
         }
+    }
+
+    private func noteSound() {
+        guard !soundStarted else { return }
+        soundStarted = true
+        onSound?()
     }
 
     private func activateSession() {
