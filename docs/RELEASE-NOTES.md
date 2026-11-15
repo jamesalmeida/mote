@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.15.3 — 2026-11-15
 
 - Camera: the photo button on a text field now offers Take Photo as well as Choose from Library. Ask for "a camera button that sends you a photo" for one that goes straight to the camera
 - Screen sharing: Mote can see your screen while you use other apps. Say "look at my screen" (or ask for a share-screen button, or use Safe Mode), tap Start Broadcast, then leave Mote and just talk. Each time you ask something, Mote is shown your screen as it is at that moment and answers out loud. Say "stop looking at my screen", tap the button again, or stop it from the red recording indicator

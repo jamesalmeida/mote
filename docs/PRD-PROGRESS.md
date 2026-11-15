@@ -37,7 +37,7 @@
 
 ## M1 — First TestFlight
 
-_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet)._
+_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet), `2026.11.15.3` (camera, screen sharing with conversation from other apps)._
 
 - [x] Initial commit `9b60143`; private GitHub repo `jamesalmeida/mote`
 - [x] Register App ID `com.gsv.mote` (name "Mote", registered 2026-11-14 via ASC API; no capabilities enabled yet)
@@ -122,7 +122,7 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
 
-## Camera and screen sharing (unshipped; on `main`)
+## Camera and screen sharing (shipped in `2026.11.15.3`, untested on a device)
 
 Asked for by James on 2026-11-15: camera as a way to attach, and "a screen recording option so it can see my screen if I minimize the app and just talk with it".
 
