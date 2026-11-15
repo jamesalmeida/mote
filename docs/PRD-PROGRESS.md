@@ -37,7 +37,7 @@
 
 ## M1 — First TestFlight
 
-_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo)._
+_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections)._
 
 - [x] Initial commit `9b60143`; private GitHub repo `jamesalmeida/mote`
 - [x] Register App ID `com.gsv.mote` (name "Mote", registered 2026-11-14 via ASC API; no capabilities enabled yet)

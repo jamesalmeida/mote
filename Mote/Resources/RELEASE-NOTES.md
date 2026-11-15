@@ -2,6 +2,23 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## 2026.11.14.3 — 2026-11-14
+
+- Talk to Mote: tap the orb, speak, and it answers out loud, starting at the first sentence instead of waiting for the whole answer. It keeps listening after it answers; stay quiet and it goes idle
+- The orb shows a separate "getting ready" look until the microphone is actually open
+- Tap while it's listening to send right away, while it's thinking to cancel, while it's speaking to interrupt
+- Ask "which models can you use?" and "switch to Grok" (or Claude, GPT, Gemini) to change who answers
+- Everything said is remembered across launches
+- Ask for things on screen and they appear and stay: "put a menu in the top left that shows our chat history", "add a settings button", "add a text field so I can type"
+- Settings exist from the start (AI model, appearance, hands-free, spoken answers, name); ask for a button to see them, or just say "go dark"
+- Ask for settings of your own ("add a setting for whether you should be formal") and Mote follows them
+- "Undo that" reverts the last request, on screen or in settings
+- Safe Mode (long-press the orb): type to Mote and read its reply (works with no microphone and nothing on screen), undo the last change, clear the screen, see which model last answered, how fast, and the last problem
+- Chat history labels each reply with the model that wrote it
+- Calendar and reminders: "what's on tomorrow?", "add dentist tomorrow at three", "remind me to floss at nine". iOS asks for access the first time. Ask for a calendar or reminders panel to see them on screen; reminders can be ticked off there
+- Connections: hold the orb for Safe Mode, then "Connect a service" to add an MCP server by address (and token if it needs one). Mote can then use that service when you ask
+- Fixed: a button in a bottom corner no longer covers the text field's send arrow, and the orb moves above the keyboard
+
 ## 2026.11.14.2 — 2026-11-14
 
 - Fills the screen natively on iPad and iPhone Duo (was a scaled iPhone app)

@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased (not uploaded; copy into `Mote/Resources/RELEASE-NOTES.md` under the new build number when shipping)
+## 2026.11.14.3 — 2026-11-14
 
 - Talk to Mote: tap the orb, speak, and it answers out loud, starting at the first sentence instead of waiting for the whole answer. It keeps listening after it answers; stay quiet and it goes idle
 - The orb shows a separate "getting ready" look until the microphone is actually open
