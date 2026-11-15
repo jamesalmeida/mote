@@ -1,6 +1,7 @@
 import { createMCPClient } from "@ai-sdk/mcp";
+import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { ConvexError, v } from "convex/values";
-import { internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import {
@@ -20,6 +21,15 @@ import { findInstall, hashToken } from "./identity";
  * token is a secret and must not pass through a conversation. Once added, a
  * connection's tools join the model's tools for that install.
  */
+
+/**
+ * `add` is public and makes the server call an address the caller chose, so
+ * it is rationed: per install, and across the whole deployment.
+ */
+const limiter = new RateLimiter(components.rateLimiter, {
+  connectPerInstall: { kind: "fixed window", rate: 10, period: HOUR },
+  connectGlobal: { kind: "fixed window", rate: 60, period: HOUR },
+});
 
 const CONNECT_TIMEOUT_MS = 15_000;
 const CALL_TIMEOUT_MS = 30_000;
@@ -154,6 +164,9 @@ export const add = action({
     const { installId }: { installId: Id<"installs"> } = await ctx.runMutation(internal.installs.ensure, {
       tokenHash: await hashToken(args.installToken),
     });
+    const perInstall = await limiter.limit(ctx, "connectPerInstall", { key: installId });
+    const global = perInstall.ok ? await limiter.limit(ctx, "connectGlobal") : perInstall;
+    if (!perInstall.ok || !global.ok) return fail("Too many connection attempts. Try again later.");
 
     let listed;
     try {
