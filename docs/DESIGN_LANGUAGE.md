@@ -45,7 +45,7 @@ The app is monochrome on purpose. Color belongs to the user: it arrives when the
 | Component | Spec |
 |-----------|------|
 | Orb | `ThinkingOrb` sized to 42% of the shorter edge of its area, clamped 140–260 pt (≈168 on an iPhone). Phases: idle `.breathing`, preparing `.connecting` (microphone not open yet), listening `.listening`, thinking `.working`, speaking `.composing`. Tap: idle → listen; listening → send now; preparing or thinking → cancel; speaking → interrupt and listen. Long-press 0.6 s: Safe Mode. |
-| Safe Mode | Standard sheet, `Form`, inline title, Done button. Plain system styling so it never looks like generated UI. Sections: Your screen (undo, clear), Type to Mote, Status, Build. |
+| Safe Mode | Standard sheet, `Form`, inline title, Done button. Plain system styling so it never looks like generated UI. Sections: Your screen (undo, clear), Type to Mote, Connections, Status, Build. |
 | Generated button | Icon only: 44 pt glass circle. With a label: 44 pt glass capsule. Unknown SF Symbol names fall back to the label, or a dashed circle. |
 | Generated text | Callout, secondary color, on the canvas; body inside a panel. |
 | Message field | Glass rounded rectangle, up to 520 pt wide, grows to four lines, send arrow. |

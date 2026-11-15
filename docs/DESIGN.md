@@ -47,7 +47,9 @@ app ◀── HTTP reply: the words ──▶ TTS (if `speakReplies`) ──▶ 
 phone:   a calendar/reminder tool queues a `deviceActions` row and waits ─▶ the app (watching
          `device:pending`) runs it with EventKit ─▶ `device:complete` ─▶ the tool returns
 
-planned: Jev triage before step 3; connector tools
+service: a connection's tool ─▶ the server calls the MCP endpoint with the stored token ─▶ text back
+
+planned: Jev triage before step 3
 ```
 
 Because tools write to the database and the app subscribes, UI "pops in" with no special plumbing: the renderer just redraws when rows change.
@@ -76,7 +78,7 @@ Model tools: `set_component` (create or replace by key), `remove_component`, `cl
 | `components` | The user's UI tree, one row per component. |
 | `changes` | Undo log for components **and** settings. Everything one request changes shares a batch, so undo reverts the request. |
 | `settings` | Stored values, plus the definition of any setting the person added. Built-ins (`model`, `appearance`, `handsFree`, `speakReplies`, `assistantName`) are defined in `convex/settings.ts` and exist with no UI until requested. Added settings are shown to the model every turn, so they work as preferences. |
-| `connections` _(planned)_ | Outside sources: MCP servers, API-key services, iOS integrations; status and scopes. Credentials stored server-side only. |
+| `connections` | Outside services reached over MCP: name, address, cached tool list, and the token (server-side only, never returned to the app or shown to the model). |
 | `deviceActions` | Queue of tool calls that must run on the phone, with their results. The turn waits on the row; the app watches `device:pending` and answers with `device:complete`. |
 
 ## Models and providers
@@ -101,7 +103,9 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 
 ## Connections (later milestones)
 
-- **MCP servers and API-key services** are called from Convex actions. Adding one is a conversation; its tools join the model's tool list and its data becomes a `source` components can bind to.
+- **MCP servers** are called from Convex. Built: a connection is added by touch in Safe Mode (name, address, optional token), its tools are listed once and cached, and they join the model's tools. Adding one is deliberately **not** a conversation, because a token must never be spoken or typed into a chat; the model points people to Safe Mode. Planned: a connection's data as a `source` components can bind to, and plain API-key services.
+- Addresses must be public `https`; the server refuses localhost and private ranges, since it is the one making the request.
+- What a service returns is treated as information, not instructions, and is clipped before it reaches the model.
 - **iOS integrations** run on the phone as device tools. Built: calendar and reminders via EventKit (read, create, tick off). Planned: alarms and timers via AlarmKit, Live Activities via ActivityKit, notifications.
 - **Display never goes through the server.** A calendar or reminders list is drawn by the app straight from EventKit. The server and the model only see phone data when a tool call for the person's request returns it.
 - **Build-time constraint:** every iOS permission string and entitlement must be compiled into the app, and Live Activities need a widget extension target. So each integration ships in a build, and declaring one before it is used invites App Review questions. The capability registry tells the model what this build can actually do.

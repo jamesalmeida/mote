@@ -16,6 +16,7 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 - Safe Mode (long-press the orb): type to Mote and read its reply (works with no microphone and nothing on screen), undo the last change, clear the screen, see which model last answered, how fast, and the last problem
 - Chat history labels each reply with the model that wrote it
 - Calendar and reminders: "what's on tomorrow?", "add dentist tomorrow at three", "remind me to floss at nine". iOS asks for access the first time. Ask for a calendar or reminders panel to see them on screen; reminders can be ticked off there
+- Connections: hold the orb for Safe Mode, then "Connect a service" to add an MCP server by address (and token if it needs one). Mote can then use that service when you ask
 - Fixed: a button in a bottom corner no longer covers the text field's send arrow, and the orb moves above the keyboard
 
 ## 2026.11.14.2 — 2026-11-14

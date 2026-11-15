@@ -19,6 +19,7 @@
 - [ ] Rate limits exist (20 turns/min per install, 600/hour global) but there is no dollar spend cap, and anyone who extracts the deployment URL can mint installs. Needs App Attest or sign-in before external testers.
 - [ ] Anonymous identity only; losing the install loses the Mote until M8.
 - [ ] Provider keys are shared app-wide; no bring-your-own-key.
+- [ ] Connection tokens are plain fields in Convex. Each tool call opens a fresh MCP session; nothing is pooled. A connection's tool list is only refreshed by re-adding it.
 - [ ] Layout and settings sent to the model in full each turn (capped at 40 components, 30 added settings).
 - [ ] The `changes` undo log and finished `deviceActions` rows are never pruned.
 - [ ] Phone tool results (calendar titles, reminder text) are stored in the thread history like any tool result.

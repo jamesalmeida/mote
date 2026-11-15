@@ -17,7 +17,7 @@
 | M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
 | M6 | Device tools | 🟡 calendar and reminders work in the simulator; timers, alarms, Live Activities not started |
-| M7 | Connections | ⏳ |
+| M7 | Connections | 🟡 MCP over HTTP works; no data-bound components yet |
 | M8 | Accounts | ⏳ |
 
 **Legend:** ✅ done · 🟡 in progress · ⏳ pending
@@ -74,7 +74,7 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Settings the person adds (`add_setting`): shown to the model every turn, so they act as preferences
 - [x] Typed input (`textInput` component) and shortcut buttons (`sendMessage` action) run a turn without the microphone
 - [x] Undo log (`changes`) covering components **and** settings, one batch per request; Safe Mode can undo and clear without the model
-- [x] 33 backend tests (`npm test`): layout rules, undo, settings, install isolation, the phone request queue
+- [x] 40 backend tests (`npm test`): layout rules, undo, settings, install isolation, the phone request queue, connection rules
 - [x] 14 Swift tests (`MoteTests`): sentence splitting for speech, lenient canvas decoding, cache round trip, date parsing, the local-time string
 - [x] Streamed replies (`POST /turn`): speech starts at the first sentence. Simulator timing: first words after ~1.7 s on a four-sentence answer
 - [x] Safe Mode typing fallback with the reply shown as text; time-to-first-words in Status; history labelled per model
@@ -93,6 +93,16 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [ ] Changing or deleting events; reminder lists other than the default
 - [ ] Timers and alarms (AlarmKit), Live Activities (needs a widget extension target)
 - [ ] The app must be open for a phone request to be answered; there is no background path
+
+## M7 — Connections (started)
+
+- [x] `connections` table; `connections:add` (public https only, lists and caches the service's tools), `list` (no secrets), `remove`
+- [x] Each cached tool becomes a model tool for that install; calls go out from the server with the stored token
+- [x] Added and removed by touch in Safe Mode, never through the model; the model is told to send people there
+- [x] Verified: a public MCP server connected from Safe Mode in the simulator, used by Claude, GPT and Gemini; 7 backend tests (40 total)
+- [ ] Not tried: a server that needs a token (the path is unit-tested, not exercised live), OAuth-based servers, SSE-only servers
+- [ ] Components bound to connection data (a list fed by a service); plain API-key services that aren't MCP
+- [ ] Tokens are stored as plain fields in Convex; no per-install encryption
 
 ---
 

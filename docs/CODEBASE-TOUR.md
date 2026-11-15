@@ -47,7 +47,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/MoteConvex.swift` | WebSocket client; `live(path)` turns a JSON-string query into a decoded stream. |
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one component), `SettingControl`, `CanvasActions` (what buttons do) + `PanelRouter`. |
 | `Mote/Features/Panels/` | `PanelView` (a generated sheet), `HistoryList`, the model list. |
-| `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, status, `GSVBuildSection`. |
+| `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, type to Mote, connections, status, `GSVBuildSection`. |
+| `Mote/Features/SafeMode/ConnectionsSection.swift` | List, connect and disconnect outside services. |
 | `Mote/Resources/` | Assets, generated `Info.plist`, entitlements, bundled `RELEASE-NOTES.md`. |
 | `scripts/archive-testflight.sh` | TestFlight upload. |
 | `convex/turns.ts` | The turn's brain: system prompt (voice + vocabulary), per-turn tools, `prepareTurn` (limits, model choice), and `send`, the one-piece action for the CLI and tests. |
@@ -56,6 +57,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |
 | `convex/changes.ts` | The undo log. **Every** write to `components` or `settings` goes through `writeComponent` / `writeSetting`. |
+| `convex/connections.ts` | Outside services over MCP: add (lists and caches tools), list, remove, and the call a turn makes. |
+| `convex/connectionRules.ts` | Pure rules: which addresses are allowed, slugs and tool names, what gets cached, how results become text. |
 | `convex/device.ts` | The phone bridge: `askPhone` (queue + wait), the app's `pending` query and `complete` mutation. |
 | `convex/history.ts` | The conversation for a `chat.history` list. |
 | `convex/identity.ts` | Token hashing and install lookup for public functions. |
@@ -72,10 +75,11 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 2. The orb and Safe Mode are never part of the generated component tree and can never be removed by the model.
 3. No provider key, connector credential or model call in the iOS binary. All of it goes through Convex.
 4. Generated UI is data rendered natively. No downloaded code, no web view fallback.
-5. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
-6. Phone data is only ever read by `PhoneTools`. A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
-7. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
-8. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
+5. A connection's `authorization` never leaves the server: not in a public query, not in a tool result, not in the prompt.
+6. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
+7. Phone data is only ever read by `PhoneTools`. A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
+8. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
+9. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
 ## Traps
 

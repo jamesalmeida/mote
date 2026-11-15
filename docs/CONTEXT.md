@@ -39,7 +39,8 @@ _Last updated: 2026-11-14 — the turn model sees its thread, the screen and the
 | Settings, built-in and added (incl. the character's name) | `settings` + definitions in code | full JSON each turn (`situation()`); added settings are how the person gives standing preferences |
 | Calendar events, reminders | the phone (EventKit) | only what a calendar/reminder tool call returns, for that turn (and then the thread history) |
 | The phone's local date, time, UTC offset | sent with each turn | one line at the top of `situation()` |
-| Connector data | _planned_ | only when a tool returns it |
+| Data from a connected service | the service | only what one of its tools returns, clipped to 20k characters (and then the thread history) |
+| Which services are connected | `connections` | labels and tool-name prefixes in `situation()`; tool descriptions via the tool list. Never the token |
 
 ---
 

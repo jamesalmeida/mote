@@ -40,7 +40,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 
 - [ ] Realtime voice engines (OpenAI, xAI, Gemini)
 - [ ] Device tools: calendar ✓, reminders ✓, alarms/timers, Live Activities
-- [ ] Connections: MCP servers and API-key services, data-bound components
+- [ ] Connections: MCP servers ✓, API-key services, data-bound components
 - [ ] Accounts and multi-device
 
 **Done when:** Mote is the first thing James opens to see his day across services.

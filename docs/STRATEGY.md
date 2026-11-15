@@ -18,12 +18,13 @@
 - Generated UI: the model builds from six component types into slots and panels; the app renders them natively, live, with a disk cache; undo covers screen and settings.
 - Replies streamed over `POST /turn` and spoken sentence by sentence.
 - Calendar and reminders through a phone bridge: the model asks, the app does it with EventKit and reports back; live calendar and reminder lists.
-- 33 backend tests (`npm test`) and 14 Swift tests (`MoteTests`).
+- Outside services over MCP: connected in Safe Mode, their tools available to whichever model is answering.
+- 40 backend tests (`npm test`) and 14 Swift tests (`MoteTests`).
 
 ### ❌ What we don't have yet
 - A real-device test of anything: the voice loop can't run in the simulator, and the generated UI has only been driven there.
 - A TestFlight build containing any of this (last upload is `2026.11.14.2`, the blank canvas).
-- Jev in the loop, connectors (MCP / API keys), and the rest of the device tools (timers, alarms, Live Activities).
+- Jev in the loop, components fed by connection data, and the rest of the device tools (timers, alarms, Live Activities).
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).
 
 ---
@@ -39,7 +40,7 @@
 | **M4** | Grow | Built-in + user-added settings, typed input, model and voice pickers as askable settings, undo/reset in Safe Mode, Jev triage in front of the model | 🟡 all but Jev triage and a voice picker |
 | **M5** | Realtime voice | OpenAI, xAI and Gemini speech-to-speech selectable as the voice engine, calling the same tools | ⏳ |
 | **M6** | Device tools | Calendar, reminders, timers/alarms, Live Activities, each requested just-in-time | 🟡 calendar + reminders (simulator) |
-| **M7** | Connections | Add an MCP server or API-key service by asking; bind components to its data | ⏳ |
+| **M7** | Connections | Add an MCP server or API-key service; bind components to its data | 🟡 MCP servers (added in Safe Mode); no data binding yet |
 | **M8** | Accounts | Sign in with Apple; the same Mote on a second device | ⏳ |
 
 **Legend:** ✅ done · 🟡 in progress · ⏳ pending
