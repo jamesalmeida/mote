@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { undoLatest, writeComponent, type Undone } from "./changes";
+import { nextBatch, undoLatest, writeComponent, type Undone } from "./changes";
 import { findInstall } from "./identity";
 import { buildComponent, danglingButtons, MAX_COMPONENTS, removalSet, sortComponents, type Component } from "./layout";
 import { loadSettings, type SettingView } from "./settings";
@@ -139,7 +139,8 @@ export const undoFromApp = mutation({
 /** Safe Mode: back to a blank canvas. Itself undoable. Settings and history are untouched. */
 export const resetFromApp = mutation({
   args: { installToken: v.string() },
-  handler: async (ctx, { installToken }): Promise<{ removed: number }> => ({
-    removed: await clearCanvas(ctx, await requireInstall(ctx, installToken), Date.now()),
-  }),
+  handler: async (ctx, { installToken }): Promise<{ removed: number }> => {
+    const installId = await requireInstall(ctx, installToken);
+    return { removed: await clearCanvas(ctx, installId, await nextBatch(ctx, installId)) };
+  },
 });

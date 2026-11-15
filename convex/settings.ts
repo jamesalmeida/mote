@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { writeSetting } from "./changes";
+import { nextBatch, writeSetting } from "./changes";
 import { findInstall } from "./identity";
 import { CATALOG, DEFAULT_MODEL_SPEC } from "./models";
 
@@ -225,7 +225,7 @@ export const setFromApp = mutation({
   handler: async (ctx, args): Promise<null> => {
     const install = await findInstall(ctx, args.installToken);
     if (!install) throw new ConvexError({ code: "no_install", message: "Talk to Mote once before changing settings." });
-    const outcome = await writeValue(ctx, install._id, Date.now(), args.key, args.value);
+    const outcome = await writeValue(ctx, install._id, await nextBatch(ctx, install._id), args.key, args.value);
     if (!outcome.ok) throw new ConvexError({ code: "bad_setting", message: outcome.error });
     return null;
   },

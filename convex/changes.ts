@@ -45,6 +45,20 @@ async function applySetting(ctx: MutationCtx, installId: Id<"installs">, key: st
   return current;
 }
 
+/**
+ * A batch number for a new request: later than every batch this install has.
+ * Clock time alone isn't enough, since two taps (or a tap and a turn) can land
+ * in the same millisecond and would then undo together.
+ */
+export async function nextBatch(ctx: MutationCtx, installId: Id<"installs">): Promise<number> {
+  const latest = await ctx.db
+    .query("changes")
+    .withIndex("by_installId_and_batch", (q) => q.eq("installId", installId))
+    .order("desc")
+    .first();
+  return Math.max(Date.now(), (latest?.batch ?? 0) + 1);
+}
+
 /** Store (or with `null`, delete) a component, logging its previous state under `batch`. */
 export async function writeComponent(
   ctx: MutationCtx,

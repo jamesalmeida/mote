@@ -174,9 +174,10 @@ export const send = action({
       throw new ConvexError({ code: "too_long", message: "That message is too long." });
     }
 
-    const install: { installId: Id<"installs">; threadId: string } = await ctx.runMutation(internal.installs.ensure, {
-      tokenHash,
-    });
+    const install: { installId: Id<"installs">; threadId: string; batch: number } = await ctx.runMutation(
+      internal.installs.ensure,
+      { tokenHash },
+    );
 
     const perInstall = await limiter.limit(ctx, "turnsPerInstall", { key: install.installId });
     const global = perInstall.ok ? await limiter.limit(ctx, "turnsGlobal") : perInstall;
@@ -198,7 +199,7 @@ export const send = action({
     }
 
     // Everything this turn changes on screen shares one undo batch.
-    const tools = toolsFor(install.installId, Date.now());
+    const tools = toolsFor(install.installId, install.batch);
 
     const ask = async (model: ResolvedModel) => {
       const mote = new Agent(components.agent, {
