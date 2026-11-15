@@ -121,6 +121,9 @@ final class SpeechVoice {
         var heardAny = false
         do {
             for try await piece in audio {
+                // A stream that was cancelled still hands over what it had
+                // buffered; playing that would restart speech after a stop.
+                guard !Task.isCancelled else { return }
                 try player.schedule(piece)
                 if !heardAny {
                     log.debug("natural voice: sound after \(ContinuousClock.now - self.began, privacy: .public)")

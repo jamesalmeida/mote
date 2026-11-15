@@ -35,6 +35,38 @@ import Testing
     }
 }
 
+@Suite struct PlaybackQueueTests {
+    @Test func audioQueuedBackToBackEndsAfterItsTotalLength() {
+        var queue = PlaybackQueue()
+        queue.queue(seconds: 2, playerTime: 0)
+        queue.queue(seconds: 3, playerTime: 0.5)
+        #expect(queue.remaining(playerTime: 0.5) == 4.5)
+        #expect(queue.remaining(playerTime: 5) == 0)
+    }
+
+    @Test func audioQueuedAfterASilenceStartsFromNowNotFromWhereTheQueueEnded() {
+        // "Let me check." (1 s), six seconds of searching, then a 5 s answer.
+        // If the player's clock kept running, the answer must still get its
+        // full five seconds rather than being counted as already played.
+        var queue = PlaybackQueue()
+        queue.queue(seconds: 1, playerTime: 0)
+        queue.queue(seconds: 5, playerTime: 7)
+        #expect(queue.remaining(playerTime: 7) == 5)
+        #expect(queue.remaining(playerTime: 12) == 0)
+    }
+
+    @Test func aClockThatPausesInSilenceGivesTheSameAnswer() {
+        var queue = PlaybackQueue()
+        queue.queue(seconds: 1, playerTime: 0)
+        queue.queue(seconds: 5, playerTime: 1)
+        #expect(queue.remaining(playerTime: 1) == 5)
+    }
+
+    @Test func nothingQueuedMeansNothingRemaining() {
+        #expect(PlaybackQueue().remaining(playerTime: 3) == 0)
+    }
+}
+
 @Suite struct AudioLevelTests {
     @Test func silenceIsZeroAndLoudSpeechIsOne() {
         #expect(AudioLevel.level(rms: 0) == 0)

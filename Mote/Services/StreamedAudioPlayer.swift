@@ -18,7 +18,7 @@ final class StreamedAudioPlayer {
     private let node = AVAudioPlayerNode()
     private let format: AVAudioFormat
     private var chunker = PCMChunker()
-    private var scheduledFrames: AVAudioFramePosition = 0
+    private var queue = PlaybackQueue()
     private var running = false
     private var tapInstalled = false
 
@@ -42,7 +42,7 @@ final class StreamedAudioPlayer {
             buffer.floatChannelData![0].update(from: source.baseAddress!, count: samples.count)
         }
         node.scheduleBuffer(buffer)
-        scheduledFrames += AVAudioFramePosition(samples.count)
+        queue.queue(seconds: Double(samples.count) / format.sampleRate, playerTime: playerTime ?? 0)
     }
 
     /// Marks the end of one piece of audio: a stray half sample must not shift
@@ -54,7 +54,7 @@ final class StreamedAudioPlayer {
     /// Returns when everything scheduled has been heard, or playback stopped.
     func drain() async {
         // Never longer than the audio itself plus a margin, whatever the clock says.
-        let limit = ContinuousClock.now + .seconds(Double(scheduledFrames) / format.sampleRate + 3)
+        let limit = ContinuousClock.now + .seconds(queue.remaining(playerTime: playerTime ?? 0) + 3)
         while running, !Task.isCancelled, ContinuousClock.now < limit {
             guard engine.isRunning, let remaining = remainingSeconds, remaining > 0 else { return }
             try? await Task.sleep(for: .milliseconds(min(Int(remaining * 1_000) + 20, 100)))
@@ -71,21 +71,25 @@ final class StreamedAudioPlayer {
             tapInstalled = false
         }
         engine.stop()
-        scheduledFrames = 0
+        queue = PlaybackQueue()
         chunker = PCMChunker()
         onLevel?(0)
     }
 
-    /// Seconds of scheduled audio not yet played, or nil if the player has no clock.
+    /// Seconds of scheduled audio not yet played, or nil if nothing is rendering.
     private var remainingSeconds: Double? {
+        guard engine.isRunning else { return nil }
+        // No clock yet means the first buffers haven't reached the hardware.
+        guard let playerTime else { return queue.endsAt > 0 ? 0.05 : 0 }
+        return queue.remaining(playerTime: playerTime)
+    }
+
+    /// Where the player is on its own timeline, in seconds.
+    private var playerTime: Double? {
         guard let renderTime = node.lastRenderTime, renderTime.isSampleTimeValid,
-              let playerTime = node.playerTime(forNodeTime: renderTime)
-        else {
-            // Scheduled but not rendering yet: give it a moment rather than declaring it done.
-            return scheduledFrames > 0 && engine.isRunning ? 0.05 : nil
-        }
-        let played = Double(playerTime.sampleTime) / playerTime.sampleRate
-        return Double(scheduledFrames) / format.sampleRate - played
+              let time = node.playerTime(forNodeTime: renderTime)
+        else { return nil }
+        return Double(time.sampleTime) / time.sampleRate
     }
 
     private func startIfNeeded() throws {
