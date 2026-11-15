@@ -47,7 +47,7 @@ final class Conversation {
             // "I'm done talking": send what was heard now instead of waiting for a pause.
             silenceTimer?.cancel()
             Task { await finishListening() }
-        case .thinking:
+        case .preparing, .thinking:
             // Tap to call it off.
             turn?.cancel()
         case .speaking:
@@ -106,13 +106,20 @@ final class Conversation {
     /// stops talking, turns hands-free off, or something goes wrong.
     private func listenAndAnswer() async {
         while !Task.isCancelled {
-            phase = .listening
+            // Not `.listening` yet: the microphone isn't open until start() returns.
+            phase = .preparing
             do {
                 try await listener.start()
             } catch {
                 await report(error)
                 return
             }
+            guard !Task.isCancelled else {
+                await listener.cancel()
+                phase = .idle
+                return
+            }
+            phase = .listening
 
             let text = await waitForSpeech()
             guard !Task.isCancelled else {
