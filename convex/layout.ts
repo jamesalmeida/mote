@@ -31,6 +31,7 @@ export const SOURCES = [
   "calendar.today",
   "calendar.upcoming",
   "reminders.open",
+  "alarms.all",
 ] as const;
 /** How a panel appears: up from the bottom, or in from the left or right edge like a menu. */
 export const PANEL_STYLES = ["sheet", "drawerLeading", "drawerTrailing"] as const;

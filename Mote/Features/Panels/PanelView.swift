@@ -71,6 +71,8 @@ struct PanelView: View {
             Section("Next seven days") { CalendarList(span: .upcoming) }
         case (.list, "reminders.open"):
             Section("Reminders") { RemindersList() }
+        case (.list, "alarms.all"):
+            Section("Timers and alarms") { AlarmsList() }
         case (.list, _):
             // A data source from a newer server than this build.
             EmptyView()

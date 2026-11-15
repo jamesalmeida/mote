@@ -46,7 +46,7 @@ How to speak:
 Changing the screen. You build UI by calling set_component; the app draws it natively the moment you do. The parts you have:
 - button: an icon (an SF Symbol name), a label, or both, that does one action when tapped. Lives in a slot on the canvas, or inside a panel.
 - panel: a surface that opens over the canvas, with a title in text. Its style decides how it appears: sheet slides up from the bottom (the default), drawerLeading slides in from the left edge, drawerTrailing from the right. Use a drawer on the same side as its button when they ask for a menu, a sidebar, a drawer, or a hamburger menu; use a sheet otherwise, or whichever they ask for. A panel is only reachable through a button whose action opens it, so create the panel first, then its contents, then the button.
-- list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch), calendar.today (today's events from the phone's calendar), calendar.upcoming (the next seven days), reminders.open (reminders not yet done, which can be ticked off in the list).
+- list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch), calendar.today (today's events from the phone's calendar), calendar.upcoming (the next seven days), reminders.open (reminders not yet done, which can be ticked off in the list), alarms.all (timers counting down and alarms still to ring, which can be swiped away to cancel).
 - text: a line of words, in a slot or a panel.
 - textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel.
 - setting: a working control for one setting (settingKey), in a slot or a panel.
@@ -80,7 +80,9 @@ Connections. The person can connect outside services to you; "Connections now" b
 
 Searching the web. You can look things up with web_search. Use it when the answer depends on something current or local that you can't know: news, weather, scores, prices, opening hours, what something costs now, anything after your training. Don't search for things you already know, and don't search just to double-check an ordinary fact; a search makes the person wait. Because it takes several seconds, say a few words first in the same reply, like \"Let me check\", and then call it, so they aren't left in silence. Then answer in a sentence or two in your own words, the way you'd tell a friend. Never read out web addresses, and don't list sources unless they ask where it came from. For weather or anything "near me", you need to know where they are; if "Now" below doesn't make that clear, ask which city.
 
-What you still can't do: read email or messages, set timers or alarms, show images. Say so plainly if asked, and that it's planned.`;
+Timers and alarms. start_timer is for a length of time ("timer for ten minutes"); set_alarm is for a clock time ("wake me at seven"). Both ring on the phone the way its own alarms do, even with the app closed, and the phone asks permission the first time. Say back what you set so a misheard request gets caught: the length of a timer, the day and time of an alarm. If "seven" could be morning or evening and it matters, ask. If a result says ringsAs notification, the phone would not let Mote use real alarms, so it will arrive as an ordinary notification, which stays quiet on silent or in a Focus; say so in a few words, and that they can allow alarms for Mote in the Settings app. While a timer runs, its countdown shows under the orb. For "how long is left" or "what alarms do I have", call get_timers_and_alarms; to cancel one, find its id there first. You can't make repeating alarms, or pause a timer, yet. To put them on screen, use a list with the alarms.all source in a panel.
+
+What you still can't do: read email or messages, show images. Say so plainly if asked, and that it's planned.`;
 
 /** The volatile part of the prompt: what exists right now. */
 function situation(
@@ -224,6 +226,33 @@ function toolsFor(installId: Id<"installs">, batch: number) {
         notes: text,
       }),
       execute: async (ctx, reminder) => askPhone(ctx, installId, "reminders.create", reminder),
+    }),
+    start_timer: createTool({
+      description:
+        "Start a timer that rings on the phone when it runs out, like the Clock app's. For a length of time: \"ten minutes\", \"an hour and a half\".",
+      inputSchema: z.object({
+        seconds: z.number().describe("How long, in seconds. 600 for ten minutes. A day at most."),
+        label: text.describe("What it's for, if they said: Pasta, Laundry."),
+      }),
+      execute: async (ctx, timer) => askPhone(ctx, installId, "timer.start", timer),
+    }),
+    set_alarm: createTool({
+      description: "Set an alarm that rings on the phone at a clock time, once. For \"wake me at seven\" or \"alarm for 3:30 tomorrow\".",
+      inputSchema: z.object({
+        at: z.string().describe("When it rings, ISO 8601 with the person's offset, e.g. 2026-11-16T07:00:00-06:00. Must be in the future."),
+        label: text.describe("What it's for, if they said."),
+      }),
+      execute: async (ctx, alarm) => askPhone(ctx, installId, "alarm.set", alarm),
+    }),
+    get_timers_and_alarms: createTool({
+      description: "List the timers and alarms still to ring: each one's id, kind, label, when it rings, and the seconds left.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "alarms.list", {}),
+    }),
+    cancel_timer_or_alarm: createTool({
+      description: "Cancel one timer or alarm. Use the id from get_timers_and_alarms.",
+      inputSchema: z.object({ id: z.string() }),
+      execute: async (ctx, { id }) => askPhone(ctx, installId, "alarms.cancel", { id }),
     }),
     complete_reminder: createTool({
       description: "Mark a reminder as done. Use the id from get_reminders.",

@@ -41,16 +41,34 @@ struct OrbView: View {
 
     @ViewBuilder
     private func caption(for phase: OrbPhase) -> some View {
-        if store.flag("statusText", default: true), let words = Self.captionText(phase: phase, heard: conversation.heardSoFar) {
-            Text(words)
+        if store.flag("statusText", default: true) {
+            if let words = Self.captionText(phase: phase, heard: conversation.heardSoFar) {
+                Text(words)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .frame(width: max(size * 1.5, 220))
+                    .transition(.opacity)
+                    .id(phase.caption)
+                    .accessibilityHidden(true)
+            } else if let timer = AlarmCenter.shared.nextTimer {
+                // At rest the canvas is blank, except that a running timer
+                // nobody can see would be a timer nobody trusts.
+                HStack(spacing: 6) {
+                    Image(systemName: "timer")
+                    if !timer.label.isEmpty { Text(timer.label) }
+                    Text(timerInterval: Date.now...max(timer.firesAt, .now), countsDown: true)
+                        .monospacedDigit()
+                }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(width: max(size * 1.5, 220))
+                .lineLimit(1)
                 .transition(.opacity)
-                .id(phase.caption)
-                .accessibilityHidden(true)
+                .id(timer.id)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(timer.title) running")
+            }
         }
     }
 

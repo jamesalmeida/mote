@@ -31,6 +31,7 @@ export const sourceValidator = v.union(
   v.literal("calendar.today"),
   v.literal("calendar.upcoming"),
   v.literal("reminders.open"),
+  v.literal("alarms.all"),
 );
 
 /** How a panel appears. A missing style is a sheet. */

@@ -33,6 +33,9 @@ struct DrawerOverlay: View {
                         .onTapGesture(perform: close)
                         .accessibilityLabel("Close")
                         .accessibilityAddTraits(.isButton)
+                        // The backdrop's middle is under the drawer, where a
+                        // simulated tap would land; close directly instead.
+                        .accessibilityAction(.default, close)
                         .transition(.opacity)
 
                     PanelView(panelKey: drawer.key)

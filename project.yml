@@ -92,6 +92,7 @@ targets:
         NSMicrophoneUsageDescription: Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.
         NSCalendarsFullAccessUsageDescription: When you ask Mote about your schedule or to add an event, it reads and adds to your calendar. Events are only sent to the AI model when you ask about them.
         NSRemindersFullAccessUsageDescription: When you ask Mote about your reminders or to add one, it reads and adds to your reminders. They are only sent to the AI model when you ask about them.
+        NSAlarmKitUsageDescription: Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.
         NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
 
   MoteTests:

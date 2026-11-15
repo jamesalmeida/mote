@@ -2,7 +2,7 @@ import EventKit
 import Foundation
 
 /// What Mote can do on the phone itself: read and add calendar events and
-/// reminders. The model can only name one of these tools and pass arguments;
+/// reminders, and set timers and alarms. The model can only name one of these tools and pass arguments;
 /// everything that touches the person's data is native code here.
 ///
 /// Access is requested the first time a tool needs it, never at launch.
@@ -65,6 +65,22 @@ final class PhoneTools {
         case "reminders.complete":
             guard let id = arguments["id"] as? String else { throw Failure.badRequest("reminders.complete needs an id.") }
             return Self.json(try await completeReminder(id: id))
+        case "timer.start":
+            let seconds = (arguments["seconds"] as? NSNumber)?.doubleValue
+            let plan = try AlarmCenter.plan(kind: .timer, seconds: seconds, at: nil, label: arguments["label"] as? String, now: .now)
+            return Self.json(try await AlarmCenter.shared.set(plan))
+        case "alarm.set":
+            let at = try Self.date(arguments["at"], named: "at")
+            let plan = try AlarmCenter.plan(kind: .alarm, seconds: nil, at: at, label: arguments["label"] as? String, now: .now)
+            return Self.json(try await AlarmCenter.shared.set(plan))
+        case "alarms.list":
+            AlarmCenter.shared.refresh()
+            return AlarmCenter.shared.entries.map(Self.json)
+        case "alarms.cancel":
+            guard let id = (arguments["id"] as? String).flatMap(UUID.init(uuidString:)) else {
+                throw Failure.badRequest("alarms.cancel needs the id from the list of timers and alarms.")
+            }
+            return Self.json(try AlarmCenter.shared.cancel(id: id))
         default:
             throw Failure.unknownTool(tool)
         }
@@ -224,6 +240,18 @@ final class PhoneTools {
     private static func json(_ reminder: Reminder) -> [String: Any] {
         var fields: [String: Any] = ["id": reminder.id, "title": reminder.title, "list": reminder.list]
         if let due = reminder.due { fields["due"] = timestamp(due) }
+        return fields
+    }
+
+    private static func json(_ entry: AlarmCenter.Entry) -> [String: Any] {
+        var fields: [String: Any] = [
+            "id": entry.id.uuidString,
+            "kind": entry.kind.rawValue,
+            "ringsAt": timestamp(entry.firesAt),
+            "ringsAs": entry.delivery.rawValue,
+            "secondsLeft": max(0, Int(entry.firesAt.timeIntervalSinceNow.rounded())),
+        ]
+        if !entry.label.isEmpty { fields["label"] = entry.label }
         return fields
     }
 

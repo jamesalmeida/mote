@@ -140,3 +140,43 @@ private struct AccessProblem: View {
         }
     }
 }
+
+/// Timers and alarms still to ring, each counting down or showing its time.
+/// Swipe one away to cancel it.
+struct AlarmsList: View {
+    private var center: AlarmCenter { AlarmCenter.shared }
+
+    var body: some View {
+        if center.entries.isEmpty {
+            Text("No timers or alarms")
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(center.entries) { entry in
+                HStack {
+                    Label(entry.title, systemImage: entry.kind == .timer ? "timer" : "alarm")
+                    Spacer()
+                    if entry.kind == .timer {
+                        Text(timerInterval: Date.now...max(entry.firesAt, .now), countsDown: true)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(entry.firesAt, format: Self.format(for: entry.firesAt))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .swipeActions {
+                    Button("Cancel", role: .destructive) {
+                        try? center.cancel(id: entry.id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Just the time for an alarm today; the day as well for a later one.
+    private static func format(for date: Date) -> Date.FormatStyle {
+        Calendar.current.isDateInToday(date)
+            ? .dateTime.hour().minute()
+            : .dateTime.weekday(.abbreviated).hour().minute()
+    }
+}
