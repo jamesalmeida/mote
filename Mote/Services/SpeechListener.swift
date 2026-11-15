@@ -30,6 +30,8 @@ final class SpeechListener {
 
     /// Called on the main actor whenever the transcript changes while listening.
     var onTextChange: ((String) -> Void)?
+    /// Called on the main actor with the microphone loudness (0...1) while listening.
+    var onLevel: ((Double) -> Void)?
 
     private let audioEngine = AVAudioEngine()
     private let gate = ListeningGate()
@@ -198,8 +200,10 @@ final class SpeechListener {
         guard micFormat.sampleRate > 0, micFormat.channelCount > 0 else {
             throw Failure.audioSetupFailed("The microphone isn't ready yet.")
         }
-        input.installTap(onBus: 0, bufferSize: 2048, format: micFormat) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 2048, format: micFormat) { [weak self] buffer, _ in
             guard gate.isOpen else { return }
+            let level = AudioLevel.level(of: buffer)
+            Task { @MainActor in self?.onLevel?(level) }
             guard let converted = try? converter.convert(buffer, to: target) else { return }
             builder.yield(AnalyzerInput(buffer: converted))
         }

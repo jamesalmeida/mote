@@ -22,7 +22,9 @@ import type * as layout from "../layout.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
 import type * as settings from "../settings.js";
+import type * as speech from "../speech.js";
 import type * as turns from "../turns.js";
+import type * as voices from "../voices.js";
 
 import type {
   ApiFromModules,
@@ -45,7 +47,9 @@ declare const fullApi: ApiFromModules<{
   models: typeof models;
   providers: typeof providers;
   settings: typeof settings;
+  speech: typeof speech;
   turns: typeof turns;
+  voices: typeof voices;
 }>;
 
 /**

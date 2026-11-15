@@ -1,5 +1,4 @@
 import SwiftUI
-import ThinkingOrbsKit
 
 /// The whole app: an empty canvas, the mote, and whatever the person has
 /// asked to have around it.
@@ -70,6 +69,15 @@ struct CanvasView: View {
             if let text = UserDefaults.standard.string(forKey: "moteDebugSay"), !text.isEmpty {
                 conversation.say(text)
             }
+            // `-moteDebugPhase listening [-moteDebugHeard "words"]` holds one orb look for a screenshot.
+            if let name = UserDefaults.standard.string(forKey: "moteDebugPhase"),
+               let phase = OrbPhase.allCases.first(where: { "\($0)" == name }) {
+                conversation.debugShow(
+                    phase,
+                    heard: UserDefaults.standard.string(forKey: "moteDebugHeard") ?? "",
+                    level: UserDefaults.standard.double(forKey: "moteDebugLevel")
+                )
+            }
         }
         #endif
     }
@@ -82,7 +90,7 @@ struct CanvasView: View {
     }
 
     private func orb(size: CGFloat) -> some View {
-        ThinkingOrb(state: conversation.phase.orbState, displaySize: size)
+        OrbView(size: size)
             .contentShape(Circle())
             .onTapGesture {
                 conversation.orbTapped()

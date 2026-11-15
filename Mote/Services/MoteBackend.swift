@@ -95,6 +95,52 @@ struct MoteBackend {
         }
     }
 
+    /// The sample rate of the audio `speech(_:)` returns.
+    static let speechSampleRate: Double = 24_000
+
+    /// One sentence in Mote's voice: raw 16-bit little-endian mono PCM, in
+    /// pieces as the server synthesizes it. The request starts at once, so
+    /// the next sentence can be fetched while the current one is playing.
+    /// Throws if the server can't produce it; the caller then uses the
+    /// phone's own voice.
+    func speech(_ text: String) -> AsyncThrowingStream<Data, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    var request = URLRequest(url: ConvexConfig.siteURL.appendingPathComponent("speak"))
+                    request.httpMethod = "POST"
+                    // Silence is worse than the phone's voice: give up quickly.
+                    request.timeoutInterval = 8
+                    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    request.httpBody = try JSONSerialization.data(withJSONObject: [
+                        "installToken": InstallIdentity.token(),
+                        "text": text,
+                    ])
+
+                    let (bytes, response) = try await Self.session.bytes(for: request)
+                    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                        throw Failure.server("The voice service couldn't speak.")
+                    }
+                    // About a twentieth of a second of audio per piece.
+                    let pieceSize = 2_400
+                    var piece = Data(capacity: pieceSize)
+                    for try await byte in bytes {
+                        piece.append(byte)
+                        if piece.count == pieceSize {
+                            continuation.yield(piece)
+                            piece = Data(capacity: pieceSize)
+                        }
+                    }
+                    if !piece.isEmpty { continuation.yield(piece) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     /// The phone's local date and time, written out for the model: it has no
     /// clock of its own, and "tomorrow at three" means nothing without one.
     static func now(_ date: Date = .now, in zone: TimeZone = .current) -> String {

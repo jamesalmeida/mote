@@ -1,0 +1,87 @@
+import Foundation
+import Testing
+@testable import Mote
+
+@Suite struct PCMChunkerTests {
+    private func bytes(_ samples: [Int16]) -> Data {
+        var data = Data()
+        for sample in samples {
+            let bits = UInt16(bitPattern: sample)
+            data.append(UInt8(bits & 0xFF))
+            data.append(UInt8(bits >> 8))
+        }
+        return data
+    }
+
+    @Test func readsLittleEndianSamples() {
+        var chunker = PCMChunker()
+        #expect(chunker.push(bytes([0, 16_384, -32_768, 32_767])) == [0, 0.5, -1, 32_767.0 / 32_768])
+    }
+
+    @Test func aSampleSplitAcrossTwoPiecesIsKeptWhole() {
+        let all = bytes([1_000, -2_000, 3_000])
+        var chunker = PCMChunker()
+        // Cut in the middle of the second sample.
+        let first = chunker.push(all.prefix(3))
+        let second = chunker.push(all.suffix(from: 3))
+        var whole = PCMChunker()
+        #expect(first.count == 1)
+        #expect(first + second == whole.push(all))
+    }
+
+    @Test func emptyDataGivesNothing() {
+        var chunker = PCMChunker()
+        #expect(chunker.push(Data()).isEmpty)
+    }
+}
+
+@Suite struct AudioLevelTests {
+    @Test func silenceIsZeroAndLoudSpeechIsOne() {
+        #expect(AudioLevel.level(rms: 0) == 0)
+        #expect(AudioLevel.level(rms: 0.001) == 0, "-60 dB is below the quiet-room floor")
+        #expect(AudioLevel.level(rms: 1) == 1)
+    }
+
+    @Test func ordinarySpeechLandsInTheMiddle() {
+        // -30 dB is half way between the -50 dB floor and the -10 dB ceiling.
+        #expect(abs(AudioLevel.level(rms: pow(10, -30.0 / 20)) - 0.5) < 0.001)
+    }
+}
+
+@Suite struct OrbCaptionTests {
+    @Test func restHasNoCaption() {
+        #expect(OrbView.captionText(phase: .idle, heard: "") == nil)
+    }
+
+    @Test func everyActivePhaseIsNamed() {
+        for phase in OrbPhase.allCases where phase != .idle {
+            #expect(OrbView.captionText(phase: phase, heard: "") != nil)
+        }
+    }
+
+    @Test func wordsHeardReplaceTheListeningLabel() {
+        #expect(OrbView.captionText(phase: .listening, heard: "") == "Listening")
+        #expect(OrbView.captionText(phase: .listening, heard: " add a menu ") == "add a menu")
+        #expect(OrbView.captionText(phase: .thinking, heard: "add a menu") == "Thinking", "only while listening")
+    }
+
+    @Test func longDictationShowsItsLatestWordsFromAWordBoundary() {
+        let long = "put a hamburger menu in the top left and when I tap it show our chat history in a list please"
+        let shown = OrbView.latest(of: long, limit: 40)
+        #expect(shown.hasPrefix("…"))
+        #expect(shown.hasSuffix("in a list please"))
+        #expect(shown.count <= 41)
+        #expect(long.contains(" " + shown.dropFirst()), "starts at a whole word")
+        #expect(OrbView.latest(of: "short", limit: 40) == "short")
+    }
+
+    @Test func gettingReadyLooksLikeListeningButFaded() {
+        #expect(OrbPhase.preparing.orbState == OrbPhase.listening.orbState)
+        #expect(OrbPhase.preparing.opacity < OrbPhase.listening.opacity)
+    }
+
+    @Test func restListeningThinkingAndSpeakingAllLookDifferent() {
+        let looks = [OrbPhase.idle, .listening, .thinking, .speaking].map(\.orbState)
+        #expect(Set(looks).count == 4)
+    }
+}

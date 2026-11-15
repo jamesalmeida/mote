@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { ConvexError } from "convex/values";
 import { httpAction } from "./_generated/server";
+import { SAMPLE_RATE, synthesize } from "./speech";
 import { agentFor, fallbackFor, prepareTurn } from "./turns";
 
 /**
@@ -111,6 +112,45 @@ http.route({
     });
 
     return new Response(stream, { status: 200, headers });
+  }),
+});
+
+/**
+ * `POST /speak` — one sentence of Mote's reply as audio, streamed.
+ *
+ * The body is `{ installToken, text }`. A 200 response is raw 16-bit
+ * little-endian mono PCM at the rate in `Content-Type`, in the voice the
+ * install has chosen. Anything else is a JSON `{ code, message }`; the app
+ * then says that sentence with the phone's own voice instead.
+ */
+http.route({
+  path: "/speak",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const refuse = (status: number, code: string, message: string) =>
+      new Response(JSON.stringify({ code, message }), {
+        status,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+      });
+
+    const body: unknown = await request.json().catch(() => null);
+    if (typeof body !== "object" || body === null) return refuse(400, "bad_request", "Expected a JSON body.");
+    const { installToken, text } = body as Record<string, unknown>;
+    if (typeof installToken !== "string" || typeof text !== "string") {
+      return refuse(400, "bad_request", "installToken and text are required strings.");
+    }
+
+    try {
+      const audio = await synthesize(ctx, { installToken, text });
+      return new Response(audio, {
+        status: 200,
+        headers: { "Content-Type": `audio/pcm;rate=${SAMPLE_RATE}`, "Cache-Control": "no-store" },
+      });
+    } catch (error) {
+      const { code, message } = describe(error);
+      const status = code === "rate_limited" ? 429 : code === "unavailable" || code === "failed" ? 502 : 400;
+      return refuse(status, code, message);
+    }
   }),
 });
 

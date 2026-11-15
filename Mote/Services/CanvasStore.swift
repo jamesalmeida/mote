@@ -73,6 +73,12 @@ final class CanvasStore {
         setting(key)?.value.boolValue ?? fallback
     }
 
+    /// Whether Mote speaks with the server's natural voice (anything but the
+    /// phone's built-in one). True until settings say otherwise.
+    var usesNeuralVoice: Bool {
+        setting("voice")?.value.stringValue != "system"
+    }
+
     /// The person's light/dark choice; nil follows the device.
     var colorScheme: ColorScheme? {
         switch setting("appearance")?.value.stringValue {

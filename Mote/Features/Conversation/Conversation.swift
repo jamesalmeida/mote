@@ -10,7 +10,17 @@ import os
 @MainActor
 @Observable
 final class Conversation {
-    private(set) var phase: OrbPhase = .idle
+    private(set) var phase: OrbPhase = .idle {
+        didSet {
+            // Loudness belongs to listening and speaking; don't carry it across.
+            if phase != oldValue { level.reset() }
+            if phase != .listening { heardSoFar = "" }
+        }
+    }
+    /// How loud the person (while listening) or Mote (while speaking) is; the orb moves with it.
+    let level = AudioLevel()
+    /// The words recognized so far in the turn being listened to.
+    private(set) var heardSoFar = ""
     /// The last thing that went wrong, for Safe Mode. Cleared by a good turn.
     private(set) var lastProblem: String?
     /// `provider:model` that produced the most recent reply.
@@ -36,6 +46,9 @@ final class Conversation {
 
     init(settings: CanvasStore) {
         self.settings = settings
+        voice.usesNeuralVoice = { [settings] in settings.usesNeuralVoice }
+        voice.onLevel = { [level] in level.set($0) }
+        listener.onLevel = { [level] in level.set($0) }
     }
 
     /// The one gesture. What a tap means depends on what Mote is doing.
@@ -79,6 +92,16 @@ final class Conversation {
             await conversation.answer(text)
         }
     }
+
+    #if DEBUG
+    /// Simulator hook for looking at one orb phase: the simulator has no
+    /// speech model, so listening can't be reached there any other way.
+    func debugShow(_ phase: OrbPhase, heard: String, level: Double) {
+        self.phase = phase
+        heardSoFar = heard
+        self.level.set(level)
+    }
+    #endif
 
     /// For a "start listening" button the person asked for.
     func startListeningIfIdle() {
@@ -140,6 +163,7 @@ final class Conversation {
     private func waitForSpeech() async -> String {
         listener.onTextChange = { [weak self] text in
             guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            self.heardSoFar = text
             self.restartSilenceTimer(after: Self.endOfSpeechPause)
         }
         restartSilenceTimer(after: Self.noSpeechTimeout)

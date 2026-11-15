@@ -1,0 +1,114 @@
+import AVFoundation
+
+/// Plays PCM audio as it arrives from the network, so a sentence starts
+/// sounding before all of it has been downloaded.
+///
+/// Samples are scheduled back to back on one player node; `drain()` waits for
+/// what has been scheduled to finish sounding. Progress is read from the
+/// player's clock rather than per-buffer callbacks, so a route change or a
+/// stopped engine can never leave a caller waiting forever.
+@MainActor
+final class StreamedAudioPlayer {
+    private let engine = AVAudioEngine()
+    private let node = AVAudioPlayerNode()
+    private let format: AVAudioFormat
+    private var chunker = PCMChunker()
+    private var scheduledFrames: AVAudioFramePosition = 0
+    private var running = false
+    private var tapInstalled = false
+
+    /// Called on the main actor with the output loudness (0...1) while playing.
+    var onLevel: ((Double) -> Void)?
+
+    init(sampleRate: Double) {
+        format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+    }
+
+    /// Adds raw 16-bit little-endian mono PCM to the end of what is playing.
+    /// Starts the engine on first use. Throws if audio can't start.
+    func schedule(_ data: Data) throws {
+        let samples = chunker.push(data)
+        guard !samples.isEmpty else { return }
+        try startIfNeeded()
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { source in
+            buffer.floatChannelData![0].update(from: source.baseAddress!, count: samples.count)
+        }
+        node.scheduleBuffer(buffer)
+        scheduledFrames += AVAudioFramePosition(samples.count)
+    }
+
+    /// Marks the end of one piece of audio: a stray half sample must not shift
+    /// every sample of the next piece.
+    func endOfPiece() {
+        chunker = PCMChunker()
+    }
+
+    /// Returns when everything scheduled has been heard, or playback stopped.
+    func drain() async {
+        // Never longer than the audio itself plus a margin, whatever the clock says.
+        let limit = ContinuousClock.now + .seconds(Double(scheduledFrames) / format.sampleRate + 3)
+        while running, !Task.isCancelled, ContinuousClock.now < limit {
+            guard engine.isRunning, let remaining = remainingSeconds, remaining > 0 else { return }
+            try? await Task.sleep(for: .milliseconds(min(Int(remaining * 1_000) + 20, 100)))
+        }
+    }
+
+    /// Cuts the sound off and forgets anything scheduled.
+    func stop() {
+        guard running else { return }
+        running = false
+        node.stop()
+        if tapInstalled {
+            engine.mainMixerNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
+        engine.stop()
+        scheduledFrames = 0
+        chunker = PCMChunker()
+        onLevel?(0)
+    }
+
+    /// Seconds of scheduled audio not yet played, or nil if the player has no clock.
+    private var remainingSeconds: Double? {
+        guard let renderTime = node.lastRenderTime, renderTime.isSampleTimeValid,
+              let playerTime = node.playerTime(forNodeTime: renderTime)
+        else {
+            // Scheduled but not rendering yet: give it a moment rather than declaring it done.
+            return scheduledFrames > 0 && engine.isRunning ? 0.05 : nil
+        }
+        let played = Double(playerTime.sampleTime) / playerTime.sampleRate
+        return Double(scheduledFrames) / format.sampleRate - played
+    }
+
+    private func startIfNeeded() throws {
+        guard !running else {
+            // A route change (headphones in or out) stops the engine; pick up where it left off.
+            if !engine.isRunning {
+                try engine.start()
+                node.play()
+            }
+            return
+        }
+        let mixer = engine.mainMixerNode
+        let onLevel = onLevel
+        mixer.installTap(onBus: 0, bufferSize: 1_024, format: nil) { buffer, _ in
+            let level = AudioLevel.level(of: buffer)
+            Task { @MainActor in onLevel?(level) }
+        }
+        tapInstalled = true
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            mixer.removeTap(onBus: 0)
+            tapInstalled = false
+            throw error
+        }
+        node.play()
+        running = true
+    }
+}
