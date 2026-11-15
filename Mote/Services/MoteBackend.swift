@@ -51,6 +51,7 @@ struct MoteBackend {
                     request.httpBody = try JSONSerialization.data(withJSONObject: [
                         "installToken": InstallIdentity.token(),
                         "text": text,
+                        "now": Self.now(),
                     ])
 
                     let lines: URLSession.AsyncBytes
@@ -92,6 +93,21 @@ struct MoteBackend {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// The phone's local date and time, written out for the model: it has no
+    /// clock of its own, and "tomorrow at three" means nothing without one.
+    static func now(_ date: Date = .now, in zone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .complete, time: .shortened)
+        style.timeZone = zone
+        let seconds = zone.secondsFromGMT(for: date)
+        let offset = String(format: "%@%02d:%02d", seconds < 0 ? "-" : "+", abs(seconds) / 3_600, abs(seconds) % 3_600 / 60)
+        return "\(date.formatted(style)), time zone \(zone.identifier), UTC offset \(offset)"
+    }
+
+    /// The app reports how a request from the model to the phone went.
+    func completeDeviceAction(id: String, ok: Bool, result: String) async throws {
+        _ = try await call(.mutation, "device:complete", ["id": id, "ok": ok, "result": result])
     }
 
     /// The person moved a control on screen.

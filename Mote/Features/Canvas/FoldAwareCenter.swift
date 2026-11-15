@@ -67,7 +67,8 @@ struct FoldAwareCenter<Content: View>: View {
         }
         // Center on the physical screen, not the safe area: an open Duo keeps
         // its status items in a strip down one side, which would otherwise
-        // push the orb visibly off-center.
-        .ignoresSafeArea()
+        // push the orb visibly off-center. The keyboard still counts, so the
+        // orb moves up out of its way instead of hiding behind it.
+        .ignoresSafeArea(.container)
     }
 }

@@ -1,72 +1,90 @@
 import SwiftUI
 
 /// Lays the person's canvas components out in the fixed slots around the orb.
-/// Sits inside the safe area, so a bottom text field rises with the keyboard
-/// while the orb stays where it is.
+///
+/// The slots form a frame: a top row and a bottom row, each made of a leading
+/// corner, a center that takes the space between, and a trailing corner; and
+/// two side columns at mid-height. Rows are real rows, so a wide text field in
+/// the bottom center makes room for a button in the bottom corner instead of
+/// sitting underneath it.
+///
+/// Sits inside the safe area, so the bottom row rises with the keyboard.
 struct SlotsOverlay: View {
     @Environment(CanvasStore.self) private var store
     @Environment(\.foldDivision) private var fold
 
+    private static let spacing: CGFloat = 12
+    private static let edge: CGFloat = 16
+
     var body: some View {
-        ZStack {
-            ForEach(Slot.allCases, id: \.self) { slot in
-                let components = store.components(in: slot)
-                if !components.isEmpty {
-                    stack(for: slot, components)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: slot.alignment)
-                        .padding(.leading, leadingInset(for: slot))
-                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+        // GlassEffectContainer lets neighbouring glass controls blend correctly.
+        GlassEffectContainer(spacing: Self.spacing) {
+            VStack(spacing: 0) {
+                row(.topLeading, .top, .topTrailing, alignment: .top)
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    column(.leading, alignment: .leading)
+                    Spacer(minLength: 0)
+                    column(.trailing, alignment: .trailing)
                 }
+                Spacer(minLength: 0)
+                row(.bottomLeading, .bottom, .bottomTrailing, alignment: .bottom)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Self.edge)
         .padding(.vertical, 8)
     }
 
-    /// On a partly folded Duo held like a book, the centered top and bottom
-    /// slots sit beside the orb on the trailing page instead of across the
-    /// hinge. Corner and side slots stay at the real edges of the screen.
-    private func leadingInset(for slot: Slot) -> CGFloat {
-        guard let fold, fold.isBookFold, slot == .top || slot == .bottom else { return 0 }
-        return fold.frame.maxX
-    }
-
     @ViewBuilder
-    private func stack(for slot: Slot, _ components: [Component]) -> some View {
-        // GlassEffectContainer lets neighbouring glass controls blend correctly.
-        GlassEffectContainer(spacing: 12) {
-            if slot.stacksVertically {
-                VStack(alignment: slot.alignment.horizontal, spacing: 12) { items(components) }
-            } else {
-                HStack(alignment: .center, spacing: 12) { items(components) }
+    private func row(_ leading: Slot, _ center: Slot, _ trailing: Slot, alignment: VerticalAlignment) -> some View {
+        let leadingItems = store.components(in: leading)
+        let centerItems = store.components(in: center)
+        let trailingItems = store.components(in: trailing)
+
+        if !(leadingItems.isEmpty && centerItems.isEmpty && trailingItems.isEmpty) {
+            HStack(alignment: alignment, spacing: Self.spacing) {
+                group(leadingItems)
+                if centerItems.isEmpty {
+                    // Nothing in the middle: a spacer keeps the corners in their corners.
+                    Spacer(minLength: 0)
+                } else {
+                    group(centerItems)
+                        .frame(maxWidth: centerWidth(besideTrailing: !trailingItems.isEmpty), alignment: .center)
+                        .frame(maxWidth: .infinity, alignment: fold?.isBookFold == true ? .trailing : .center)
+                }
+                group(trailingItems)
             }
         }
     }
 
-    private func items(_ components: [Component]) -> some View {
-        ForEach(components) { component in
+    @ViewBuilder
+    private func column(_ slot: Slot, alignment: HorizontalAlignment) -> some View {
+        let items = store.components(in: slot)
+        if !items.isEmpty {
+            VStack(alignment: alignment, spacing: Self.spacing) { views(items) }
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ items: [Component]) -> some View {
+        if !items.isEmpty {
+            HStack(alignment: .center, spacing: Self.spacing) { views(items) }
+        }
+    }
+
+    private func views(_ items: [Component]) -> some View {
+        ForEach(items) { component in
             ComponentView(component: component, placement: .canvas)
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
         }
     }
-}
 
-private extension Slot {
-    var alignment: Alignment {
-        switch self {
-        case .topLeading: .topLeading
-        case .top: .top
-        case .topTrailing: .topTrailing
-        case .leading: .leading
-        case .trailing: .trailing
-        case .bottomLeading: .bottomLeading
-        case .bottom: .bottom
-        case .bottomTrailing: .bottomTrailing
-        }
-    }
-
-    /// Side slots stack downward; top and bottom rows run across.
-    var stacksVertically: Bool {
-        self == .leading || self == .trailing
+    /// On a partly folded Duo held like a book, the centered slots stay on the
+    /// trailing page beside the orb instead of running across the hinge.
+    /// Corner and side slots stay at the real edges of the screen.
+    private func centerWidth(besideTrailing: Bool) -> CGFloat {
+        guard let fold, fold.isBookFold else { return .infinity }
+        let cornerAllowance: CGFloat = besideTrailing ? 44 + Self.spacing : 0
+        return max(120, fold.usableArea.width - Self.edge * 2 - cornerAllowance)
     }
 }

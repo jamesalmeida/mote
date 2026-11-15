@@ -65,6 +65,12 @@ struct PanelView: View {
             }
         case (.list, "models.available"):
             Section { ModelList() }
+        case (.list, "calendar.today"):
+            Section("Today") { CalendarList(span: .today) }
+        case (.list, "calendar.upcoming"):
+            Section("Next seven days") { CalendarList(span: .upcoming) }
+        case (.list, "reminders.open"):
+            Section("Reminders") { RemindersList() }
         case (.list, _):
             // A data source from a newer server than this build.
             EmptyView()

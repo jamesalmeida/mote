@@ -11,6 +11,7 @@ struct CanvasView: View {
     @State private var store: CanvasStore
     @State private var conversation: Conversation
     @State private var router = PanelRouter()
+    @State private var phone = PhoneBridge()
     @State private var showsSafeMode = false
     @State private var fold: FoldDivision?
     @Environment(\.scenePhase) private var scenePhase
@@ -53,6 +54,7 @@ struct CanvasView: View {
             switch newPhase {
             case .active:
                 store.connect()
+                phone.start()
             case .background:
                 // Never keep the microphone open, or keep talking, in the background.
                 conversation.standDown()
