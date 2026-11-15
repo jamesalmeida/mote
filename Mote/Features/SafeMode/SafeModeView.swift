@@ -101,6 +101,26 @@ struct SafeModeView: View {
                         }
                     }
                 }
+                Section {
+                    DisclosureGroup("Recent events (\(Breadcrumbs.shared.entries.count))") {
+                        if Breadcrumbs.shared.entries.isEmpty {
+                            Text("Nothing recorded yet.")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(Breadcrumbs.shared.transcript)
+                                .font(.caption.monospaced())
+                                .textSelection(.enabled)
+                            Button("Copy", systemImage: "doc.on.doc") {
+                                UIPasteboard.general.string = Breadcrumbs.shared.transcript
+                            }
+                            Button("Clear", systemImage: "trash", role: .destructive) {
+                                Breadcrumbs.shared.clear()
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("What Mote did while you were sharing your screen, and any problems. Kept on this phone; copy it out if something went wrong.")
+                }
                 GSVBuildSection()
             }
             .navigationTitle("Safe Mode")

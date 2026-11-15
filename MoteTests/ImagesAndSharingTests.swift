@@ -90,6 +90,31 @@ import UIKit
     }
 }
 
+@Suite struct BreadcrumbTests {
+    private func entry(_ text: String, _ offset: TimeInterval = 0) -> Breadcrumbs.Entry {
+        .init(at: Date(timeIntervalSince1970: 1_800_000_000 + offset), text: text)
+    }
+
+    @Test func onlyTheMostRecentAreKept() {
+        var entries: [Breadcrumbs.Entry] = []
+        for index in 0..<(Breadcrumbs.most + 25) {
+            entries = Breadcrumbs.appending(entry("step \(index)"), to: entries)
+        }
+        #expect(entries.count == Breadcrumbs.most)
+        #expect(entries.first?.text == "step 25")
+        #expect(entries.last?.text == "step \(Breadcrumbs.most + 24)")
+    }
+
+    @Test func theTranscriptIsOneTimedLinePerEventOldestFirst() {
+        let lines = Breadcrumbs.transcript(of: [entry("heard: what is this", 0), entry("screen: picture arrived", 2)])
+            .split(separator: "\n")
+        #expect(lines.count == 2)
+        #expect(lines[0].hasSuffix("heard: what is this"))
+        #expect(lines[1].hasSuffix("screen: picture arrived"))
+        #expect(Breadcrumbs.transcript(of: []) == "")
+    }
+}
+
 @Suite struct AttachmentModelTests {
     @Test func aFieldWithAPhotoButtonAndAPhotoActionBothDecode() throws {
         let json = #"{"components":[{"key":"input","type":"textInput","slot":"bottom","order":0,"attach":true},{"key":"cam","type":"button","slot":"bottomTrailing","order":0,"icon":"photo","action":{"kind":"sendImage","text":"What is this?"}}],"settings":[]}"#

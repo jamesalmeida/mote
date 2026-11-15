@@ -22,12 +22,35 @@ final class StreamedAudioPlayer {
     private var running = false
     private var tapInstalled = false
 
+    /// Keep the engine running between replies instead of starting it for
+    /// each one. Set while the app is being talked to from the background,
+    /// where iOS won't let audio start, only continue.
+    var staysRunning = false
+
     /// Called on the main actor with the output loudness (0...1) while playing.
     var onLevel: ((Double) -> Void)?
 
     init(sampleRate: Double) {
         format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
         engine.attach(node)
+        // Held open, the engine has to come straight back after the audio
+        // setup changes; waiting for the next reply would mean starting it
+        // from the background, which iOS may refuse.
+        NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.resumeIfHeldOpen() }
+        }
+    }
+
+    private func resumeIfHeldOpen() {
+        guard staysRunning, running, !engine.isRunning else { return }
+        do {
+            try engine.start()
+            Breadcrumbs.shared.note("speaker: restarted after the audio setup changed")
+        } catch {
+            Breadcrumbs.shared.note("speaker: couldn't restart (\(error.localizedDescription))")
+        }
     }
 
     /// Adds raw 16-bit little-endian mono PCM to the end of what is playing.
@@ -61,9 +84,22 @@ final class StreamedAudioPlayer {
         }
     }
 
+    /// Starts the engine now, with nothing to play yet.
+    func warmUp() throws {
+        try startIfNeeded()
+    }
+
     /// Cuts the sound off and forgets anything scheduled.
     func stop() {
         guard running else { return }
+        if staysRunning {
+            // Silence the player but leave the engine going.
+            node.stop()
+            queue = PlaybackQueue()
+            chunker = PCMChunker()
+            onLevel?(0)
+            return
+        }
         running = false
         node.stop()
         if tapInstalled {
@@ -100,10 +136,8 @@ final class StreamedAudioPlayer {
     private func startIfNeeded() throws {
         guard !running else {
             // A route change (headphones in or out) stops the engine; pick up where it left off.
-            if !engine.isRunning {
-                try engine.start()
-                node.play()
-            }
+            if !engine.isRunning { try engine.start() }
+            if !node.isPlaying { node.play() }
             return
         }
         // The output can be missing for a moment while the audio route is

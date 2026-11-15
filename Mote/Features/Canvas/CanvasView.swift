@@ -102,11 +102,16 @@ struct CanvasView: View {
                 // Sharing the screen turns on listening from other apps, and turns it off again.
                 ScreenShare.shared.onChange = { [conversation] sharing in conversation.setCompanion(sharing) }
                 ScreenShare.shared.check()
+                if conversation.companion { Breadcrumbs.shared.note("app: back on screen") }
             case .background:
                 // Never keep the microphone open, or keep talking, in the
                 // background, except while the person is sharing their screen
                 // so that they can talk to Mote from other apps.
-                if !conversation.companion { conversation.standDown() }
+                if conversation.companion {
+                    Breadcrumbs.shared.note("app: minimized, still listening")
+                } else {
+                    conversation.standDown()
+                }
             default:
                 // `.inactive` also covers the permission prompts on first use;
                 // standing down there would cancel the very turn that asked.
@@ -116,7 +121,15 @@ struct CanvasView: View {
         #if DEBUG
         .task {
             // Simulator hook: `-moteDebugSay "hello"` runs one turn without the mic.
+            // `-moteDebugCompanion YES` puts the audio in the held-open mode
+            // screen sharing uses, without a broadcast (the simulator has none).
+            if UserDefaults.standard.bool(forKey: "moteDebugCompanion") {
+                conversation.setCompanion(true)
+            }
             if let text = UserDefaults.standard.string(forKey: "moteDebugSay"), !text.isEmpty {
+                // `-moteDebugSayAfter 20` waits, so the app can be minimized first.
+                let wait = UserDefaults.standard.double(forKey: "moteDebugSayAfter")
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                 conversation.say(text)
             }
             // `-moteDebugPhase listening [-moteDebugHeard "words"]` holds one orb look for a screenshot.

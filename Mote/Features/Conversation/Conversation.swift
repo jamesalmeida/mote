@@ -67,9 +67,14 @@ final class Conversation {
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
         ) { [weak self] note in
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            guard raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .ended else { return }
-            Task { @MainActor in self?.audioReturned() }
+            let ended = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .ended
+            Task { @MainActor in
+                guard let self, self.companion else { return }
+                Breadcrumbs.shared.note(ended ? "audio: interruption over" : "audio: interrupted by something else")
+                if ended { self.audioReturned() }
+            }
         }
+        listener.onMicrophoneLost = { [weak self] in self?.audioReturned() }
         voice.onSentence = { [weak self] sentence in
             self?.saying = sentence ?? ""
         }
@@ -215,21 +220,28 @@ final class Conversation {
         if on {
             start { conversation in
                 // Let go of the turn-by-turn microphone first; the held-open session replaces it.
+                Breadcrumbs.shared.note("screen sharing on: listening from other apps")
                 await conversation.listener.cancel()
-                conversation.listener.closeMicrophone()
+                // A new engine: this one last saw the microphone under a different audio setup.
+                conversation.listener.closeMicrophone(fresh: true)
                 conversation.listener.staysOpen = true
                 do {
                     try AudioRoute.enterContinuous()
                 } catch {
-                    conversation.log.error("couldn't hold audio open: \(error.localizedDescription, privacy: .public)")
+                    Breadcrumbs.shared.note("audio: couldn't hold a session open (\(error.localizedDescription))")
                 }
+                // Both halves start now, while Mote is on screen. From the
+                // background iOS lets audio continue but not begin.
+                conversation.voice.holdOpen(true)
                 await conversation.listenAndAnswer()
             }
         } else {
             start { conversation in
+                Breadcrumbs.shared.note("screen sharing off")
                 conversation.listener.staysOpen = false
                 await conversation.listener.cancel()
-                conversation.listener.closeMicrophone()
+                conversation.voice.holdOpen(false)
+                conversation.listener.closeMicrophone(fresh: true)
                 AudioRoute.leaveContinuous()
                 conversation.phase = .idle
             }
@@ -240,12 +252,18 @@ final class Conversation {
     /// start listening again; minimized, nothing else would.
     private func audioReturned() {
         guard companion else { return }
+        Breadcrumbs.shared.note("audio: starting over")
         voice.stop()
         silenceTimer?.cancel()
         start { conversation in
             await conversation.listener.cancel()
-            conversation.listener.closeMicrophone()
-            try? AudioRoute.enterContinuous()
+            conversation.listener.closeMicrophone(fresh: true)
+            do {
+                try AudioRoute.enterContinuous()
+            } catch {
+                Breadcrumbs.shared.note("audio: couldn't take the session back (\(error.localizedDescription))")
+            }
+            conversation.voice.holdOpen(true)
             await conversation.listenAndAnswer()
         }
     }
@@ -321,9 +339,13 @@ final class Conversation {
             }
             // While they are sharing their screen, what it shows right now goes with the question.
             var showsScreen = false
-            if companion, let frame = await ScreenShare.shared.latestFrame() {
-                attachments.append(frame)
-                showsScreen = true
+            if companion {
+                Breadcrumbs.shared.note("heard: \(text.prefix(60))")
+                if let frame = await ScreenShare.shared.latestFrame() {
+                    attachments.append(frame)
+                    showsScreen = true
+                }
+                Breadcrumbs.shared.note(showsScreen ? "screen: picture arrived" : "screen: no picture in time, asking without it")
             }
             for try await event in backend.turn(text, attachments: attachments, showsScreen: showsScreen) {
                 switch event {
@@ -355,7 +377,12 @@ final class Conversation {
         lastProblem = nil
         log.debug("reply (\(self.lastModel ?? "?", privacy: .public)): \(self.lastReply ?? "", privacy: .public)")
 
+        if companion { Breadcrumbs.shared.note("reply: \(reply.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))") }
         await voice.finish()
+        if companion {
+            let after = voice.summary?.soundAfter.map { "sound after \($0.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))" }
+            Breadcrumbs.shared.note("spoken: \(after ?? "no sound started")")
+        }
         if aloud {
             lastVoice = voice.summary
         } else {
@@ -387,6 +414,7 @@ final class Conversation {
     private func report(_ error: Error) async {
         let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         lastProblem = detail
+        Breadcrumbs.shared.note("problem: \(detail)")
         log.error("problem: \(detail, privacy: .public)")
         guard !Task.isCancelled else {
             phase = .idle

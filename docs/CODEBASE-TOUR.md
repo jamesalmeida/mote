@@ -46,6 +46,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `MoteScreen/` | The broadcast extension (`com.gsv.mote.screen`): `SampleHandler` receives the screen's frames from the system, `FrameKeeper` holds the latest one. Runs in its own process with very little memory. |
 | `Shared/ScreenSignals.swift` | The messages between app and broadcast extension, and the Keychain record of the last uploaded frame. |
 | `Mote/Services/ScreenShare.swift` | The app's side of screen sharing: whether it is on, the system sheet, asking for a frame. |
+| `Mote/Services/Breadcrumbs.swift` | A persisted list of recent events, shown in Safe Mode, for the parts that only run on a phone away from a debugger. |
 | `Mote/Services/AudioRoute.swift` | Turn-by-turn audio versus one session held open for listening and speaking both (companion mode). |
 | `MoteShare/` | The share extension (`com.gsv.mote.share`): `ShareSession` reads what was shared and sends it, `ShareView` shows the note field and the reply. Compiles `MoteBackend`, `InstallIdentity`, `ConvexConfig` and `CanvasModels` from the app's sources. |
 | `Shared/ImagePrep.swift`, `Shared/ShareText.swift` | Shrinking a picture to a JPEG with ImageIO (low memory, for the extension); how shared text and a note become one message. |
@@ -113,6 +114,9 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - Never give the chat model a provider's built-in (provider-executed) tool. Its record in the thread is not portable: the next turn on another provider fails with "item not found". Wrap it as an ordinary tool, as `search.ts` does.
 - `agent-device screenshot` does not capture the Dynamic Island; the T3 `device_screenshot` tool does. Reinstalling the app ends its Live Activities.
 - In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
+- An `AVAudioEngine` remembers the microphone's format from when it first looked. After the audio session's category or route changes, installing a tap on that engine aborts the app with an Objective-C exception Swift can't catch. Use `closeMicrophone(fresh: true)` (a new engine) across any such change; this crashed build `2026.11.15.3`.
+- TestFlight crash reports the tester chose to send are readable: `GET /v1/apps/{id}/betaFeedbackCrashSubmissions`, then `/v1/betaFeedbackCrashSubmissions/{id}/crashLog` (`logText`).
+- `-moteDebugCompanion YES` forces the held-open audio mode in the simulator; with `-moteDebugSay` and `-moteDebugSayAfter <seconds>` a turn can be run after minimizing the app.
 - Companion mode exists because iOS suspends an app that lets go of audio in the background and won't let it start audio again from there. Anything that deactivates the session or stops the microphone engine while `Conversation.companion` is true ends the conversation silently.
 - The app, the share extension and the broadcast extension must all name the same Keychain group (`keychain-access-groups` in each entitlements file, `AppIdentifierPrefix` in each Info.plist). Change one without the other and things shared to Mote arrive as a stranger.
 - A share sheet's app row scrolls: a newly installed extension is usually off to the right, not missing.

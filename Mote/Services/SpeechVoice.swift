@@ -20,7 +20,9 @@ final class SpeechVoice {
     var onLevel: ((Double) -> Void)? {
         didSet {
             player.onLevel = { [weak self] level in
-                guard let self else { return }
+                // A speaker held open reports silence between replies; that
+                // must not overwrite the microphone's level while listening.
+                guard let self, self.pump != nil else { return }
                 self.loudest = max(self.loudest, level)
                 self.onLevel?(level)
             }
@@ -68,6 +70,23 @@ final class SpeechVoice {
     private var began = ContinuousClock.now
     private var loudest = 0.0
     private let log = Logger(subsystem: "com.gsv.mote", category: "voice")
+
+    /// Keeps the speaker side running between replies (see `StreamedAudioPlayer.staysRunning`).
+    /// Turned on while the app is still on screen, so that nothing has to start once it isn't.
+    func holdOpen(_ on: Bool) {
+        if on {
+            player.staysRunning = true
+            do {
+                try player.warmUp()
+                Breadcrumbs.shared.note("speaker: held open")
+            } catch {
+                Breadcrumbs.shared.note("speaker: couldn't be held open (\(error.localizedDescription))")
+            }
+        } else {
+            player.staysRunning = false
+            player.stop()
+        }
+    }
 
     /// Adds `text` to what is being said. Starts speaking at once if idle.
     func enqueue(_ text: String) {
@@ -175,6 +194,7 @@ final class SpeechVoice {
             // wait on a service that just failed. A sentence that was cut off
             // part way is not repeated.
             fellBack = true
+            Breadcrumbs.shared.note("voice: natural voice failed (\(error.localizedDescription)); using the phone's")
             summary?.problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.error("natural voice failed, using the phone's: \(error.localizedDescription, privacy: .public)")
             player.endOfPiece()

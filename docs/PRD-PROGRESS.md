@@ -122,7 +122,19 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
 
-## Camera and screen sharing (shipped in `2026.11.15.3`, untested on a device)
+## Screen sharing: first device report and fix (unshipped; on `main`)
+
+James, build `2026.11.15.3`, iPhone on iOS 27.3: the photo button and camera path worked; the broadcast started; with Mote minimized it never answered; back in the app the orb said Listening, and tapping it crashed. He sent the crash through TestFlight.
+
+- [x] Crash report read through App Store Connect (`betaFeedbackCrashSubmissions/{id}/crashLog`): an NSException in `SpeechListener.installMicrophoneTap()` from the companion loop. The audio configuration had changed, the handler added in `.3` stopped the engine and removed the tap, and the next turn reinstalled a tap on the same engine with a format that was no longer true
+- [x] That handler is also why Mote was deaf in the background: it closed the microphone and nothing reopened it until a turn that could never start
+- [x] Fix: `closeMicrophone(fresh:)` replaces the engine whenever the setup has changed under it; a change while held open reopens the microphone at once onto the same recognizer; a format that disagrees with the hardware is a thrown error and a retry, not an abort; three changes in five seconds hands back to the conversation to start over
+- [x] The speaker engine is also held open in companion mode (`StreamedAudioPlayer.staysRunning`), started while the app is on screen, so nothing has to start from the background
+- [x] `Breadcrumbs`: a persisted event list shown in Safe Mode, because none of this can be watched from a debugger
+- [x] Verified in the simulator with `-moteDebugCompanion YES`: the app minimized, a turn ran ten seconds later and was spoken for 8 s through the held-open speaker; back in the app, tapping the orb twice did not crash. 66 Swift tests
+- [ ] Still unverified on a device: the microphone half (the simulator cannot listen), so whether recognition keeps running in the background is the open question. The event list will show a `heard:` line if it does
+
+## Camera and screen sharing (shipped in `2026.11.15.3`)
 
 Asked for by James on 2026-11-15: camera as a way to attach, and "a screen recording option so it can see my screen if I minimize the app and just talk with it".
 
