@@ -54,6 +54,8 @@ struct SafeModeView: View {
                     Text("Always here, whether or not you've added a text field or the microphone is working.")
                 }
 
+                ConnectionsSection()
+
                 Section("Status") {
                     LabeledContent("On screen", value: "\(store.state.components.count) components")
                     LabeledContent("Last answered by", value: conversation.lastModel ?? "Nothing yet")

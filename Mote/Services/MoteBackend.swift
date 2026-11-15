@@ -110,6 +110,19 @@ struct MoteBackend {
         _ = try await call(.mutation, "device:complete", ["id": id, "ok": ok, "result": result])
     }
 
+    /// Connect an outside service (Safe Mode). The token goes to the server
+    /// once and stays there; nothing here keeps it.
+    func addConnection(label: String, address: String, token: String) async throws {
+        var args: [String: Any] = ["label": label, "url": address]
+        let secret = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !secret.isEmpty { args["token"] = secret }
+        _ = try await call(.action, "connections:add", args)
+    }
+
+    func removeConnection(named name: String) async throws {
+        _ = try await call(.mutation, "connections:remove", ["name": name])
+    }
+
     /// The person moved a control on screen.
     func setSetting(_ key: String, to value: SettingValue) async throws {
         _ = try await call(.mutation, "settings:setFromApp", ["key": key, "value": value.jsonValue])
