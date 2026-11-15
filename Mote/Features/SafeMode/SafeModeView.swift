@@ -4,14 +4,16 @@ import SwiftUI
 /// The escape hatch behind a long press on the orb. It is deliberately not
 /// part of the generated UI: whatever the person has built or removed, this
 /// sheet still opens. It can undo or clear what was built without going
-/// through the model, and shows what the canvas can't: which model last
-/// answered, the last thing that went wrong, and the build.
+/// through the model, offers a way to type that needs no generated UI and no
+/// working microphone, and shows what the canvas can't: which model last
+/// answered, how long it took, the last thing that went wrong, and the build.
 struct SafeModeView: View {
     let conversation: Conversation
     let store: CanvasStore
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsReset = false
+    @State private var draft = ""
     @State private var outcome: String?
     @State private var isWorking = false
 
@@ -30,9 +32,34 @@ struct SafeModeView: View {
                 }
                 .disabled(isWorking)
 
+                Section {
+                    HStack(alignment: .bottom) {
+                        TextField("Message", text: $draft, axis: .vertical)
+                            .lineLimit(1...4)
+                            .submitLabel(.send)
+                            .onSubmit(sendDraft)
+                        Button("Send", action: sendDraft)
+                            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversation.phase == .thinking)
+                    }
+                    if conversation.phase == .thinking {
+                        Text("Thinking…")
+                            .foregroundStyle(.secondary)
+                    } else if let reply = conversation.lastReply {
+                        Text(reply)
+                            .textSelection(.enabled)
+                    }
+                } header: {
+                    Text("Type to Mote")
+                } footer: {
+                    Text("Always here, whether or not you've added a text field or the microphone is working.")
+                }
+
                 Section("Status") {
                     LabeledContent("On screen", value: "\(store.state.components.count) components")
                     LabeledContent("Last answered by", value: conversation.lastModel ?? "Nothing yet")
+                    if let time = conversation.lastAnswerTime {
+                        LabeledContent("Last answer took", value: time.formatted(.units(allowed: [.seconds], width: .abbreviated, fractionalPart: .show(length: 1))))
+                    }
                     if let problem = conversation.lastProblem {
                         LabeledContent("Last problem") {
                             Text(problem)
@@ -55,6 +82,13 @@ struct SafeModeView: View {
                 }
             }
         }
+    }
+
+    private func sendDraft() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        conversation.say(text)
+        draft = ""
     }
 
     private func run(_ describe: @escaping (Int) -> String, work: @escaping () async throws -> Int) {

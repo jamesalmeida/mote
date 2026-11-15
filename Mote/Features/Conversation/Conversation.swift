@@ -15,6 +15,10 @@ final class Conversation {
     private(set) var lastProblem: String?
     /// `provider:model` that produced the most recent reply.
     private(set) var lastModel: String?
+    /// What Mote last said, for Safe Mode's typing fallback (where there may be no sound).
+    private(set) var lastReply: String?
+    /// How long the server took to answer the last turn, for comparing models.
+    private(set) var lastAnswerTime: Duration?
 
     /// Where the person's `handsFree` and `speakReplies` choices are read from.
     @ObservationIgnored private let settings: CanvasStore
@@ -171,12 +175,15 @@ final class Conversation {
         phase = .thinking
         log.debug("heard: \(text, privacy: .public)")
         do {
+            let asked = ContinuousClock.now
             let reply = try await backend.send(text)
             guard !Task.isCancelled else {
                 phase = .idle
                 return false
             }
+            lastAnswerTime = ContinuousClock.now - asked
             lastModel = reply.model
+            lastReply = reply.text
             lastProblem = nil
             log.debug("reply (\(reply.model, privacy: .public)): \(reply.text, privacy: .public)")
             if settings.flag("speakReplies", default: true) {

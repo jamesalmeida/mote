@@ -38,6 +38,17 @@ struct HistoryList: View {
         }
     }
 
+    /// "You", or Mote's name plus the model that wrote the reply, so answers
+    /// from different models can be told apart when comparing them.
+    private func speaker(of message: HistoryMessage) -> String {
+        if message.isFromPerson { return "You" }
+        let name = store.assistantName ?? "Mote"
+        guard let modelID = message.model else { return name }
+        let options = store.setting("model")?.options ?? []
+        let label = options.first { $0.value.hasSuffix(":\(modelID)") }?.label ?? modelID
+        return "\(name) · \(label)"
+    }
+
     @ViewBuilder private var rows: some View {
         if messages.isEmpty {
             Text(hasLoaded ? "Nothing said yet." : "Loading…")
@@ -45,7 +56,7 @@ struct HistoryList: View {
         } else {
             ForEach(messages) { message in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(message.isFromPerson ? "You" : (store.assistantName ?? "Mote"))
+                    Text(speaker(of: message))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(message.text)
