@@ -7,8 +7,12 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 - Talk to Mote: tap the orb, speak, and it answers out loud. It keeps listening after it answers; stay quiet and it goes idle
 - Tap while it's listening to send right away, while it's thinking to cancel, while it's speaking to interrupt
 - Ask "which models can you use?" and "switch to Grok" (or Claude, GPT, Gemini) to change who answers
-- Everything said is remembered across launches, with nothing new on screen
-- Safe Mode shows which model last answered and the last problem, if any
+- Everything said is remembered across launches
+- Ask for things on screen and they appear and stay: "put a menu in the top left that shows our chat history", "add a settings button", "add a text field so I can type"
+- Settings exist from the start (AI model, appearance, hands-free, spoken answers, name); ask for a button to see them, or just say "go dark"
+- Ask for settings of your own ("add a setting for whether you should be formal") and Mote follows them
+- "Undo that" reverts the last request, on screen or in settings
+- Safe Mode (long-press the orb): undo the last change, clear the screen, see which model last answered and the last problem
 
 ## 2026.11.14.2 — 2026-11-14
 

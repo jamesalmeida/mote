@@ -32,33 +32,37 @@ Long-press the orb. Native, not generated. Build section today; later undo histo
 ## How a turn works
 
 ```
-speech ──on-device STT──▶ text ──▶ Convex action
-                                     │ 1. Jev triage: chat? UI change? connector? device action?
-                                     │ 2. chosen model runs with the tool set triage picked
-                                     │ 3. tool calls execute:
-                                     │      UI tools      ─▶ write `components` / `settings`
-                                     │      connector tools ─▶ MCP / HTTP from Convex
-                                     │      device tools  ─▶ queue a `deviceActions` row
+speech ──on-device STT──▶ text ─┐
+typed text / shortcut button ───┴▶ Convex action `turns:send`
+                                     │ 1. find the install by its hashed token; rate limit
+                                     │ 2. read the screen + settings; pick the model from the `model` setting
+                                     │ 3. the model runs with the tools; each tool call is a mutation:
+                                     │      set_component / remove_component ─▶ `components`
+                                     │      set_setting / add_setting        ─▶ `settings`
+                                     │      (every write logged to `changes` first)
                                      ▼
-app ◀── live subscription: new components appear, reply text arrives ──▶ TTS
-app runs queued device actions (EventKit etc.) and writes results back
+app ◀── live `canvas:get`: components appear as each tool call lands
+app ◀── HTTP reply: the words ──▶ TTS (if `speakReplies`) ──▶ listen again (if `handsFree`)
+
+planned: Jev triage before step 3; connector tools; device tools via a `deviceActions` queue
 ```
 
 Because tools write to the database and the app subscribes, UI "pops in" with no special plumbing: the renderer just redraws when rows change.
 
 ## Component model
 
-A component is one row: `type`, `slot` (where it sits), `props` (label, icon, style), an optional `source` (what data it shows) and an optional `action` (what a tap does).
+A component is one row: a `key` the model chose, a `type`, where it sits (`slot` on the canvas, or `parent` panel), a few display fields (`label`, `icon`, `text`), an optional `source` (what data it shows) and an optional `action` (what a tap does). The rules live in `convex/layout.ts`; the Swift mirror is `CanvasModels.swift`.
 
-| Part | First vocabulary | Grows with |
-|------|------------------|------------|
-| Types | icon button, text, list, text input, toggle, picker, panel/sheet | cards, charts, grids |
-| Sources | `chat.history`, `settings.all` | `calendar.today`, `reminders.open`, connector queries |
-| Actions | open panel, send message, set setting | run device tool, run connector tool |
+| Part | Built | Grows with |
+|------|-------|------------|
+| Types | `button`, `panel` (a sheet), `list`, `text`, `textInput`, `setting` (a control for one setting) | side drawer, cards, charts, grids |
+| Slots | `topLeading`, `top`, `topTrailing`, `leading`, `trailing`, `bottomLeading`, `bottom`, `bottomTrailing` (the center is the orb's) | free placement |
+| Sources | `chat.history`, `settings.all`, `models.available` | `calendar.today`, `reminders.open`, connector queries |
+| Actions | `openPanel`, `closePanel`, `sendMessage`, `setSetting`, `startListening` | run device tool, run connector tool |
 
 The model can only build what the vocabulary can express. That is the deliberate trade against free-form generated code; the vocabulary is the thing we extend release by release. The example in the vision is just: an icon button in `top-left` whose action opens a panel containing a list bound to `chat.history`.
 
-Model tools (first set): `add_component`, `update_component`, `remove_component`, `add_setting`, `set_setting`, `list_capabilities`. Every change is appended to an ops log so "undo that" and reset are cheap.
+Model tools: `set_component` (create or replace by key), `remove_component`, `clear_screen`, `undo_last_change`, `set_setting`, `add_setting`, `remove_setting`. There is no capability-listing tool: the vocabulary, the current screen and the current settings are in the prompt every turn. A request that breaks a rule is answered with a sentence saying what to fix, so the model corrects itself instead of failing the turn. Every write is logged first, so "undo that" and clearing the screen are cheap and reversible.
 
 ## Data model (Convex)
 
@@ -67,10 +71,10 @@ Model tools (first set): `add_component`, `update_component`, `remove_component`
 | `installs` | Identity. Anonymous per-install first (Keychain secret, stored hashed); also holds the chosen model. Sign in with Apple later, when the user asks to keep or move their Mote. |
 | agent component thread | Every turn: role, text, model used, tool calls. Saved from the first word, shown only when asked for. (Lives in the agent component's tables, keyed by `installs.threadId`, instead of a hand-rolled `messages` table.) |
 | `components` | The user's UI tree, one row per component. |
-| `layoutOps` | Append-only log of UI changes, for undo and reset. |
-| `settings` | Built-in and user-added settings: key, type, value, label. Built-ins exist with no UI until requested. |
-| `connections` | Outside sources: MCP servers, API-key services, iOS integrations; status and scopes. Credentials stored server-side only. |
-| `deviceActions` | Queue of tool calls that must run on the phone, with their results. |
+| `changes` | Undo log for components **and** settings. Everything one request changes shares a batch, so undo reverts the request. |
+| `settings` | Stored values, plus the definition of any setting the person added. Built-ins (`model`, `appearance`, `handsFree`, `speakReplies`, `assistantName`) are defined in `convex/settings.ts` and exist with no UI until requested. Added settings are shown to the model every turn, so they work as preferences. |
+| `connections` _(planned)_ | Outside sources: MCP servers, API-key services, iOS integrations; status and scopes. Credentials stored server-side only. |
+| `deviceActions` _(planned)_ | Queue of tool calls that must run on the phone, with their results. |
 
 ## Models and providers
 
@@ -79,7 +83,7 @@ Keys are Convex environment variables: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `X
 - **One internal message and tool format, one adapter per provider** (Anthropic, OpenAI, xAI, Google). Switching models never changes the tools or the stored history. Implemented with Convex's agent component (threads + messages) over the AI SDK's provider packages, as the Convex guidelines require for durable LLM conversations.
 - Models are addressed as `provider:model`. The default is `anthropic:claude-opus-5-5` at low effort. A small tested catalog (`convex/models.ts`) is what the person can switch between by voice today.
 - **Which model answers is a built-in setting**, so comparing providers is itself something you ask the orb for ("let me pick the model").
-- **Jev makes the cheap, fast calls** before the expensive model runs: what kind of request this is, which tools to load, whether to ask a clarifying question. Same pattern as Memex's tag suggestions (`@typesafe-ai/sdk`, System One).
+- **Jev makes the cheap, fast calls** before the expensive model runs (planned; the key is set but nothing calls it yet): what kind of request this is, which tools to load, whether to ask a clarifying question. Same pattern as Memex's tag suggestions (`@typesafe-ai/sdk`, System One).
 
 ## Voice
 
@@ -113,7 +117,7 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 
 ## Open design work
 
-- Vocabulary v1: exact prop schema per component type, and how slots resolve collisions.
-- How the model sees the current layout cheaply on every turn (cached prefix vs. `list_components` tool).
+- The next component types, chosen from real requests the vocabulary couldn't express.
+- The current layout and settings are sent in full each turn, after the stable part of the prompt. Fine at 40 components; revisit with prompt caching once turns are streamed.
+- Panels are always sheets. A "hamburger menu" arguably wants a side drawer.
 - Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate).
-- Dark mode: the canvas follows the system today; making it a built-in setting is the obvious first "change how you look" request.

@@ -15,10 +15,13 @@
 - `scripts/archive-testflight.sh`, placeholder app icon, bundled release notes.
 - Convex backend on dev + prod: `turns:send`, four providers, voice model switching, anonymous installs, rate limits.
 - App voice loop: listen (on-device) → think → speak → listen again.
+- Generated UI: the model builds from six component types into slots and panels; the app renders them natively, live, with a disk cache; undo covers screen and settings.
+- 28 backend tests (`npm test`).
 
 ### ❌ What we don't have yet
-- A real-device test of the voice loop (the simulator can't do on-device speech recognition).
-- Any generated UI.
+- A real-device test of anything: the voice loop can't run in the simulator, and the generated UI has only been driven there.
+- A TestFlight build containing any of this (last upload is `2026.11.14.2`, the blank canvas).
+- Jev in the loop, streaming replies, connectors, device tools.
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).
 
 ---
@@ -30,8 +33,8 @@
 | **M0** | Foundation + docs + TestFlight script | Simulator run; Release archive compiles; script present | ✅ |
 | **M1** | First TestFlight | Bundle ID registered, ASC app created, build installable from TestFlight | ✅ |
 | **M2** | Talk | Speak to the orb and hear an answer from any of the four providers; every turn saved in Convex; nothing new on screen | 🟡 code complete; needs a real-device voice test |
-| **M3** | Build | "Put a menu top left that shows our chat history" works, and is still there after a relaunch, drawn from the local cache before the network answers | ⏳ |
-| **M4** | Grow | Built-in + user-added settings, typed input, model and voice pickers as askable settings, undo/reset in Safe Mode, Jev triage in front of the model | ⏳ |
+| **M3** | Build | "Put a menu top left that shows our chat history" works, and is still there after a relaunch, drawn from the local cache before the network answers | ✅ simulator |
+| **M4** | Grow | Built-in + user-added settings, typed input, model and voice pickers as askable settings, undo/reset in Safe Mode, Jev triage in front of the model | 🟡 all but Jev triage and a voice picker |
 | **M5** | Realtime voice | OpenAI, xAI and Gemini speech-to-speech selectable as the voice engine, calling the same tools | ⏳ |
 | **M6** | Device tools | Calendar, reminders, timers/alarms, Live Activities, each requested just-in-time | ⏳ |
 | **M7** | Connections | Add an MCP server or API-key service by asking; bind components to its data | ⏳ |
@@ -43,9 +46,10 @@
 
 ## Suggested next session
 
-1. **Finish M2:** try the voice loop on a real device (next TestFlight build, or a direct Debug install on a connected phone). Tune `endOfSpeechPause` / `noSpeechTimeout` in `Conversation.swift` from how it feels.
-2. **M3 slice 1:** `components` table + `add_component` / `remove_component` tools on the existing agent; ConvexMobile subscription; a renderer for one type (icon button in a corner slot) and one panel (list bound to chat history).
-3. **M3 slice 2:** local cache of the tree for instant launch; undo via `layoutOps`.
+1. **Put it on a phone.** Everything since `2026.11.14.2` is untested on hardware. Ship a build (ask James first) or install Debug on a connected device, then fix what real speech and real touch turn up. Tune `endOfSpeechPause` / `noSpeechTimeout` in `Conversation.swift`.
+2. **Make turns feel faster:** stream the reply and start speaking at the first sentence; consider a faster default model for build requests.
+3. **Jev triage** (finishes M4): decide per utterance whether tools are needed at all, so small talk skips the long tool prompt.
+4. **Grow the vocabulary from real misses:** log every "I can't build that yet" and pick the next component types from that list (a side drawer and a card are the likely first two).
 
 ---
 

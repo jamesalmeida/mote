@@ -2,7 +2,7 @@
 
 **What user context exists, where it lives, how it reaches AI / features.**
 
-_Last updated: 2026-11-14 — the turn model and its thread are built; Jev triage, layout and connector context are still plan._
+_Last updated: 2026-11-14 — the turn model sees its thread, the screen and the settings; Jev triage and connector context are still plan._
 
 ---
 
@@ -21,7 +21,7 @@ _Last updated: 2026-11-14 — the turn model and its thread are built; Jev triag
 | Layer | Holds | Canonical? |
 |---|---|---|
 | Convex | users, messages, components, layoutOps, settings, connections, deviceActions | Yes |
-| On-device cache | last known component tree and settings, for instant launch | No (mirror) |
+| On-device cache (`canvas.json` in Application Support) | last known component tree and settings, for instant launch | No (mirror) |
 | Keychain | session token | Yes, for identity only |
 | iOS stores (EventKit etc.) | calendar, reminders, alarms | Yes; read through device tools on demand |
 
@@ -31,12 +31,12 @@ _Last updated: 2026-11-14 — the turn model and its thread are built; Jev triag
 
 | Signal | Storage | → Prompt |
 |---|---|---|
-| Capability registry (what this build can do) | compiled in, reported to Convex | stable system prefix |
-| Component vocabulary + tool definitions | Convex code | stable system prefix |
-| Current layout | `components` | compact summary each turn |
+| Capability registry (what this build can do) | _planned_: compiled in, reported to Convex | stable system prefix |
+| Component vocabulary + tool definitions | `convex/turns.ts` (`INSTRUCTIONS`, `toolsFor`) | stable system prefix |
+| Current layout | `components` | full JSON each turn, after the stable prefix (`situation()`) |
 | Recent conversation | agent component thread | the component's default recent-message window |
 | Which model is answering | `installs.model` | one line appended to the system prompt |
-| Settings (incl. the character's name) | `settings` | short block |
+| Settings, built-in and added (incl. the character's name) | `settings` + definitions in code | full JSON each turn (`situation()`); added settings are how the person gives standing preferences |
 | Connector / device data | fetched by tool call | only when a tool returns it |
 
 ---

@@ -4,7 +4,7 @@
 
 On first launch Mote is an empty screen and an orb you talk to. You ask for the things you want to see, such as a menu with your chat history, a settings button or a text field, and they appear, are saved, and come back next launch. Each person's Mote ends up unique, and over time it becomes their one dashboard for every service they use.
 
-> **Status:** Foundation (M0). Blank canvas + orb builds and runs; no backend or voice yet — see [`docs/DESIGN.md`](docs/DESIGN.md).
+> **Status:** The core loop works in the simulator: talk or type, any of four AI providers answers, and asking for UI puts native components on screen that persist. TestFlight still has only the blank canvas; voice has not been tried on a device — see [`docs/DESIGN.md`](docs/DESIGN.md).
 
 **Bundle ID:** `com.gsv.mote`
 
@@ -20,7 +20,7 @@ On first launch Mote is an empty screen and an orb you talk to. You ask for the 
 
 - **iOS:** Swift + SwiftUI, XcodeGen, iOS 26.0+
 - **Shared UI:** [gsv-ios-kit](https://github.com/jamesalmeida/gsv-ios-kit) (`GSVAbout`, `ThinkingOrbsKit`)
-- **Backend:** Convex (planned)
+- **Backend:** Convex (agent + rate-limiter components; `npm test` for the backend suite)
 - **AI:** Anthropic, OpenAI, xAI, Google; Jev for routing. Keys in Convex env.
 
 ## Getting started
@@ -36,6 +36,7 @@ On first launch Mote is an empty screen and an orb you talk to. You ask for the 
 
 ```bash
 cd mote
+npm install               # Convex CLI + backend deps
 xcodegen generate
 open Mote.xcodeproj
 ```

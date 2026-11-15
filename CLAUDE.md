@@ -40,7 +40,7 @@ Cross-app SwiftUI for Poaster / Sidney / Memex / Konteks / new GSV apps. **Pin v
 
 ## Architecture Notes
 - **Capabilities exist before UI.** History, settings, typing and connectors work with nothing on screen; UI is a view the user asked for.
-- **The model edits a stored component tree through tools; it never produces code.** Fixed vocabulary, native renderer, append-only ops log for undo.
+- **The model edits a stored component tree through tools; it never produces code.** Fixed vocabulary (`convex/layout.ts`), native renderer (`Mote/Features/Components`), and an undo log every write goes through (`convex/changes.ts`). Extending the vocabulary means changing the schema/rules, the prompt and the renderer together.
 - **The orb and Safe Mode are outside the generated tree** and can never be removed (long-press the orb → Safe Mode).
 - **Convex is the source of truth; the device caches the layout** so launch draws instantly.
 - Primary surface: **the canvas** (orb + whatever the user has asked for).
@@ -55,7 +55,10 @@ mote/
 │   ├── App/                # MoteApp
 │   ├── Features/Canvas/    # CanvasView, OrbPhase, FoldAwareCenter
 │   ├── Features/Conversation/ # Conversation (voice loop)
-│   ├── Services/           # SpeechListener, SpeechVoice, MoteBackend, InstallIdentity, ConvexConfig
+│   ├── Features/Components/ # renderer for generated UI: slots, component views, actions
+│   ├── Features/Panels/    # generated sheets, history and model lists
+│   ├── Models/             # CanvasModels (Swift mirror of the canvas JSON)
+│   ├── Services/           # CanvasStore, MoteConvex, MoteBackend, SpeechListener, SpeechVoice, InstallIdentity, ConvexConfig
 │   ├── Features/SafeMode/  # SafeModeView (GSVBuildSection)
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
 ├── convex/                 # backend functions; `_generated/` is committed
@@ -83,6 +86,7 @@ mote/
 ```bash
 npm install
 npx convex dev --once     # push to dev
+npm test                  # backend tests (layout rules, undo, settings)
 npx convex run health:ping
 npx convex run providers:listModels   # which models each key can use
 npx convex run turns:send '{"installToken":"<32+ chars>","text":"hi","model":"xai"}'

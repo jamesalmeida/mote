@@ -12,9 +12,9 @@
 |---|---|---|
 | M0 | Foundation + archive script | ✅ |
 | M1 | First TestFlight | ✅ |
-| M2 | Talk | 🟡 |
-| M3 | Build | ⏳ |
-| M4 | Grow | ⏳ |
+| M2 | Talk | 🟡 needs a real-device voice test |
+| M3 | Build | ✅ in the simulator; not yet on TestFlight |
+| M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
 | M6 | Device tools | ⏳ |
 | M7 | Connections | ⏳ |
@@ -52,19 +52,41 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Convex project `mote` in team `gsv`; five keys set on dev + prod; backend deployed to both
 - [x] `turns:send`: words in, spoken-style reply out, stored in the install's agent thread
 - [x] Four providers behind `provider:model` (Anthropic, OpenAI, xAI, Google), each run through a real turn on dev
-- [x] Switch models by voice (`list_models`, `set_model`); choice persists per install
+- [x] Switch models by voice; choice persists per install (now the built-in `model` setting, changed with `set_setting`)
 - [x] Anonymous install identity (Keychain secret, stored hashed); per-install + global rate limits; 40 s timeout; fallback to the default model
 - [x] App: on-device speech recognition → server → system speech synthesis; orb phases driven for real; failures spoken
 - [x] Verified in the simulator: typed test turn end to end (~3 s), spoken error path, Safe Mode status
 - [ ] **Not verified: the microphone path on a real device.** The simulator has no on-device speech model ("No compatible on-device speech audio format"), so listening, end-of-speech detection and the hands-free loop are untested
 - [ ] Not verified: how the system voice sounds; Jev key (set, unused until M4)
 
+## M3 — Build (code complete, not yet on TestFlight)
+
+- [x] `components` table and the vocabulary: button, panel, list, text, textInput, setting; eight canvas slots; five button actions
+- [x] Model tools: `set_component`, `remove_component`, `clear_screen`, `undo_last_change`; invalid requests come back as fixable errors
+- [x] Native renderer: glass controls in slots around the orb; panels as sheets; live lists for chat history, all settings, and models
+- [x] Live `canvas:get` subscription (components appear mid-turn) + disk cache (layout drawn at launch before the network answers)
+- [x] Unknown component types / slots / actions from a newer server are ignored, not fatal
+- [x] Verified in the simulator: the original request ("hamburger menu top left → chat history") end to end, relaunch from cache, all four providers building UI, Duo open / half-open / closed
+
+## M4 — Grow
+
+- [x] Built-in settings with no UI until asked for: `model`, `appearance`, `handsFree`, `speakReplies`, `assistantName`; the app honours the middle three, the server the other two
+- [x] Settings the person adds (`add_setting`): shown to the model every turn, so they act as preferences
+- [x] Typed input (`textInput` component) and shortcut buttons (`sendMessage` action) run a turn without the microphone
+- [x] Undo log (`changes`) covering components **and** settings, one batch per request; Safe Mode can undo and clear without the model
+- [x] 28 backend tests (`npm test`): layout rules, undo, settings, install isolation
+- [ ] Jev triage in front of the model (key is set; nothing calls it yet)
+- [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
+
 ---
 
 ## Known gaps
 
 - [ ] gsv-ios-kit is pinned by **revision** (unmerged branch `cursor/reexport-jakub-kits-eda3`), not `exactVersion`. Move to the tag once it lands.
-- [ ] No automated tests yet. First candidates: `resolveModel`, the turn action with `mockModel`, and `Conversation` phase transitions.
+- [ ] No tests for the turn action itself (needs `mockModel`) or for any Swift code (`Conversation` phase transitions are the first candidate).
+- [ ] Turns that build UI take 6–12 s (several tool calls, no streaming).
+- [ ] On an open Duo the centered bottom/top slots are centered in the safe area, a little left of the orb, because of the side status strip.
+- [ ] A panel is always a sheet; there is no side drawer, so a "hamburger menu" slides up, not in from the side.
 - [ ] `google:gemini-3.8-flash` never answers on the generateContent API (Google points to its Interactions API); the catalog uses `gemini-3.5-flash`.
 - [ ] The speech listener is a second copy of Relay's; a third user means moving it to gsv-ios-kit.
 - [ ] App icon is a generated placeholder.

@@ -1,7 +1,7 @@
 # ROADMAP — Mote
 
 > **Last updated:** 2026-11-14  
-> **Status:** Stage 0 complete locally; first TestFlight pending Apple-side setup.
+> **Status:** Stage 0 shipped. Stage 1 is code-complete on `main` and waiting for a device test and an upload.
 
 See `PRD.md` / `DESIGN.md` / `STRATEGY.md` (milestone table lives in `STRATEGY.md`).
 
@@ -9,7 +9,7 @@ See `PRD.md` / `DESIGN.md` / `STRATEGY.md` (milestone table lives in `STRATEGY.m
 
 ## Where we are
 
-The app is a blank canvas with an orb that animates through its four states and a hidden Safe Mode sheet. It builds and runs. There is no backend, model or voice yet.
+On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet uploaded: the whole core loop. You talk (or type), any of four providers answers, and asking for UI puts native components on screen that persist. It works in the simulator; none of it has run on a phone.
 
 ---
 
@@ -28,9 +28,9 @@ The app is a blank canvas with an orb that animates through its four states and 
 
 ## Stage 1 — The core loop (M2–M4)
 
-- [ ] Talk: voice in, any provider, voice out, history saved in Convex
-- [ ] Build: UI by request, persisted, restored instantly from local cache
-- [ ] Grow: settings, typing, model/voice pickers, undo/reset, Jev triage
+- [x] Talk: voice in, any provider, voice out, history saved in Convex _(voice untested on a device)_
+- [x] Build: UI by request, persisted, restored instantly from local cache
+- [ ] Grow: settings ✓, typing ✓, model picker ✓, undo/reset ✓, voice picker, Jev triage
 
 **Done when:** a new install can be talked into a personal layout that survives relaunch, and broken layouts can be undone.
 

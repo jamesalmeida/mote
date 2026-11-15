@@ -6,16 +6,18 @@
 
 ## One-paragraph mental model
 
-Mote is a native renderer for a UI tree the user builds by talking. Today only the fixed parts exist: the canvas, the orb and Safe Mode. Everything planned hangs off three ideas: capabilities exist before UI, the model edits a stored component tree through tools, and Convex is the source of truth with a local cache for instant launch.
+Mote is a native renderer for a UI tree the user builds by talking. The canvas, the orb and Safe Mode are fixed and native; everything else on screen is rows in Convex that the model wrote through tools. Three ideas hold it together: capabilities exist before UI, the model edits a stored component tree and never sends code, and Convex is the source of truth with a local cache for instant launch.
 
 ## Data flow
 
 ```
-today:    tap orb → SpeechListener (on-device text) → MoteBackend POST /api/action turns:send
-          → Convex: hash token → install + thread → rate limit → Agent.generateText (chosen model, tools)
-          → reply text → SpeechVoice speaks it → listen again
-planned:  + Jev triage before the model; tools write `components` rows
-          → subscription → renderer redraws
+words:   tap orb → SpeechListener (on-device text)  ─┐
+         text field / shortcut button ───────────────┴→ Conversation → MoteBackend POST turns:send
+         → Convex: hash token → install + thread + undo batch → rate limit → Agent.generateText
+         → reply text → SpeechVoice (if speakReplies) → listen again (if handsFree)
+screen:  tool call → mutation (layout.ts validates, changes.ts logs) → components / settings rows
+         → canvas:get re-runs → MoteConvex stream → CanvasStore (+ disk cache) → SwiftUI redraws
+touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → same query → same redraw
 ```
 
 ## Where things live
@@ -33,12 +35,24 @@ planned:  + Jev triage before the model; tools write `components` rows
 | `Mote/Services/MoteBackend.swift` | One HTTP call to Convex: `turns:send`. |
 | `Mote/Services/InstallIdentity.swift` | Anonymous Keychain secret; the app's only credential. |
 | `Mote/Services/ConvexConfig.swift` | Debug → dev deployment, Release → prod. |
-| `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch; status (last model, last problem) + `GSVBuildSection`. |
+| `Mote/Models/CanvasModels.swift` | Swift mirror of the canvas JSON. Lenient on purpose: unknown types/slots/actions decode and are skipped. |
+| `Mote/Services/CanvasStore.swift` | The screen as data: live query, disk cache, setting reads, optimistic setting writes. |
+| `Mote/Services/MoteConvex.swift` | WebSocket client; `live(path)` turns a JSON-string query into a decoded stream. |
+| `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one component), `SettingControl`, `CanvasActions` (what buttons do) + `PanelRouter`. |
+| `Mote/Features/Panels/` | `PanelView` (a generated sheet), `HistoryList`, the model list. |
+| `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, status, `GSVBuildSection`. |
 | `Mote/Resources/` | Assets, generated `Info.plist`, entitlements, bundled `RELEASE-NOTES.md`. |
 | `scripts/archive-testflight.sh` | TestFlight upload. |
-| `convex/turns.ts` | The public turn action: system prompt, tools, limits, timeout, fallback. |
+| `convex/turns.ts` | The public turn action: system prompt (voice + vocabulary), per-turn tools, limits, timeout, fallback. |
+| `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
+| `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
+| `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |
+| `convex/changes.ts` | The undo log. **Every** write to `components` or `settings` goes through `writeComponent` / `writeSetting`. |
+| `convex/history.ts` | The conversation for a `chat.history` list. |
+| `convex/identity.ts` | Token hashing and install lookup for public functions. |
+| `convex/*.test.ts` | `npm test`. |
 | `convex/models.ts` | `provider:model` resolution and the switchable catalog. |
-| `convex/installs.ts` | Install lookup/creation by token hash; the model setting. |
+| `convex/installs.ts` | Install lookup/creation by token hash; hands out the turn's undo batch. |
 | `convex/providers.ts` | `providers:listModels`: what each key can use; doubles as a key check. |
 | `convex/convex.config.ts` | Mounts the agent (threads/messages) and rate-limiter components. |
 
@@ -48,7 +62,9 @@ planned:  + Jev triage before the model; tools write `components` rows
 2. The orb and Safe Mode are never part of the generated component tree and can never be removed by the model.
 3. No provider key, connector credential or model call in the iOS binary. All of it goes through Convex.
 4. Generated UI is data rendered natively. No downloaded code, no web view fallback.
-5. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
+5. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
+6. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
+7. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
 ## Traps
 
@@ -58,6 +74,11 @@ planned:  + Jev triage before the model; tools write `components` rows
 - `ThinkingOrbsKit` is not in any tagged gsv-ios-kit release yet; the package is pinned by commit. A fresh clone resolves it only while that commit stays reachable on the kit's remote.
 - `ThinkingOrb` ships two tuned sizes (64 and 20). Use `displaySize:` to scale; `scaleEffect` rasterises it.
 - The simulator has no on-device speech model, so tapping the orb there ends in a spoken error. Use the Debug launch argument `-moteDebugSay "text"` to run a turn without the mic.
+- Live queries return JSON **strings**, decoded with `JSONDecoder`, to stay clear of ConvexMobile's number encoding.
+- Undo batches come from `nextBatch`, never `Date.now()` alone: two changes in one millisecond would undo together (a test covers this).
+- SwiftUI's `.inactive` scene phase includes permission prompts. Only `.background` stands the conversation down.
+- ConvexMobile's simulator library is arm64 only, hence `EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64`.
+- In UI automation, a `Form` toggle only flips when the switch itself is tapped, and a menu picker only opens from its trailing label.
 - A Release build talks to **prod** Convex. New backend code needs `npx convex deploy` before a TestFlight build that depends on it.
 - History holds other providers' reasoning blocks; each provider SDK skips the foreign ones with a warning. Harmless, noisy in logs.
 - The simulator can't be targeted by name from `xcodebuild` on this Mac; build with `-destination 'generic/platform=iOS Simulator'` and install the `.app`.

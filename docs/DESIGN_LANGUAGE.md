@@ -35,7 +35,7 @@ The app is monochrome on purpose. Color belongs to the user: it arrives when the
 
 - First launch: background and the orb, centered on the physical screen (not the safe area). Nothing else. No title, no hint text, no tab bar.
 - Universal: iPhone, iPad and iPhone Duo all render natively. On a partly folded Duo the orb moves to the trailing half (book fold) or lower half (table fold) so it never sits across the hinge (`FoldAwareCenter`).
-- Generated components sit in named anchor slots around the orb; panels and sheets open over it.
+- Generated components sit in eight named slots around the orb, inside the safe area (so a bottom field rises with the keyboard while the orb stays put); panels open over it as sheets.
 - The orb never moves off screen and is never covered permanently.
 
 ---
@@ -46,7 +46,12 @@ The app is monochrome on purpose. Color belongs to the user: it arrives when the
 |-----------|------|
 | Orb | `ThinkingOrb` sized to 42% of the shorter edge of its area, clamped 140–260 pt (≈168 on an iPhone). Phases: idle `.breathing`, listening `.listening`, thinking `.working`, speaking `.composing`. Tap: start/stop a turn (steps phases until voice lands). Long-press 0.6 s: Safe Mode. |
 | Safe Mode | Standard sheet, `Form`, inline title, Done button. Plain system styling so it never looks like generated UI. |
-| Generated components | Specified with the vocabulary in M3. |
+| Generated button | Icon only: 44 pt glass circle. With a label: 44 pt glass capsule. Unknown SF Symbol names fall back to the label, or a dashed circle. |
+| Generated text | Callout, secondary color, on the canvas; body inside a panel. |
+| Message field | Glass rounded rectangle, up to 520 pt wide, grows to four lines, send arrow. |
+| Setting control | Switch, menu picker or text field by the setting's kind; a glass capsule on the canvas, a plain row in a panel. |
+| Panel | Standard sheet with an inline title and Done. Contents are a system `List`; a panel holding only chat history gets the whole sheet and opens at the newest message. |
+| Slots | 16 pt from the screen edges, 12 pt between neighbours; top and bottom rows run across, side slots stack. Components fade and scale in. |
 
 **Cards:** default no cards unless they're the interaction container.
 
