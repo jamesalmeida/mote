@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.15.2 — 2026-11-15
 
 - Live Activities. A running timer now shows its countdown on the lock screen and in the Dynamic Island, with Mote closed. Tapping Stop on a ringing timer clears it
 - Ask for a Live Activity of your own: "keep my flight to Denver on my lock screen, gate B12, counting down to boarding at 11:15", or "track my reading, I'm at forty percent". Say "the gate changed to D7" to update it and "take the flight off my lock screen" to end it

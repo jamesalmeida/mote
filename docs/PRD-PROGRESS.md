@@ -16,7 +16,7 @@
 | M3 | Build | ✅ shipped; drawers in `2026.11.15.1` |
 | M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
-| M6 | Device tools | 🟡 calendar, reminders, timers and alarms (AlarmKit confirmed on a device), Live Activities (simulator; unshipped) |
+| M6 | Device tools | 🟡 calendar and reminders (full editing), timers and alarms (AlarmKit confirmed on a device), Live Activities; the last two changes await a device check in `2026.11.15.2` |
 | M7 | Connections | 🟡 MCP over HTTP works; no data-bound components yet |
 | M8 | Accounts | ⏳ |
 
@@ -37,7 +37,7 @@
 
 ## M1 — First TestFlight
 
-_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers)._
+_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet)._
 
 - [x] Initial commit `9b60143`; private GitHub repo `jamesalmeida/mote`
 - [x] Register App ID `com.gsv.mote` (name "Mote", registered 2026-11-14 via ASC API; no capabilities enabled yet)
@@ -98,7 +98,7 @@ Feedback from the first real-device session (2026-11-15): the orb changing shape
 - [ ] Not verified on a device: the level-driven orb motion, listen → speak → listen with the new audio engine, a route change mid-reply
 - [ ] No repeating alarms, no pausing a timer
 
-## Live Activities (unshipped; on `main`)
+## Live Activities (shipped in `2026.11.15.2`)
 
 James confirmed on build `2026.11.15.1` (2026-11-15): the timer rings through AlarmKit on a real phone, the voice is good enough for now, captions and drawers work. He asked for Live Activities next.
 
@@ -112,7 +112,7 @@ James confirmed on build `2026.11.15.1` (2026-11-15): the timer rings through Al
 - [ ] Not verified: the percentage layout by eye, iPad lock screen, StandBy
 - [ ] An activity can't update itself: no push token, so nothing changes unless the person tells Mote while it is open. Following a delivery or a score needs ActivityKit push from the server
 
-## Captions and the keyboard (unshipped; on `main`)
+## Captions and the keyboard (shipped in `2026.11.15.2`)
 
 Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up after sending and tapping the canvas didn't close it; nothing on the main screen showed what Mote had said; and Mote, asked to fix either, could do neither.
 
@@ -122,7 +122,7 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
 
-## Pictures and the share sheet (unshipped; on `main`)
+## Pictures and the share sheet (shipped in `2026.11.15.2`)
 
 Asked for by James on 2026-11-15: Mote in the iOS share sheet for text and images, and attaching an image in the app when the person asks for that on a text field or a button.
 
@@ -146,7 +146,7 @@ Asked for by James on 2026-11-15: Mote in the iOS share sheet for text and image
 - [x] List sources `calendar.today`, `calendar.upcoming`, `reminders.open`, drawn by the app straight from the phone
 - [x] Each turn carries the phone's local date, time and UTC offset
 - [x] Verified in the simulator: both permission prompts, creating and reading back an event and a reminder, the generated panel, ticking a reminder off
-- [x] Changing, moving and deleting events (one occurrence or all future ones of a series) and reminders; choosing a calendar or reminders list by name; read-only calendars refused with a reason (unshipped, on `main`; verified in the simulator)
+- [x] Changing, moving and deleting events (one occurrence or all future ones of a series) and reminders; choosing a calendar or reminders list by name; read-only calendars refused with a reason (shipped in `2026.11.15.2`; verified in the simulator)
 - [x] A request the server stopped waiting for is no longer carried out late: `PhoneBridge` asks for access first, then checks the request is still pending. Before this, a permission prompt left up for more than 30 s produced duplicates on retry
 - [x] Timers and alarms; [x] Live Activities (see above)
 - [ ] The app must be open for a phone request to be answered; there is no background path
