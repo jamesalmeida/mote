@@ -1,0 +1,85 @@
+name: Mote
+options:
+  bundleIdPrefix: com.gsv
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+# Shared kit via git (not path:) so several GSV apps can be open in Xcode at once.
+#
+# TEMPORARY revision pin: `ThinkingOrbsKit` only exists on the kit branch
+# `cursor/reexport-jakub-kits-eda3`, which is not merged or tagged yet (latest
+# tag v0.2.26 has no orb product). Once that branch lands and is tagged
+# (UPSTREAM.md says 0.3.0), replace `revision:` with `exactVersion: <tag>`.
+packages:
+  GSVKit:
+    url: https://github.com/jamesalmeida/gsv-ios-kit.git
+    revision: 4014d753afc8639e36756fc7c19f198f887afed2
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    DEVELOPMENT_TEAM: "WZRRA4NFBY"
+    CODE_SIGN_STYLE: Automatic
+    CURRENT_PROJECT_VERSION: "2026.11.14.1"
+    MARKETING_VERSION: "1.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+
+targets:
+  Mote:
+    type: application
+    platform: iOS
+    sources:
+      - path: Mote
+        excludes:
+          - "**/.DS_Store"
+    resources:
+      - path: Mote/Resources/Assets.xcassets
+      - path: Mote/Resources/RELEASE-NOTES.md
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gsv.mote
+        PRODUCT_NAME: Mote
+        INFOPLIST_FILE: Mote/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Mote/Resources/Mote.entitlements
+        GENERATE_INFOPLIST_FILE: false
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CURRENT_PROJECT_VERSION: "2026.11.14.1"
+        MARKETING_VERSION: "1.0"
+    dependencies:
+      - package: GSVKit
+        product: GSVAbout
+      - package: GSVKit
+        product: ThinkingOrbsKit
+    info:
+      path: Mote/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Mote
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+
+schemes:
+  Mote:
+    build:
+      targets:
+        Mote: all

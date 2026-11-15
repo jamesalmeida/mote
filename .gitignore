@@ -1,0 +1,53 @@
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.xcscmblueprint
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# SwiftPM
+.build/
+.swiftpm/
+Packages/
+Package.resolved
+
+# CocoaPods (if ever used)
+Pods/
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+AuthKey_*.p8
+
+# Convex / Node (when added)
+node_modules/
+.convex/
+dist/
+
+# IDE
+.idea/
+*.swp
+*~
+
+# TestFlight / archives
+*.xcarchive
+ExportOptions.plist
+build/
+# keep templates if we add them under scripts/
+!scripts/**/ExportOptions*.plist
+
+.env.local
