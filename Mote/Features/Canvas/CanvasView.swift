@@ -17,6 +17,8 @@ struct CanvasView: View {
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var wordsForPhoto = ""
+    @State private var showsCamera = false
+    @State private var asksPhotoSource = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -56,7 +58,22 @@ struct CanvasView: View {
             guard let request else { return }
             wordsForPhoto = request.text ?? ""
             router.photoRequest = nil
-            showsPhotoPicker = true
+            switch Self.photoSource(wanted: request.from, cameraAvailable: CameraCapture.isAvailable) {
+            case .camera: showsCamera = true
+            case .library: showsPhotoPicker = true
+            case .ask: asksPhotoSource = true
+            }
+        }
+        .confirmationDialog("Send a photo", isPresented: $asksPhotoSource) {
+            Button("Take Photo") { showsCamera = true }
+            Button("Choose from Library") { showsPhotoPicker = true }
+        }
+        .fullScreenCover(isPresented: $showsCamera) {
+            CameraCapture { photo in
+                showsCamera = false
+                if let photo { conversation.say(wordsForPhoto, images: [photo.jpeg]) }
+            }
+            .ignoresSafeArea()
         }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
@@ -120,6 +137,21 @@ struct CanvasView: View {
             },
             set: { router.open = $0 }
         )
+    }
+
+    enum PhotoSource: Equatable {
+        case camera, library, ask
+    }
+
+    /// Where a "send a photo" button gets its photo: what the button says, or
+    /// a choice each time; always the library when there is no camera.
+    static func photoSource(wanted: String?, cameraAvailable: Bool) -> PhotoSource {
+        guard cameraAvailable else { return .library }
+        switch wanted {
+        case "camera": return .camera
+        case "library": return .library
+        default: return .ask
+        }
     }
 
     static func dismissKeyboard() {

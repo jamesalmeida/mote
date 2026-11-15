@@ -55,7 +55,7 @@ export type ComponentInput = {
   style?: string;
   settingKey?: string;
   attach?: boolean;
-  action?: { kind: string; panel?: string; text?: string; key?: string; value?: string | boolean };
+  action?: { kind: string; panel?: string; text?: string; key?: string; value?: string | boolean; from?: string };
 };
 
 type Built = { ok: true; component: Component } | { ok: false; error: string };
@@ -196,7 +196,8 @@ function buildAction(
     }
     case "sendImage": {
       const text = clean(input.text, 500);
-      return { ok: true, action: text ? { kind, text } : { kind } };
+      const from = oneOf(["camera", "library"] as const, clean(input.from, 20));
+      return { ok: true, action: { kind, ...(text ? { text } : {}), ...(from ? { from } : {}) } };
     }
     case "setSetting": {
       const setting = settings.find((s) => s.key === clean(input.key, 40));

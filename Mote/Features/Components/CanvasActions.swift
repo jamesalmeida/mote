@@ -18,6 +18,8 @@ final class PanelRouter {
         let id = UUID()
         /// Words to send with the photo, if the button has any.
         var text: String?
+        /// "camera" or "library" when the button always uses one; nil to ask each time.
+        var from: String?
     }
 
     var photoRequest: PhotoRequest?
@@ -50,7 +52,7 @@ struct CanvasActions {
             let words = action.text
             Task { @MainActor in
                 if panelWasOpen { try? await Task.sleep(for: .milliseconds(450)) }
-                router.photoRequest = .init(text: words)
+                router.photoRequest = .init(text: words, from: action.from)
             }
         case "setSetting":
             guard let key = action.key, let value = action.value else { return }

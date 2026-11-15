@@ -42,7 +42,12 @@ export const actionValidator = v.union(
   v.object({ kind: v.literal("closePanel") }),
   v.object({ kind: v.literal("sendMessage"), text: v.string() }),
   /** Pick a photo and send it, with these words if any. */
-  v.object({ kind: v.literal("sendImage"), text: v.optional(v.string()) }),
+  v.object({
+    kind: v.literal("sendImage"),
+    text: v.optional(v.string()),
+    /** Always the camera, or always the library; absent asks each time. */
+    from: v.optional(v.union(v.literal("camera"), v.literal("library"))),
+  }),
   v.object({ kind: v.literal("setSetting"), key: v.string(), value: v.union(v.string(), v.boolean()) }),
   v.object({ kind: v.literal("startListening") }),
 );

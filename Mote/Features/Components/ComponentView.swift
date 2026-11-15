@@ -109,6 +109,8 @@ private struct MessageField: View {
     @State private var draft = ""
     @State private var picks: [PhotosPickerItem] = []
     @State private var photos: [PickedPhoto] = []
+    @State private var showsLibrary = false
+    @State private var showsCamera = false
     @FocusState private var focused: Bool
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -119,15 +121,10 @@ private struct MessageField: View {
             if !photos.isEmpty { chosenPhotos }
             HStack(alignment: .bottom, spacing: 8) {
                 if attaches {
-                    PhotosPicker(selection: $picks, maxSelectionCount: PickedPhoto.most - photos.count, matching: .images) {
-                        Image(systemName: "photo.badge.plus")
-                            .font(.system(size: 20))
-                            .frame(width: 36, height: 36)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(photos.count >= PickedPhoto.most)
-                    .accessibilityLabel("Add photos")
+                    photoButton
+                        .buttonStyle(.plain)
+                        .disabled(photos.count >= PickedPhoto.most)
+                        .accessibilityLabel("Add photos")
                 }
                 TextField(placeholder ?? "Message", text: $draft, axis: .vertical)
                     .lineLimit(1...4)
@@ -149,6 +146,19 @@ private struct MessageField: View {
             }
         }
         .modifier(FieldChrome(placement: placement, leadingInset: attaches ? 8 : 16))
+        .photosPicker(
+            isPresented: $showsLibrary,
+            selection: $picks,
+            maxSelectionCount: max(PickedPhoto.most - photos.count, 1),
+            matching: .images
+        )
+        .fullScreenCover(isPresented: $showsCamera) {
+            CameraCapture { photo in
+                showsCamera = false
+                if let photo, photos.count < PickedPhoto.most { photos.append(photo) }
+            }
+            .ignoresSafeArea()
+        }
         .onChange(of: picks) { _, chosen in
             guard !chosen.isEmpty else { return }
             picks = []
@@ -156,6 +166,30 @@ private struct MessageField: View {
                 for item in chosen where photos.count < PickedPhoto.most {
                     if let photo = await PickedPhoto.load(item) { photos.append(photo) }
                 }
+            }
+        }
+    }
+
+    /// Where there is a camera, a tap offers it or the library; where there
+    /// isn't (the simulator, some iPads), it goes straight to the library.
+    @ViewBuilder private var photoButton: some View {
+        let icon = Image(systemName: "photo.badge.plus")
+            .font(.system(size: 20))
+            .frame(width: 36, height: 36)
+            .contentShape(Rectangle())
+        if CameraCapture.isAvailable {
+            Menu {
+                Button("Take Photo", systemImage: "camera") { showsCamera = true }
+                Button("Choose from Library", systemImage: "photo.on.rectangle") { showsLibrary = true }
+            } label: {
+                icon
+            }
+            .menuOrder(.fixed)
+        } else {
+            Button {
+                showsLibrary = true
+            } label: {
+                icon
             }
         }
     }

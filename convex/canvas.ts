@@ -51,6 +51,7 @@ const actionInput = v.object({
   text: v.optional(v.string()),
   key: v.optional(v.string()),
   value: v.optional(v.union(v.string(), v.boolean())),
+  from: v.optional(v.string()),
 });
 
 /** Create a component, or replace the one with the same key. Explains rather than throws when the request is invalid. */

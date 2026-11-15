@@ -93,6 +93,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Mote uses the camera when you choose to take a photo to send it.
         NSMicrophoneUsageDescription: Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.
         NSCalendarsFullAccessUsageDescription: When you ask Mote about your schedule, or to add, change or remove an event, it reads and edits your calendar. Events are only sent to the AI model when you ask about them.
         NSRemindersFullAccessUsageDescription: When you ask Mote about your reminders, or to add, change or remove one, it reads and edits your reminders. They are only sent to the AI model when you ask about them.

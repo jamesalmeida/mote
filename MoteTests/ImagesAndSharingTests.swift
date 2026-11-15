@@ -53,6 +53,21 @@ import UIKit
     }
 }
 
+@MainActor
+@Suite struct PhotoSourceTests {
+    @Test func aButtonUsesTheSourceItNamesOrAsks() {
+        #expect(CanvasView.photoSource(wanted: "camera", cameraAvailable: true) == .camera)
+        #expect(CanvasView.photoSource(wanted: "library", cameraAvailable: true) == .library)
+        #expect(CanvasView.photoSource(wanted: nil, cameraAvailable: true) == .ask)
+        #expect(CanvasView.photoSource(wanted: "telescope", cameraAvailable: true) == .ask)
+    }
+
+    @Test func withoutACameraItIsAlwaysTheLibrary() {
+        #expect(CanvasView.photoSource(wanted: "camera", cameraAvailable: false) == .library)
+        #expect(CanvasView.photoSource(wanted: nil, cameraAvailable: false) == .library)
+    }
+}
+
 @Suite struct AttachmentModelTests {
     @Test func aFieldWithAPhotoButtonAndAPhotoActionBothDecode() throws {
         let json = #"{"components":[{"key":"input","type":"textInput","slot":"bottom","order":0,"attach":true},{"key":"cam","type":"button","slot":"bottomTrailing","order":0,"icon":"photo","action":{"kind":"sendImage","text":"What is this?"}}],"settings":[]}"#

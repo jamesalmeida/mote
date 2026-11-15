@@ -45,6 +45,8 @@ struct Component: Codable, Equatable, Identifiable {
         var text: String?
         var key: String?
         var value: SettingValue?
+        /// `sendImage`: "camera" or "library"; nil asks each time.
+        var from: String?
     }
 }
 

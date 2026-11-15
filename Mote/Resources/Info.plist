@@ -28,6 +28,8 @@
 	<string>Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>When you ask Mote about your schedule, or to add, change or remove an event, it reads and edits your calendar. Events are only sent to the AI model when you ask about them.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Mote uses the camera when you choose to take a photo to send it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>

@@ -91,5 +91,17 @@ describe("attaching photos in the app", () => {
       settings,
     );
     expect(asking.ok && asking.component.action).toEqual({ kind: "sendImage", text: "What is this?" });
+    const camera = buildComponent(
+      { key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "sendImage", from: "camera" } },
+      [],
+      settings,
+    );
+    expect(camera.ok && camera.component.action).toEqual({ kind: "sendImage", from: "camera" });
+    const odd = buildComponent(
+      { key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "sendImage", from: "telescope" } },
+      [],
+      settings,
+    );
+    expect(odd.ok && odd.component.action).toEqual({ kind: "sendImage" });
   });
 });

@@ -14,7 +14,18 @@ struct PickedPhoto: Identifiable {
     /// Reads what the photo picker handed over. Nil if it couldn't be read as an image.
     static func load(_ item: PhotosPickerItem) async -> PickedPhoto? {
         guard let original = try? await item.loadTransferable(type: Data.self) else { return nil }
-        return await Task.detached(priority: .userInitiated) {
+        return await make(from: original)
+    }
+
+    /// From a photo just taken with the camera.
+    static func make(from image: UIImage) async -> PickedPhoto? {
+        // Encoded first so the shrinking can also turn it upright.
+        guard let original = image.jpegData(compressionQuality: 0.9) else { return nil }
+        return await make(from: original)
+    }
+
+    private static func make(from original: Data) async -> PickedPhoto? {
+        await Task.detached(priority: .userInitiated) {
             guard let jpeg = ImagePrep.jpeg(from: original),
                   let small = ImagePrep.jpeg(from: jpeg, longestEdge: 240),
                   let preview = UIImage(data: small)
