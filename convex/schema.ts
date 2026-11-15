@@ -27,6 +27,10 @@ export const sourceValidator = v.union(
   v.literal("chat.history"),
   v.literal("settings.all"),
   v.literal("models.available"),
+  // Read by the app straight from the phone; the data never passes through the server.
+  v.literal("calendar.today"),
+  v.literal("calendar.upcoming"),
+  v.literal("reminders.open"),
 );
 
 export const actionValidator = v.union(
@@ -102,6 +106,22 @@ export default defineSchema({
     /** Present only for settings the person asked Mote to add. */
     custom: v.optional(customSettingValidator),
   }).index("by_installId_and_key", ["installId", "key"]),
+
+  /**
+   * Work the model has asked the phone to do: read the calendar, add a
+   * reminder. Only the app can touch the person's phone data, so the turn
+   * queues a request here, the app (which is watching) carries it out and
+   * writes the result back, and the turn picks it up. `args` and `result`
+   * are JSON text; their shape belongs to the tool, not the schema.
+   */
+  deviceActions: defineTable({
+    installId: v.id("installs"),
+    tool: v.string(),
+    args: v.string(),
+    status: v.union(v.literal("pending"), v.literal("done"), v.literal("failed")),
+    /** JSON on success; a plain sentence on failure. */
+    result: v.optional(v.string()),
+  }).index("by_installId_and_status", ["installId", "status"]),
 
   /**
    * Undo log for everything a person can change: components and settings.

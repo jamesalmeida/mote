@@ -24,7 +24,14 @@ export const SLOTS = [
   "bottomTrailing",
 ] as const;
 export const TYPES = ["button", "panel", "list", "text", "textInput", "setting"] as const;
-export const SOURCES = ["chat.history", "settings.all", "models.available"] as const;
+export const SOURCES = [
+  "chat.history",
+  "settings.all",
+  "models.available",
+  "calendar.today",
+  "calendar.upcoming",
+  "reminders.open",
+] as const;
 export const ACTION_KINDS = ["openPanel", "closePanel", "sendMessage", "setSetting", "startListening"] as const;
 
 export const MAX_COMPONENTS = 40;

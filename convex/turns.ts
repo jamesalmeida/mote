@@ -6,6 +6,7 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, type ActionCtx } from "./_generated/server";
 import type { CanvasState } from "./canvas";
+import { askPhone } from "./device";
 import { hashToken } from "./identity";
 import { ACTION_KINDS, SLOTS, SOURCES, TYPES } from "./layout";
 import { DEFAULT_MODEL_SPEC, resolveModel, spokenName, UnknownModelError, type ResolvedModel } from "./models";
@@ -41,7 +42,7 @@ How to speak:
 Changing the screen. You build UI by calling set_component; the app draws it natively the moment you do. The parts you have:
 - button: an icon (an SF Symbol name), a label, or both, that does one action when tapped. Lives in a slot on the canvas, or inside a panel.
 - panel: a sheet that slides up over the canvas, with a title in text. A panel is only reachable through a button whose action opens it, so create the panel first, then its contents, then the button.
-- list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch).
+- list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch), calendar.today (today's events from the phone's calendar), calendar.upcoming (the next seven days), reminders.open (reminders not yet done, which can be ticked off in the list).
 - text: a line of words, in a slot or a panel.
 - textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel.
 - setting: a working control for one setting (settingKey), in a slot or a panel.
@@ -61,10 +62,16 @@ Settings. Every setting exists whether or not there's a control for it on screen
 The model setting decides which AI model answers. A switch applies from your next reply onward, so the reply confirming it still comes from the current model; say so briefly. When they ask which models are available, name them naturally from that setting's options.
 The assistantName setting is the name the person has given you. "Mote" is the app, not you. If it's empty and they ask what to call you, invite them to pick a name, and store it with set_setting. Use the name as your own once it's set.
 
-What you still can't do: see their calendar, reminders, email or anything else on the phone or the internet; set timers or alarms; show images. Say so plainly if asked, and that it's planned.`;
+The phone's calendar and reminders. You can read and add to both with the calendar and reminder tools. The phone asks the person for permission the first time, so the first request can take a moment; if a tool says access was refused, tell them they can allow it in the Settings app under Mote.
+- Use "Now" below to work out dates. Pass times with the person's UTC offset, like 2026-11-15T15:00:00-06:00.
+- When you read events or reminders aloud, be brief and natural: "You have two things today: lunch with Sam at noon, and the dentist at three." Don't read ids, calendar names or end times unless asked.
+- Only create an event or reminder when asked to, and say back exactly what you created, with its day and time, so a misheard request gets caught. If the day or time is unclear, ask first. You can't change or delete events yet, and can only tick reminders off.
+- If they want to see their day or their reminders on screen, that's a list with a calendar or reminders source inside a panel; the list updates by itself.
+
+What you still can't do: read email or messages, browse the internet, set timers or alarms, show images. Say so plainly if asked, and that it's planned.`;
 
 /** The volatile part of the prompt: what exists right now. */
-function situation(canvas: CanvasState, model: ResolvedModel): string {
+function situation(canvas: CanvasState, model: ResolvedModel, now: string | undefined): string {
   const screen = canvas.components.length ? JSON.stringify(canvas.components) : "nothing yet (a blank canvas and you)";
   const settings = JSON.stringify(
     canvas.settings.map((s) => ({
@@ -76,7 +83,8 @@ function situation(canvas: CanvasState, model: ResolvedModel): string {
       ...(s.custom ? { addedByPerson: true } : {}),
     })),
   );
-  return `Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}`;
+  const clock = now ? `Now, on the person's phone: ${now}.\n\n` : "";
+  return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}`;
 }
 
 /** Tools are built per turn so they close over this install and this turn's undo batch. */
@@ -148,6 +156,46 @@ function toolsFor(installId: Id<"installs">, batch: number) {
       inputSchema: z.object({ key: z.string() }),
       execute: async (ctx, { key }) => ctx.runMutation(internal.settings.removeCustom, { installId, batch, key }),
     }),
+    get_calendar_events: createTool({
+      description:
+        "Read events from the phone's calendar between two moments. Returns each event's id, title, start, end, whether it's all day, and location.",
+      inputSchema: z.object({
+        from: z.string().describe("Start of the range, ISO 8601 with offset, e.g. 2026-11-15T00:00:00-06:00."),
+        to: z.string().describe("End of the range, ISO 8601 with offset. At most 60 days after from."),
+      }),
+      execute: async (ctx, range) => askPhone(ctx, installId, "calendar.events", range),
+    }),
+    create_calendar_event: createTool({
+      description: "Add an event to the phone's default calendar. Only when the person asks for one.",
+      inputSchema: z.object({
+        title: z.string(),
+        start: z.string().describe("ISO 8601 with offset. For an all-day event, the date at midnight."),
+        end: text.describe("ISO 8601 with offset. Defaults to one hour after start."),
+        allDay: z.boolean().optional(),
+        location: text,
+        notes: text,
+      }),
+      execute: async (ctx, event) => askPhone(ctx, installId, "calendar.create", event),
+    }),
+    get_reminders: createTool({
+      description: "Read the phone's reminders that aren't done yet. Returns each one's id, title, due date if any, and list.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "reminders.list", {}),
+    }),
+    create_reminder: createTool({
+      description: "Add a reminder to the phone's default list. Only when the person asks for one.",
+      inputSchema: z.object({
+        title: z.string(),
+        due: text.describe("When it's due, ISO 8601 with offset. Omit for no due date."),
+        notes: text,
+      }),
+      execute: async (ctx, reminder) => askPhone(ctx, installId, "reminders.create", reminder),
+    }),
+    complete_reminder: createTool({
+      description: "Mark a reminder as done. Use the id from get_reminders.",
+      inputSchema: z.object({ id: z.string() }),
+      execute: async (ctx, { id }) => askPhone(ctx, installId, "reminders.complete", { id }),
+    }),
   };
 }
 
@@ -159,9 +207,16 @@ export type PreparedTurn = {
   canvas: CanvasState;
   model: ResolvedModel;
   tools: ReturnType<typeof toolsFor>;
+  now?: string;
 };
 
-export type TurnArgs = { installToken: string; text: string; model?: string };
+export type TurnArgs = {
+  installToken: string;
+  text: string;
+  model?: string;
+  /** The phone's local date, time and time zone, as a sentence the model can read. */
+  now?: string;
+};
 
 /**
  * Check the request, find (or create) the install, apply the rate limits and
@@ -212,6 +267,8 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
     model,
     // Everything this turn changes on screen or in settings shares one undo batch.
     tools: toolsFor(install.installId, install.batch),
+    // Client-supplied, so it is clipped and only ever read by the model.
+    now: args.now?.trim().slice(0, 120) || undefined,
   };
 }
 
@@ -220,7 +277,7 @@ export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
   const mote = new Agent(components.agent, {
     name: "Mote",
     languageModel: model.model,
-    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model)}`,
+    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now)}`,
     tools: turn.tools,
     // A menu is three components plus the spoken answer; leave headroom for a corrected call.
     stopWhen: stepCountIs(10),
@@ -260,6 +317,7 @@ export const send = action({
     installToken: v.string(),
     text: v.string(),
     model: v.optional(v.string()),
+    now: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ reply: string; model: string }> => {
     const turn = await prepareTurn(ctx, args);

@@ -8,7 +8,7 @@ import { agentFor, fallbackFor, prepareTurn } from "./turns";
  *
  * The app speaks Mote's answer sentence by sentence as it arrives, so the
  * first words start before the model has finished. The body is
- * `{ installToken, text, model? }`; the response is newline-delimited JSON:
+ * `{ installToken, text, model?, now? }`; the response is newline-delimited JSON:
  *
  *   {"type":"text","text":"…"}            any number of these, in order
  *   {"type":"done","model":"provider:id"} last line of a turn that worked
@@ -41,17 +41,20 @@ http.route({
 
     const body: unknown = await request.json().catch(() => null);
     if (typeof body !== "object" || body === null) return refuse(400, "bad_request", "Expected a JSON body.");
-    const { installToken, text, model } = body as Record<string, unknown>;
+    const { installToken, text, model, now } = body as Record<string, unknown>;
     if (typeof installToken !== "string" || typeof text !== "string") {
       return refuse(400, "bad_request", "installToken and text are required strings.");
     }
     if (model !== undefined && typeof model !== "string") {
       return refuse(400, "bad_request", "model must be a string.");
     }
+    if (now !== undefined && typeof now !== "string") {
+      return refuse(400, "bad_request", "now must be a string.");
+    }
 
     let turn;
     try {
-      turn = await prepareTurn(ctx, { installToken, text, model });
+      turn = await prepareTurn(ctx, { installToken, text, model, now });
     } catch (error) {
       const { code, message } = describe(error);
       return refuse(code === "rate_limited" ? 429 : 400, code, message);
