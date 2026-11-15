@@ -44,7 +44,13 @@ struct MoteBackend {
     ///
     /// `attachments` are ids from `upload(_:)`. `fromShareSheet` tells the
     /// server the person is in another app, reading rather than listening.
-    func turn(_ text: String, attachments: [String] = [], fromShareSheet: Bool = false) -> AsyncThrowingStream<TurnEvent, Error> {
+    /// `showsScreen` says the last attachment is the person's screen as it is now.
+    func turn(
+        _ text: String,
+        attachments: [String] = [],
+        fromShareSheet: Bool = false,
+        showsScreen: Bool = false
+    ) -> AsyncThrowingStream<TurnEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -58,6 +64,7 @@ struct MoteBackend {
                     ]
                     if !attachments.isEmpty { body["attachments"] = attachments }
                     if fromShareSheet { body["surface"] = "share" }
+                    if showsScreen { body["surface"] = "screen" }
                     request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
                     let lines: URLSession.AsyncBytes

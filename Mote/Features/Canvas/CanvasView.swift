@@ -99,9 +99,14 @@ struct CanvasView: View {
                 phone.start()
                 // Timers may have rung while the app was away.
                 AlarmCenter.shared.refresh()
+                // Sharing the screen turns on listening from other apps, and turns it off again.
+                ScreenShare.shared.onChange = { [conversation] sharing in conversation.setCompanion(sharing) }
+                ScreenShare.shared.check()
             case .background:
-                // Never keep the microphone open, or keep talking, in the background.
-                conversation.standDown()
+                // Never keep the microphone open, or keep talking, in the
+                // background, except while the person is sharing their screen
+                // so that they can talk to Mote from other apps.
+                if !conversation.companion { conversation.standDown() }
             default:
                 // `.inactive` also covers the permission prompts on first use;
                 // standing down there would cancel the very turn that asked.

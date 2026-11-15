@@ -35,7 +35,15 @@ export const SOURCES = [
 ] as const;
 /** How a panel appears: up from the bottom, or in from the left or right edge like a menu. */
 export const PANEL_STYLES = ["sheet", "drawerLeading", "drawerTrailing"] as const;
-export const ACTION_KINDS = ["openPanel", "closePanel", "sendMessage", "sendImage", "setSetting", "startListening"] as const;
+export const ACTION_KINDS = [
+  "openPanel",
+  "closePanel",
+  "sendMessage",
+  "sendImage",
+  "setSetting",
+  "startListening",
+  "shareScreen",
+] as const;
 
 export const MAX_COMPONENTS = 40;
 const KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
@@ -209,6 +217,7 @@ function buildAction(
     }
     case "closePanel":
     case "startListening":
+    case "shareScreen":
       return { ok: true, action: { kind } };
   }
 }

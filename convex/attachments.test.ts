@@ -104,4 +104,13 @@ describe("attaching photos in the app", () => {
     );
     expect(odd.ok && odd.component.action).toEqual({ kind: "sendImage" });
   });
+
+  test("a button can start and stop screen sharing", () => {
+    const share = buildComponent(
+      { key: "see", type: "button", slot: "top", label: "Share Screen", action: { kind: "shareScreen" } },
+      [],
+      settings,
+    );
+    expect(share.ok && share.component.action).toEqual({ kind: "shareScreen" });
+  });
 });

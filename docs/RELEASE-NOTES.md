@@ -2,6 +2,12 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- Camera: the photo button on a text field now offers Take Photo as well as Choose from Library. Ask for "a camera button that sends you a photo" for one that goes straight to the camera
+- Screen sharing: Mote can see your screen while you use other apps. Say "look at my screen" (or ask for a share-screen button, or use Safe Mode), tap Start Broadcast, then leave Mote and just talk. Each time you ask something, Mote is shown your screen as it is at that moment and answers out loud. Say "stop looking at my screen", tap the button again, or stop it from the red recording indicator
+- While sharing, the microphone stays on and Mote keeps listening without the orb being tapped, so it will also hear a video or a person talking nearby. Headphones help. Nothing from your screen is sent except the one picture that goes with each question
+
 ## 2026.11.15.2 — 2026-11-15
 
 - Live Activities. A running timer now shows its countdown on the lock screen and in the Dynamic Island, with Mote closed. Tapping Stop on a ringing timer clears it

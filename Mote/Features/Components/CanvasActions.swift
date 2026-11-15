@@ -54,6 +54,10 @@ struct CanvasActions {
                 if panelWasOpen { try? await Task.sleep(for: .milliseconds(450)) }
                 router.photoRequest = .init(text: words, from: action.from)
             }
+        case "shareScreen":
+            // The same button starts and stops it.
+            router.open = nil
+            if ScreenShare.shared.isActive { ScreenShare.shared.stop() } else { ScreenShare.shared.present() }
         case "setSetting":
             guard let key = action.key, let value = action.value else { return }
             store.set(key, to: value)

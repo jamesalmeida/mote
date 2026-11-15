@@ -63,6 +63,7 @@ mote/
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
 ├── MoteWidgets/            # widget extension: draws Live Activities (lock screen, Dynamic Island)
 ├── MoteShare/              # share extension: text, links and pictures from other apps
+├── MoteScreen/             # broadcast extension: lets Mote see the screen while sharing
 ├── Shared/                 # compiled into the app and its extensions (activity attributes, image prep, share text)
 ├── MoteTests/              # Swift Testing suite
 ├── convex/                 # backend functions + tests; `_generated/` is committed

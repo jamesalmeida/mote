@@ -25,6 +25,7 @@
 
 ### ❌ What we don't have yet
 - A real-device check of AlarmKit (the simulator refuses it) and a listen by ear to the neural voice.
+- A device check of camera and screen sharing (on `main`, unshipped, and untestable in the simulator).
 - A device check of build `2026.11.15.2`: Live Activities, the share sheet, pictures, captions and the keyboard on an iPad.
 - Jev in the loop, components fed by connection data, Live Activities that update by push, realtime speech-to-speech.
 - A tagged gsv-ios-kit release containing `ThinkingOrbsKit` (pinned by revision for now; see `GSV-IOS-KIT.md`).

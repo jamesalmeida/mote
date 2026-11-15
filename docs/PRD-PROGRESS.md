@@ -122,6 +122,22 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
 
+## Camera and screen sharing (unshipped; on `main`)
+
+Asked for by James on 2026-11-15: camera as a way to attach, and "a screen recording option so it can see my screen if I minimize the app and just talk with it".
+
+- [x] **Camera**: `CameraCapture` (UIImagePickerController); the field's photo button is a menu (camera / library); `sendImage` takes `from: camera | library`, or asks. `NSCameraUsageDescription`
+- [x] **Broadcast extension** `MoteScreen` (`com.gsv.mote.screen`): keeps the latest frame in memory as a 1568 px JPEG, one a second. Uploads one only on request
+- [x] **App ↔ extension** with no shared container: Darwin notifications for the signals (`ScreenSignals.swift`), the shared Keychain group for the id of the uploaded frame (`ScreenFrameStore`)
+- [x] **Companion mode** (`Conversation.setCompanion`): entered when the broadcast starts. One `.playAndRecord` session held open (`AudioRoute`), the microphone tap left running between turns (`SpeechListener.staysOpen`), the listening loop never goes idle, replies always spoken, the app not stood down on backgrounding. `UIBackgroundModes: audio`
+- [x] Each turn in that mode asks the extension for a frame (4 s limit) and sends it with `surface: "screen"`, which tells the model what the picture is
+- [x] Started by voice (`share_screen` shows the system sheet), a `shareScreen` button, or Safe Mode; stopped by voice, the same button, or the system's indicator
+- [x] Verified: the server side with a stand-in picture on dev; the normal voice path still works in the simulator after the listener changes; 58 backend tests, 64 Swift tests; a signed archive with four targets
+- [ ] **Not verified at all on a device, and none of it can run in the simulator:** the camera (no camera there), the broadcast (the system sheet doesn't open there), and listening in the background (no speech model there). Specific unknowns: whether pressing the system picker's button programmatically still opens the sheet on iOS 27; whether on-device speech recognition keeps running with the app in the background; whether audio can start playing from the background on the held-open session; whether the extension's upload finishes inside the 4 s wait
+- [ ] Known limit: with the microphone open continuously, a video or another person talking is heard as the person and answered. No wake word, no voice isolation
+- [ ] Known limit: no continuous view; Mote sees one frame per question
+- [ ] App Review will want this explained (background audio, screen broadcast) before any public release
+
 ## Pictures and the share sheet (shipped in `2026.11.15.2`)
 
 Asked for by James on 2026-11-15: Mote in the iOS share sheet for text and images, and attaching an image in the app when the person asks for that on a text field or a button.
@@ -134,7 +150,7 @@ Asked for by James on 2026-11-15: Mote in the iOS share sheet for text and image
 - [x] History shows thumbnails
 - [x] Verified in the simulator (iPhone): attach in the field and send, the photo button, sharing a photo from Photos, sharing a page from Safari, the shared exchange appearing in the app's history. 57 backend tests, 59 Swift tests
 - [ ] Not verified on a device: that an install upgraded from `2026.11.15.1` keeps its identity (the design says yes; the simulator test was a reinstall over the old build, which kept it)
-- [ ] No camera capture (library only); no PDFs or other files; a shared link is sent as its address and title, and Mote doesn't fetch the page unless it searches
+- [ ] No PDFs or other files; a shared link is sent as its address and title, and Mote doesn't fetch the page unless it searches
 - [ ] Uploaded pictures are never deleted, and every picture in the recent conversation is re-sent to the model on each turn, which costs tokens. Both need a policy before more testers
 - [ ] Phone tools (calendar, timers) can't run from the share sheet; Mote says to open the app
 

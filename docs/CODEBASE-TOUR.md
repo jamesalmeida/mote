@@ -43,6 +43,10 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. |
 | `Mote/Services/LiveActivityCenter.swift` | Starts, updates and ends Live Activities by key; the rules for what the model may ask for; `TimerStoppedIntent`. |
 | `Shared/MoteActivityAttributes.swift` | The one Live Activity shape, compiled into the app and the widget. Changing it changes both. |
+| `MoteScreen/` | The broadcast extension (`com.gsv.mote.screen`): `SampleHandler` receives the screen's frames from the system, `FrameKeeper` holds the latest one. Runs in its own process with very little memory. |
+| `Shared/ScreenSignals.swift` | The messages between app and broadcast extension, and the Keychain record of the last uploaded frame. |
+| `Mote/Services/ScreenShare.swift` | The app's side of screen sharing: whether it is on, the system sheet, asking for a frame. |
+| `Mote/Services/AudioRoute.swift` | Turn-by-turn audio versus one session held open for listening and speaking both (companion mode). |
 | `MoteShare/` | The share extension (`com.gsv.mote.share`): `ShareSession` reads what was shared and sends it, `ShareView` shows the note field and the reply. Compiles `MoteBackend`, `InstallIdentity`, `ConvexConfig` and `CanvasModels` from the app's sources. |
 | `Shared/ImagePrep.swift`, `Shared/ShareText.swift` | Shrinking a picture to a JPEG with ImageIO (low memory, for the extension); how shared text and a note become one message. |
 | `Mote/Features/Components/PickedPhoto.swift` | A photo chosen in the app, ready to send. |
@@ -109,7 +113,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - Never give the chat model a provider's built-in (provider-executed) tool. Its record in the thread is not portable: the next turn on another provider fails with "item not found". Wrap it as an ordinary tool, as `search.ts` does.
 - `agent-device screenshot` does not capture the Dynamic Island; the T3 `device_screenshot` tool does. Reinstalling the app ends its Live Activities.
 - In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
-- The app and the share extension must name the same Keychain group (`keychain-access-groups` in both entitlements files, `AppIdentifierPrefix` in both Info.plists). Change one without the other and things shared to Mote arrive as a stranger.
+- Companion mode exists because iOS suspends an app that lets go of audio in the background and won't let it start audio again from there. Anything that deactivates the session or stops the microphone engine while `Conversation.companion` is true ends the conversation silently.
+- The two extensions and the app must name the same Keychain group (`keychain-access-groups` in both entitlements files, `AppIdentifierPrefix` in both Info.plists). Change one without the other and things shared to Mote arrive as a stranger.
 - A share sheet's app row scrolls: a newly installed extension is usually off to the right, not missing.
 - The iOS simulator denies AlarmKit permission instantly without showing a prompt, so only the notification fallback runs there.
 - Drive `agent-device` from the repo directory; from another directory it reports the simulator as owned by a different workspace.

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Observation
 import os
@@ -19,6 +20,9 @@ final class Conversation {
     }
     /// How loud the person (while listening) or Mote (while speaking) is; the orb moves with it.
     let level = AudioLevel()
+    /// True while Mote is being talked to from other apps: the person is
+    /// sharing their screen, the app is minimized, and it listens continuously.
+    private(set) var companion = false
     /// The words recognized so far in the turn being listened to.
     private(set) var heardSoFar = ""
     /// Mote's own words, for captions: the sentence it is saying right now, or,
@@ -49,6 +53,9 @@ final class Conversation {
     private static let endOfSpeechPause: Duration = .milliseconds(1_700)
     /// How long to wait for a first word before giving up and going quiet.
     private static let noSpeechTimeout: Duration = .seconds(8)
+    /// Alongside another app there is no giving up; this is only how often a
+    /// silent recognizer is replaced with a fresh one.
+    private static let companionQuiet: Duration = .seconds(90)
 
     init(settings: CanvasStore) {
         self.settings = settings
@@ -56,6 +63,13 @@ final class Conversation {
         voice.onLevel = { [level] in level.set($0) }
         // The orb says "speaking" when sound starts, not while the voice is
         // still being fetched: a silent orb labelled Speaking looks broken.
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .ended else { return }
+            Task { @MainActor in self?.audioReturned() }
+        }
         voice.onSentence = { [weak self] sentence in
             self?.saying = sentence ?? ""
         }
@@ -147,6 +161,7 @@ final class Conversation {
     /// The hands-free loop: listen, answer, and keep going until the person
     /// stops talking, turns hands-free off, or something goes wrong.
     private func listenAndAnswer() async {
+        var failures = 0
         while !Task.isCancelled {
             // Not `.listening` yet: the microphone isn't open until start() returns.
             phase = .preparing
@@ -154,7 +169,11 @@ final class Conversation {
                 try await listener.start()
             } catch {
                 await report(error)
-                return
+                // Minimized, nobody can tap the orb to try again, so try a few times before giving up.
+                failures += 1
+                guard companion, failures < 3, !Task.isCancelled else { return }
+                try? await Task.sleep(for: .seconds(2))
+                continue
             }
             guard !Task.isCancelled else {
                 await listener.cancel()
@@ -170,11 +189,64 @@ final class Conversation {
                 return
             }
             guard !text.isEmpty else {
-                // Nothing said: go quiet rather than nag.
+                // Nothing said. Alongside another app, keep listening: there
+                // is no orb in reach to start again. Otherwise go quiet rather than nag.
+                if companion { continue }
                 phase = .idle
                 return
             }
-            guard await answer(text), settings.flag("handsFree", default: true) else { return }
+            let finished = await answer(text)
+            if finished { failures = 0 }
+            guard !Task.isCancelled else { return }
+            if companion { continue }
+            guard finished, settings.flag("handsFree", default: true) else { return }
+        }
+    }
+
+    // MARK: Alongside another app
+
+    /// Starts or ends the mode Mote is in while the person shares their
+    /// screen: listening and answering continuously, with the app minimized.
+    func setCompanion(_ on: Bool) {
+        guard on != companion else { return }
+        companion = on
+        voice.stop()
+        silenceTimer?.cancel()
+        if on {
+            start { conversation in
+                // Let go of the turn-by-turn microphone first; the held-open session replaces it.
+                await conversation.listener.cancel()
+                conversation.listener.closeMicrophone()
+                conversation.listener.staysOpen = true
+                do {
+                    try AudioRoute.enterContinuous()
+                } catch {
+                    conversation.log.error("couldn't hold audio open: \(error.localizedDescription, privacy: .public)")
+                }
+                await conversation.listenAndAnswer()
+            }
+        } else {
+            start { conversation in
+                conversation.listener.staysOpen = false
+                await conversation.listener.cancel()
+                conversation.listener.closeMicrophone()
+                AudioRoute.leaveContinuous()
+                conversation.phase = .idle
+            }
+        }
+    }
+
+    /// A phone call or an alarm took the audio away. When it comes back,
+    /// start listening again; minimized, nothing else would.
+    private func audioReturned() {
+        guard companion else { return }
+        voice.stop()
+        silenceTimer?.cancel()
+        start { conversation in
+            await conversation.listener.cancel()
+            conversation.listener.closeMicrophone()
+            try? AudioRoute.enterContinuous()
+            await conversation.listenAndAnswer()
         }
     }
 
@@ -185,7 +257,7 @@ final class Conversation {
             self.heardSoFar = text
             self.restartSilenceTimer(after: Self.endOfSpeechPause)
         }
-        restartSilenceTimer(after: Self.noSpeechTimeout)
+        restartSilenceTimer(after: companion ? Self.companionQuiet : Self.noSpeechTimeout)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 heard = continuation
@@ -229,7 +301,8 @@ final class Conversation {
         saying = ""
         log.debug("heard: \(text, privacy: .public)")
 
-        let aloud = settings.flag("speakReplies", default: true)
+        // Alongside another app the answer can only be heard, whatever the setting says.
+        let aloud = companion || settings.flag("speakReplies", default: true)
         let asked = ContinuousClock.now
         var reply = ""
         var sentences = SentenceSplitter()
@@ -246,7 +319,13 @@ final class Conversation {
             for image in images {
                 attachments.append(try await backend.upload(image))
             }
-            for try await event in backend.turn(text, attachments: attachments) {
+            // While they are sharing their screen, what it shows right now goes with the question.
+            var showsScreen = false
+            if companion, let frame = await ScreenShare.shared.latestFrame() {
+                attachments.append(frame)
+                showsScreen = true
+            }
+            for try await event in backend.turn(text, attachments: attachments, showsScreen: showsScreen) {
                 switch event {
                 case .text(let piece):
                     if firstWords == nil { firstWords = ContinuousClock.now - asked }

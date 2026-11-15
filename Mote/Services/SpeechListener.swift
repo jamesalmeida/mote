@@ -25,6 +25,12 @@ final class SpeechListener {
         }
     }
 
+    /// Keep the microphone running between turns instead of opening it for
+    /// each one. Set while the person is sharing their screen: the app is in
+    /// the background then, where iOS suspends anything that lets go of audio
+    /// and refuses to let it start again.
+    var staysOpen = false
+
     private(set) var isListening = false
     private(set) var text = ""
 
@@ -43,6 +49,25 @@ final class SpeechListener {
     private var tapInstalled = false
     private var finalizedText = ""
     private var volatileText = ""
+
+    init() {
+        // Headphones connecting, a call ending: the microphone's format can
+        // change under a tap that was installed for the old one. Take the tap
+        // out, so the next turn installs one that matches.
+        NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: audioEngine, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.microphoneChanged() }
+        }
+    }
+
+    private func microphoneChanged() {
+        if audioEngine.isRunning { audioEngine.stop() }
+        if tapInstalled {
+            audioEngine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
+    }
 
     /// Starts listening. Throws `Failure` (or an audio error) if it can't.
     func start() async throws {
@@ -84,16 +109,11 @@ final class SpeechListener {
         gate.isOpen = false
         isListening = false
 
-        if audioEngine.isRunning { audioEngine.stop() }
-        if tapInstalled {
-            audioEngine.inputNode.removeTap(onBus: 0)
-            tapInstalled = false
-        }
+        // Nothing reaches the recognizer from here on, whether or not the microphone keeps running.
+        gate.sink = nil
+        if !staysOpen { closeMicrophone() }
         inputBuilder?.finish()
         inputBuilder = nil
-
-        // Deactivate so iOS clears the orange microphone indicator.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
 
         await analyzer?.cancelAndFinishNow()
         resultsTask?.cancel()
@@ -108,6 +128,19 @@ final class SpeechListener {
         finalizedText = ""
         volatileText = ""
         text = ""
+    }
+
+    /// Stops the microphone itself. In the usual turn-by-turn use this happens
+    /// after every turn; with `staysOpen`, only when that ends.
+    func closeMicrophone() {
+        if audioEngine.isRunning { audioEngine.stop() }
+        if tapInstalled {
+            audioEngine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
+        guard !AudioRoute.isContinuous else { return }
+        // Deactivate so iOS clears the orange microphone indicator.
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func prepare() async throws {
@@ -136,9 +169,13 @@ final class SpeechListener {
         try await analyzer.prepareToAnalyze(in: format)
 
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-            try session.setActive(true)
+            if staysOpen {
+                try AudioRoute.enterContinuous()
+            } else {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+                try session.setActive(true)
+            }
         } catch {
             throw Failure.audioSetupFailed("Audio session failed: \(error.localizedDescription)")
         }
@@ -166,13 +203,17 @@ final class SpeechListener {
         }
 
         try await analyzer.start(inputSequence: sequence)
-        try installMicrophoneTap(builder: builder, target: format)
+        // A microphone left running from the last turn only needs pointing at the new recognizer.
+        if !tapInstalled { try installMicrophoneTap() }
+        gate.sink = .init(builder: builder, format: format, converter: AudioBufferConverter())
 
-        do {
-            audioEngine.prepare()
-            try audioEngine.start()
-        } catch {
-            throw Failure.audioSetupFailed("Microphone failed to start: \(error.localizedDescription)")
+        if !audioEngine.isRunning {
+            do {
+                audioEngine.prepare()
+                try audioEngine.start()
+            } catch {
+                throw Failure.audioSetupFailed("Microphone failed to start: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -188,11 +229,7 @@ final class SpeechListener {
         if !nowInstalled.contains(wanted) { throw Failure.assetUnavailable }
     }
 
-    private func installMicrophoneTap(
-        builder: AsyncStream<AnalyzerInput>.Continuation,
-        target: AVAudioFormat
-    ) throws {
-        let converter = AudioBufferConverter()
+    private func installMicrophoneTap() throws {
         let gate = gate
         let input = audioEngine.inputNode
         let micFormat = input.outputFormat(forBus: 0)
@@ -201,11 +238,13 @@ final class SpeechListener {
             throw Failure.audioSetupFailed("The microphone isn't ready yet.")
         }
         input.installTap(onBus: 0, bufferSize: 2048, format: micFormat) { [weak self] buffer, _ in
-            guard gate.isOpen else { return }
+            // Where the sound goes is looked up each time, so the same tap can
+            // feed one turn's recognizer after another, or nothing in between.
+            guard let sink = gate.current() else { return }
             let level = AudioLevel.level(of: buffer)
             Task { @MainActor in self?.onLevel?(level) }
-            guard let converted = try? converter.convert(buffer, to: target) else { return }
-            builder.yield(AnalyzerInput(buffer: converted))
+            guard let converted = try? sink.converter.convert(buffer, to: sink.format) else { return }
+            sink.builder.yield(AnalyzerInput(buffer: converted))
         }
         tapInstalled = true
     }
@@ -227,6 +266,32 @@ final class SpeechListener {
     }
 }
 
+/// What the microphone tap reads on the audio thread: whether anyone is
+/// listening, and where to send what it hears.
 private final class ListeningGate: @unchecked Sendable {
-    var isOpen = false
+    struct Sink {
+        let builder: AsyncStream<AnalyzerInput>.Continuation
+        let format: AVAudioFormat
+        /// Only ever used from the audio thread.
+        let converter: AudioBufferConverter
+    }
+
+    private let lock = NSLock()
+    private var open = false
+    private var destination: Sink?
+
+    var isOpen: Bool {
+        get { lock.withLock { open } }
+        set { lock.withLock { open = newValue } }
+    }
+
+    var sink: Sink? {
+        get { lock.withLock { destination } }
+        set { lock.withLock { destination = newValue } }
+    }
+
+    /// The place to send sound right now, or nil if it should be dropped.
+    func current() -> Sink? {
+        lock.withLock { open ? destination : nil }
+    }
 }

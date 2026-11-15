@@ -68,6 +68,28 @@ import UIKit
     }
 }
 
+@MainActor
+@Suite struct ScreenSharingTests {
+    @Test func aFrameIsOnlyUsedIfItWasUploadedForThisQuestion() {
+        let asked = 1_800_000_000.0
+        let mine = ScreenFrameStore.Record(id: "new", at: asked + 0.8)
+        let leftover = ScreenFrameStore.Record(id: "old", at: asked - 30)
+        #expect(ScreenFrameStore.fresh(mine, askedAt: asked) == mine)
+        #expect(ScreenFrameStore.fresh(leftover, askedAt: asked) == nil, "a frame from an earlier question shows the wrong screen")
+        #expect(ScreenFrameStore.fresh(nil, askedAt: asked) == nil)
+    }
+
+    @Test func everyMessageBetweenTheAppAndTheExtensionHasItsOwnName() {
+        let names = ScreenSignal.allCases.map(\.rawValue)
+        #expect(Set(names).count == names.count)
+        #expect(names.allSatisfy { $0.hasPrefix("com.gsv.mote.screen.") })
+    }
+
+    @Test func theBroadcastExtensionIsNamedAsTheProjectBuildsIt() {
+        #expect(ScreenShare.extensionBundleID == "com.gsv.mote.screen")
+    }
+}
+
 @Suite struct AttachmentModelTests {
     @Test func aFieldWithAPhotoButtonAndAPhotoActionBothDecode() throws {
         let json = #"{"components":[{"key":"input","type":"textInput","slot":"bottom","order":0,"attach":true},{"key":"cam","type":"button","slot":"bottomTrailing","order":0,"icon":"photo","action":{"kind":"sendImage","text":"What is this?"}}],"settings":[]}"#

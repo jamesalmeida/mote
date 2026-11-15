@@ -1,5 +1,6 @@
 import EventKit
 import Foundation
+import UIKit
 
 /// What Mote can do on the phone itself: read and add calendar events and
 /// reminders, set timers and alarms, and keep Live Activities on the lock screen. The model can only name one of these tools and pass arguments;
@@ -107,6 +108,17 @@ final class PhoneTools {
                 throw Failure.badRequest("alarms.cancel needs the id from the list of timers and alarms.")
             }
             return Self.json(try AlarmCenter.shared.cancel(id: id))
+        case "screen.share":
+            guard UIApplication.shared.applicationState == .active else {
+                throw Failure.badRequest("The Start Broadcast sheet can only be shown while Mote is on screen.")
+            }
+            if ScreenShare.shared.isActive { return ["sharing": true, "note": "They are already sharing their screen."] }
+            ScreenShare.shared.present()
+            return ["sharing": false, "note": "The phone is showing the Start Broadcast sheet. Sharing begins when they tap Start Broadcast on it."]
+        case "screen.stop":
+            guard ScreenShare.shared.isActive else { return ["sharing": false, "note": "They weren't sharing their screen."] }
+            ScreenShare.shared.stop()
+            return ["sharing": false]
         case "activity.set":
             return try await LiveActivityCenter.shared.set(arguments)
         case "activity.end":

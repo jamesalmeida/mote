@@ -12,7 +12,9 @@ import { agentFor, fallbackFor, prepareTurn } from "./turns";
  * first words start before the model has finished. The body is
  * `{ installToken, text, model?, now?, attachments?, surface? }` (`attachments`
  * are ids from `POST /upload`; `surface` is `"share"` when the message comes
- * from the share sheet); the response is newline-delimited JSON:
+ * from the share sheet and `"screen"` when the last attachment is the
+ * person's screen while they talk to Mote from another app); the response is
+ * newline-delimited JSON:
  *
  *   {"type":"text","text":"…"}            any number of these, in order
  *   {"type":"done","model":"provider:id"} last line of a turn that worked
@@ -58,7 +60,7 @@ http.route({
 
     let turn;
     try {
-      turn = await prepareTurn(ctx, { installToken, text, model, now, attachments, surface: surface === "share" ? "share" : "app" });
+      turn = await prepareTurn(ctx, { installToken, text, model, now, attachments, surface: surface === "share" || surface === "screen" ? surface : "app" });
     } catch (error) {
       const { code, message } = describe(error);
       return refuse(code === "rate_limited" ? 429 : 400, code, message);

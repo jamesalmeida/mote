@@ -65,6 +65,7 @@ targets:
     dependencies:
       - target: MoteWidgets
       - target: MoteShare
+      - target: MoteScreen
       - package: GSVKit
         product: GSVAbout
       - package: GSVKit
@@ -100,6 +101,10 @@ targets:
         # Read at run time to name the Keychain group shared with the share extension.
         AppIdentifierPrefix: "$(AppIdentifierPrefix)"
         NSSupportsLiveActivities: true
+        # While the person is sharing their screen with Mote they talk to it
+        # from other apps, so listening and speaking continue in the background.
+        UIBackgroundModes:
+          - audio
         NSAlarmKitUsageDescription: Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.
         NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
 
@@ -111,7 +116,7 @@ targets:
     platform: iOS
     sources:
       - path: MoteWidgets
-      - path: Shared
+      - path: Shared/MoteActivityAttributes.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gsv.mote.widgets
@@ -174,6 +179,39 @@ targets:
               OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url"
               OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
               ).@count >= 1).@count >= 1
+
+  # Lets Mote see the screen: a broadcast extension the system feeds frames
+  # to while the person is sharing. It keeps the latest frame in memory and
+  # uploads one only when the app says a question has just been asked.
+  MoteScreen:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MoteScreen
+      - path: Shared/ScreenSignals.swift
+      - path: Mote/Services/MoteBackend.swift
+      - path: Mote/Services/ConvexConfig.swift
+      - path: Mote/Services/InstallIdentity.swift
+      - path: Mote/Models/CanvasModels.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gsv.mote.screen
+        PRODUCT_NAME: MoteScreen
+        INFOPLIST_FILE: MoteScreen/Info.plist
+        CODE_SIGN_ENTITLEMENTS: MoteScreen/MoteScreen.entitlements
+        GENERATE_INFOPLIST_FILE: false
+        SKIP_INSTALL: YES
+    info:
+      path: MoteScreen/Info.plist
+      properties:
+        CFBundleDisplayName: Mote
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        AppIdentifierPrefix: "$(AppIdentifierPrefix)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).SampleHandler"
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
 
   MoteTests:
     type: bundle.unit-test

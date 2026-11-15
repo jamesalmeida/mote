@@ -50,6 +50,8 @@ export const actionValidator = v.union(
   }),
   v.object({ kind: v.literal("setSetting"), key: v.string(), value: v.union(v.string(), v.boolean()) }),
   v.object({ kind: v.literal("startListening") }),
+  /** Start sharing the screen with Mote, or stop if already sharing. */
+  v.object({ kind: v.literal("shareScreen") }),
 );
 
 /**

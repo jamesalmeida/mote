@@ -56,6 +56,26 @@ struct SafeModeView: View {
 
                 ConnectionsSection()
 
+                Section {
+                    if ScreenShare.shared.isActive {
+                        Button("Stop sharing your screen", systemImage: "rectangle.dashed.badge.record", role: .destructive) {
+                            ScreenShare.shared.stop()
+                        }
+                    } else {
+                        Button("Share your screen with Mote", systemImage: "rectangle.dashed.badge.record") {
+                            dismiss()
+                            // The system sheet is presented over the canvas, once this one is out of the way.
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(500))
+                                ScreenShare.shared.present()
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Screen")
+                } footer: {
+                    Text("While you share, you can leave Mote and talk to it from other apps. It keeps listening, and sees your screen at the moment you ask something. The microphone stays on until you stop sharing.")
+                }
                 Section("Status") {
                     LabeledContent("On screen", value: "\(store.state.components.count) components")
                     LabeledContent("Last answered by", value: conversation.lastModel ?? "Nothing yet")

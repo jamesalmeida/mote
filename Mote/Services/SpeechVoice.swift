@@ -217,16 +217,22 @@ final class SpeechVoice {
 
     private func activateSession() {
         guard !sessionActive else { return }
+        sessionActive = true
+        // While a session is being held open for listening and speaking both, use it as it is.
+        if AudioRoute.isContinuous {
+            try? AudioRoute.enterContinuous()
+            return
+        }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
-        sessionActive = true
     }
 
     private func deactivateSession() {
         guard sessionActive else { return }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         sessionActive = false
+        guard !AudioRoute.isContinuous else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
 

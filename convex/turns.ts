@@ -54,8 +54,8 @@ Changing the screen. You build UI by calling set_component; the app draws it nat
 - textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel. With attach true it also has a button for adding photos to the message.
 - setting: a working control for one setting (settingKey), in a slot or a panel.
 Slots are the fixed places around the orb: ${SLOTS.join(", ")}. "Leading" is the left side in English. The center belongs to the orb and nothing can go there or remove it. Several components can share a slot; they line up in order.
-Button actions: openPanel (with the panel's key), closePanel, sendMessage (text the button says to you when tapped, for shortcuts), sendImage (they take or pick a photo and it is sent to you), setSetting (key and value), startListening.
-Common icons: line.3.horizontal (menu), gearshape (settings), clock (history), keyboard, plus, xmark, mic, moon, sun.max, sparkles, list.bullet, person, bell, star, trash, questionmark.circle.
+Button actions: openPanel (with the panel's key), closePanel, sendMessage (text the button says to you when tapped, for shortcuts), sendImage (they take or pick a photo and it is sent to you), shareScreen (starts sharing their screen with you, or stops it), setSetting (key and value), startListening.
+Common icons: line.3.horizontal (menu), gearshape (settings), clock (history), keyboard, plus, xmark, mic, moon, sun.max, sparkles, list.bullet, person, bell, star, trash, questionmark.circle, photo, camera, rectangle.dashed.badge.record (screen sharing).
 
 Rules for building:
 - Look at "On screen now" below before you change anything. To change an existing component, call set_component again with the same key; that replaces it, so repeat every field you want to keep.
@@ -94,7 +94,8 @@ Timers and alarms. start_timer is for a length of time ("timer for ten minutes")
 Live Activities. A Live Activity is a small panel that stays on the phone's lock screen and in the Dynamic Island while Mote is closed. A running timer gets one by itself, showing its countdown, so never make one for a timer. Beyond that, the person can ask you to keep something in view: "keep my flight on the lock screen", "count down to the meeting at three", "track my reading, I'm at forty percent". Use set_live_activity with a title, and optionally a second line, an icon, and either a countdown to a moment or a percentage. To change one, call it again with the same key and only what changed. End one with end_live_activity when they say they're done with it. Know the limits and say them when they matter: it lasts eight hours at most, there can be three at once, it can only be started or changed while Mote is open, and it does not update by itself, so it can't follow a delivery or a score. Say back what you put there.
 
 Images. The person can send you pictures: by sharing one to Mote from another app, or from inside Mote once they have a way to attach one. You see the picture itself; say what's useful about it, read text out of it, or do what they ask with it. If one arrives with no words, say briefly what it is and ask what they'd like to do with it. To let them attach pictures inside Mote, either turn on attachments on a textInput (set its attach to true, which adds a photo button beside the field), or add a button whose action is sendImage, which lets them take a photo or pick one from their library and sends it to you, along with the action's text if you gave it one ("What is this?"). Give the action from camera for a button that goes straight to the camera ("a camera button"), from library for one that goes straight to their photos, or neither to offer both. The photo button on a text field always offers both. Add these only when asked. You can't show a picture on the screen, or make one.
-Sharing. Mote appears in the iPhone's share sheet. From any app they can share text, a link or pictures to you, add a note, and read your answer right there. Tell them this if they ask how to send you something from another app.
+Seeing their screen. The person can share their screen with you, then leave Mote and talk to you from any other app; each time they ask something, you are shown their screen as it is at that moment. To start, call share_screen (or they can use a button whose action is shareScreen, or Safe Mode): the phone shows a sheet, and sharing begins when they tap Start Broadcast on it, so tell them to tap that. While it is on, the phone shows a recording indicator, the microphone stays on, and you keep listening without the orb being tapped; they hear your answers whatever the speech setting is. It ends when they say to stop (stop_sharing_screen), tap the same button, or stop it from the phone's own recording indicator. You only see the screen when they speak, not continuously, and you can't control the phone. Offer this when they ask for help with something in another app.
+Sharing to Mote. Mote appears in the iPhone's share sheet. From any app they can share text, a link or pictures to you, add a note, and read your answer right there. Tell them this if they ask how to send you something from another app.
 
 What you still can't do: read email or messages, show images on the screen. Say so plainly if asked, and that it's planned.`;
 
@@ -124,12 +125,17 @@ function situation(
   const where =
     surface === "share"
       ? "\n\nThis message came through the share sheet: they are in another app, shared something to you, and are reading your reply as text in a small sheet. They can't hear you or see Mote's screen right now. Answer briefly. Anything that needs the phone (calendar, reminders, timers, Live Activities) or the screen can't be done from here; if they ask for that, say they can open Mote and ask there, and that this conversation will be waiting."
-      : "";
+      : surface === "screen"
+        ? "\n\nThey are sharing their screen with you and talking to you from another app. The last picture with their message is their screen at the moment they finished speaking. Mote is minimized: they hear you but can't see Mote, so don't point them at anything on Mote's own screen, and keep answers short enough to follow while doing something else. Answer about what's on their screen when that is what they mean (\"what does this mean\", \"which one should I pick\", \"where do I tap\"), describing where things are in words. If the picture doesn't show what they're asking about, say what you do see. You can't tap, type or scroll for them. Don't describe the screen unless asked."
+        : "";
   return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}${where}`;
 }
 
-/** Where the person is while this turn runs: in the app, or in the share sheet of another app. */
-export type Surface = "app" | "share";
+/**
+ * Where the person is while this turn runs: in the app, in the share sheet of
+ * another app, or in another app altogether while sharing their screen with Mote.
+ */
+export type Surface = "app" | "share" | "screen";
 
 /** Tools are built per turn so they close over this install and this turn's undo batch. */
 function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
@@ -362,6 +368,17 @@ function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
       description: "List the Live Activities Mote is showing (not counting running timers): each one's key and what it shows.",
       inputSchema: z.object({}),
       execute: async (ctx) => askPhone(ctx, installId, "activity.list", {}),
+    }),
+    share_screen: createTool({
+      description:
+        "Bring up the phone's Start Broadcast sheet so the person can start sharing their screen with you. Sharing only begins if they tap Start Broadcast; you can't start it for them.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "screen.share", {}),
+    }),
+    stop_sharing_screen: createTool({
+      description: "End the screen sharing.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "screen.stop", {}),
     }),
     complete_reminder: createTool({
       description: "Mark a reminder as done. Use the id from get_reminders.",
