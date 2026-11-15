@@ -132,7 +132,16 @@ James, build `2026.11.15.3`, iPhone on iOS 27.3: the photo button and camera pat
 - [x] The speaker engine is also held open in companion mode (`StreamedAudioPlayer.staysRunning`), started while the app is on screen, so nothing has to start from the background
 - [x] `Breadcrumbs`: a persisted event list shown in Safe Mode, because none of this can be watched from a debugger
 - [x] Verified in the simulator with `-moteDebugCompanion YES`: the app minimized, a turn ran ten seconds later and was spoken for 8 s through the held-open speaker; back in the app, tapping the orb twice did not crash. 66 Swift tests
-- [ ] Still unverified on a device: the microphone half (the simulator cannot listen), so whether recognition keeps running in the background is the open question. The event list will show a `heard:` line if it does
+- [x] Confirmed by James on a device (iPad, landscape, build `2026.11.15.4`): with Mote minimized it heard the question, was shown the screen, and answered about what was on it. Recognition does keep running in the background
+
+## Screen pictures upside down in landscape (not yet in a build)
+
+James, build `2026.11.15.4`, iPad held in landscape: screen sharing worked, but the frame in chat history was upside down and the model said so ("it comes through upside down on my end, but I can still read it").
+
+- [x] Cause: the system delivers every frame in the device's upright shape with `RPVideoSampleOrientationKey` noting how it is held. That note is the direction the device was turned, the opposite of the EXIF orientation that undoes it, so applying it as written turned a sideways screen the wrong way: 180° out
+- [x] Fix: `ScreenFrameTurn.upright(_:)` swaps left and right before the frame is turned (`MoteScreen/SampleHandler.swift`). Portrait was never affected
+- [x] The frame record now carries the delivered size and noted orientation (`ScreenFrameStore.Record.shape`), logged as `screen: frame 1668x2388 turned 8`, so a wrong turn can be read from Safe Mode instead of guessed
+- [ ] Not verifiable in the simulator (no broadcast there). The mapping matches what others report for broadcast extensions and the one device observation; landscape the other way round and upside-down portrait are untested. 69 Swift tests
 
 ## Camera and screen sharing (shipped in `2026.11.15.3`)
 

@@ -86,6 +86,7 @@ final class ScreenShare {
             log.debug("no frame arrived for this turn")
             return nil
         }
+        if let shape = record.shape { Breadcrumbs.shared.note("screen: frame \(shape)") }
         return record.id
     }
 

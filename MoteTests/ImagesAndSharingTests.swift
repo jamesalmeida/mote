@@ -1,3 +1,4 @@
+import CoreImage
 import ImageIO
 import Testing
 import UIKit
@@ -77,6 +78,45 @@ import UIKit
         #expect(ScreenFrameStore.fresh(mine, askedAt: asked) == mine)
         #expect(ScreenFrameStore.fresh(leftover, askedAt: asked) == nil, "a frame from an earlier question shows the wrong screen")
         #expect(ScreenFrameStore.fresh(nil, askedAt: asked) == nil)
+    }
+
+    @Test func aSidewaysScreenIsTurnedBackTheOppositeWayFromItsNote() {
+        // Applying the note as written is what sent landscape screens out upside down.
+        #expect(ScreenFrameTurn.upright(.left) == .right)
+        #expect(ScreenFrameTurn.upright(.right) == .left)
+        #expect(ScreenFrameTurn.upright(.up) == .up)
+        #expect(ScreenFrameTurn.upright(.down) == .down)
+    }
+
+    @Test func turningASidewaysFrameMakesItLandscapeTheOtherWayUp() {
+        // A tall frame with one corner marked: the fix and the old behaviour must land that corner at opposite ends.
+        let tall = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 2, height: 4))
+        let marked = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 3, width: 1, height: 1)).composited(over: tall)
+        let fixed = marked.oriented(ScreenFrameTurn.upright(.left))
+        let before = marked.oriented(.left)
+        #expect(fixed.extent.width == 4 && fixed.extent.height == 2)
+        #expect(Self.brightCorner(of: fixed) != Self.brightCorner(of: before))
+    }
+
+    @Test func aFrameRecordFromAnOlderBuildStillReads() throws {
+        let old = try JSONDecoder().decode(ScreenFrameStore.Record.self, from: Data(#"{"id":"a","at":12}"#.utf8))
+        #expect(old.shape == nil)
+    }
+
+    /// Which corner of a small image is lit, as "left/right" and "top/bottom" of its extent.
+    private static func brightCorner(of image: CIImage) -> String {
+        let extent = image.extent
+        let context = CIContext(options: [.workingColorSpace: NSNull()])
+        var found = "none"
+        for (name, x, y) in [
+            ("bottom-left", extent.minX, extent.minY), ("bottom-right", extent.maxX - 1, extent.minY),
+            ("top-left", extent.minX, extent.maxY - 1), ("top-right", extent.maxX - 1, extent.maxY - 1),
+        ] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            context.render(image, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: x, y: y, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+            if pixel[0] > 127 { found = name }
+        }
+        return found
     }
 
     @Test func everyMessageBetweenTheAppAndTheExtensionHasItsOwnName() {

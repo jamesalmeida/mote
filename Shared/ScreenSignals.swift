@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 /// Messages between the app and its screen-broadcast extension.
 ///
@@ -64,6 +65,8 @@ enum ScreenFrameStore {
         var id: String
         /// When it was uploaded, in seconds since 1970.
         var at: Double
+        /// The frame as the system delivered it, for the event log: "1668x2388 turned 8".
+        var shape: String?
     }
 
     private static let service = "com.gsv.mote.screen"
@@ -102,5 +105,24 @@ enum ScreenFrameStore {
         ]
         if let group = InstallIdentity.accessGroup { query[kSecAttrAccessGroup as String] = group }
         return query
+    }
+}
+
+/// Which way to turn a frame so it reads the right way up.
+///
+/// The system always delivers the screen in the device's upright shape and
+/// attaches a note of how it is being held. That note is the direction the
+/// device was turned, which is the opposite of the turn that undoes it: a
+/// frame noted `.left` is put right by treating it as `.right`. Applying the
+/// note as written sends a sideways screen out upside down.
+enum ScreenFrameTurn {
+    static func upright(_ noted: CGImagePropertyOrientation) -> CGImagePropertyOrientation {
+        switch noted {
+        case .left: .right
+        case .right: .left
+        case .leftMirrored: .rightMirrored
+        case .rightMirrored: .leftMirrored
+        default: noted
+        }
     }
 }

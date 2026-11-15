@@ -2,6 +2,11 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- Fixed the picture of your screen reaching Mote upside down when the device is held sideways (reported from an iPad on build 2026.11.15.4). Mote could still read it, but less reliably, and it showed upside down in chat history
+- "Recent events" in Safe Mode now notes the shape of each screen picture as the system delivered it
+
 ## 2026.11.15.4 — 2026-11-15
 
 - Fixed a crash while sharing your screen: reopening the microphone after the phone's audio setup changed could abort the app (reported from build 2026.11.15.3, tapping the orb after coming back to Mote)

@@ -59,10 +59,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         guard !busy else { return }
 
-        let jpeg = frames.latest
+        let frame = frames.latest
         Task { [backend] in
-            if let jpeg, let id = try? await backend.upload(jpeg) {
-                ScreenFrameStore.save(.init(id: id, at: Date().timeIntervalSince1970))
+            if let frame, let id = try? await backend.upload(frame.jpeg) {
+                ScreenFrameStore.save(.init(id: id, at: Date().timeIntervalSince1970, shape: frame.shape))
             }
             // Said either way: the app is waiting, and reads the store to see whether there is a frame.
             ScreenSignal.frameReady.post()
@@ -77,16 +77,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
 final class FrameKeeper {
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let lock = NSLock()
-    private var jpeg: Data?
+    private var kept: Frame?
     private var lastKept = Date.distantPast
+
+    struct Frame {
+        var jpeg: Data
+        /// Size and noted orientation as delivered, before any turning.
+        var shape: String
+    }
 
     static let longestEdge: CGFloat = 1_568
     static let interval: TimeInterval = 1
 
-    var latest: Data? {
+    var latest: Frame? {
         lock.lock()
         defer { lock.unlock() }
-        return jpeg
+        return kept
     }
 
     func consider(_ sampleBuffer: CMSampleBuffer) {
@@ -98,10 +104,11 @@ final class FrameKeeper {
         guard due, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         var image = CIImage(cvPixelBuffer: pixels)
-        // Frames come in the device's native orientation with a note saying how the screen is turned.
-        if let raw = CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber,
-           let orientation = CGImagePropertyOrientation(rawValue: raw.uint32Value) {
-            image = image.oriented(orientation)
+        // Frames come in the device's upright shape with a note saying how it is being held.
+        let noted = (CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber)?.uint32Value
+        let shape = "\(Int(image.extent.width))x\(Int(image.extent.height)) turned \(noted.map(String.init) ?? "?")"
+        if let noted, let orientation = CGImagePropertyOrientation(rawValue: noted) {
+            image = image.oriented(ScreenFrameTurn.upright(orientation))
         }
         let scale = Self.scale(width: image.extent.width, height: image.extent.height)
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
@@ -113,7 +120,7 @@ final class FrameKeeper {
               )
         else { return }
         lock.lock()
-        jpeg = data
+        kept = Frame(jpeg: data, shape: shape)
         lock.unlock()
     }
 
