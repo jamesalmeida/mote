@@ -44,7 +44,10 @@ typed text / shortcut button ───┴▶ Convex action `turns:send`
 app ◀── live `canvas:get`: components appear as each tool call lands
 app ◀── HTTP reply: the words ──▶ TTS (if `speakReplies`) ──▶ listen again (if `handsFree`)
 
-planned: Jev triage before step 3; connector tools; device tools via a `deviceActions` queue
+phone:   a calendar/reminder tool queues a `deviceActions` row and waits ─▶ the app (watching
+         `device:pending`) runs it with EventKit ─▶ `device:complete` ─▶ the tool returns
+
+planned: Jev triage before step 3; connector tools
 ```
 
 Because tools write to the database and the app subscribes, UI "pops in" with no special plumbing: the renderer just redraws when rows change.
@@ -57,7 +60,7 @@ A component is one row: a `key` the model chose, a `type`, where it sits (`slot`
 |------|-------|------------|
 | Types | `button`, `panel` (a sheet), `list`, `text`, `textInput`, `setting` (a control for one setting) | side drawer, cards, charts, grids |
 | Slots | `topLeading`, `top`, `topTrailing`, `leading`, `trailing`, `bottomLeading`, `bottom`, `bottomTrailing` (the center is the orb's) | free placement |
-| Sources | `chat.history`, `settings.all`, `models.available` | `calendar.today`, `reminders.open`, connector queries |
+| Sources | `chat.history`, `settings.all`, `models.available`, `calendar.today`, `calendar.upcoming`, `reminders.open` | connector queries |
 | Actions | `openPanel`, `closePanel`, `sendMessage`, `setSetting`, `startListening` | run device tool, run connector tool |
 
 The model can only build what the vocabulary can express. That is the deliberate trade against free-form generated code; the vocabulary is the thing we extend release by release. The example in the vision is just: an icon button in `top-left` whose action opens a panel containing a list bound to `chat.history`.
@@ -74,7 +77,7 @@ Model tools: `set_component` (create or replace by key), `remove_component`, `cl
 | `changes` | Undo log for components **and** settings. Everything one request changes shares a batch, so undo reverts the request. |
 | `settings` | Stored values, plus the definition of any setting the person added. Built-ins (`model`, `appearance`, `handsFree`, `speakReplies`, `assistantName`) are defined in `convex/settings.ts` and exist with no UI until requested. Added settings are shown to the model every turn, so they work as preferences. |
 | `connections` _(planned)_ | Outside sources: MCP servers, API-key services, iOS integrations; status and scopes. Credentials stored server-side only. |
-| `deviceActions` _(planned)_ | Queue of tool calls that must run on the phone, with their results. |
+| `deviceActions` | Queue of tool calls that must run on the phone, with their results. The turn waits on the row; the app watches `device:pending` and answers with `device:complete`. |
 
 ## Models and providers
 
@@ -99,7 +102,8 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 ## Connections (later milestones)
 
 - **MCP servers and API-key services** are called from Convex actions. Adding one is a conversation; its tools join the model's tool list and its data becomes a `source` components can bind to.
-- **iOS integrations** (calendar and reminders via EventKit, alarms and timers via AlarmKit, Live Activities via ActivityKit, notifications) run on the phone as device tools.
+- **iOS integrations** run on the phone as device tools. Built: calendar and reminders via EventKit (read, create, tick off). Planned: alarms and timers via AlarmKit, Live Activities via ActivityKit, notifications.
+- **Display never goes through the server.** A calendar or reminders list is drawn by the app straight from EventKit. The server and the model only see phone data when a tool call for the person's request returns it.
 - **Build-time constraint:** every iOS permission string and entitlement must be compiled into the app, and Live Activities need a widget extension target. So each integration ships in a build, and declaring one before it is used invites App Review questions. The capability registry tells the model what this build can actually do.
 
 ## Privacy / security architecture

@@ -19,6 +19,8 @@ words:   tap orb → SpeechListener (on-device text)  ─┐
 screen:  tool call → mutation (layout.ts validates, changes.ts logs) → components / settings rows
          → canvas:get re-runs → MoteConvex stream → CanvasStore (+ disk cache) → SwiftUI redraws
 touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → same query → same redraw
+phone:   tool call → device.askPhone queues a deviceActions row and polls → device:pending re-runs
+         → PhoneBridge → PhoneTools (EventKit) → device:complete → the tool returns to the model
 ```
 
 ## Where things live
@@ -34,6 +36,9 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 | `Mote/Services/SpeechListener.swift` | On-device speech recognition (`SpeechAnalyzer`), adapted from Relay. |
 | `Mote/Services/SpeechVoice.swift` | System speech synthesis as a queue of sentences; the piece a better voice replaces. |
 | `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
+| `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit. Access requested on first use. |
+| `Mote/Services/PhoneBridge.swift` | Watches the server's request queue and runs each request once through `PhoneTools`. |
+| `Mote/Features/Panels/PhoneLists.swift` | Calendar and reminder rows, read straight from the phone. |
 | `Mote/Services/MoteBackend.swift` | HTTP to Convex: the streamed turn (`/turn`), and touch changes (setting, undo, clear). |
 | `Mote/Services/InstallIdentity.swift` | Anonymous Keychain secret; the app's only credential. |
 | `Mote/Services/ConvexConfig.swift` | Debug → dev deployment, Release → prod. |
@@ -51,6 +56,7 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |
 | `convex/changes.ts` | The undo log. **Every** write to `components` or `settings` goes through `writeComponent` / `writeSetting`. |
+| `convex/device.ts` | The phone bridge: `askPhone` (queue + wait), the app's `pending` query and `complete` mutation. |
 | `convex/history.ts` | The conversation for a `chat.history` list. |
 | `convex/identity.ts` | Token hashing and install lookup for public functions. |
 | `convex/*.test.ts` | `npm test`. |
@@ -67,8 +73,9 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 3. No provider key, connector credential or model call in the iOS binary. All of it goes through Convex.
 4. Generated UI is data rendered natively. No downloaded code, no web view fallback.
 5. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
-6. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
-7. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
+6. Phone data is only ever read by `PhoneTools`. A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
+7. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
+8. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
 ## Traps
 
@@ -80,6 +87,8 @@ touch:   control → CanvasStore.set (optimistic) → settings:setFromApp → sa
 - The simulator has no on-device speech model, so tapping the orb there ends in a spoken error. Use the Debug launch argument `-moteDebugSay "text"` to run a turn without the mic.
 - Live queries return JSON **strings**, decoded with `JSONDecoder`, to stay clear of ConvexMobile's number encoding.
 - Undo batches come from `nextBatch`, never `Date.now()` alone: two changes in one millisecond would undo together (a test covers this).
+- A phone request is only answered while the app is open; the tool waits up to 30 s (long enough for a permission prompt) and then tells the model the phone didn't answer.
+- `SlotsOverlay` rows must contain a `Spacer` when their center is empty: an empty view with `maxWidth: .infinity` takes no space, and the corner buttons collapse into the middle.
 - HTTP actions live on the `.convex.site` host, everything else on `.convex.cloud` (`ConvexConfig`).
 - A reply can come in several steps (words, tool calls, more words). `http.ts` puts a line break between steps; without it the text runs together and the splitter can't find the sentence end.
 - `AVSpeechSynthesizer` reports cancellations late. `SpeechVoice` tracks utterances by identity so an interrupted reply can't end the next one early.

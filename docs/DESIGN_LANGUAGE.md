@@ -51,7 +51,8 @@ The app is monochrome on purpose. Color belongs to the user: it arrives when the
 | Message field | Glass rounded rectangle, up to 520 pt wide, grows to four lines, send arrow. |
 | Setting control | Switch, menu picker or text field by the setting's kind; a glass capsule on the canvas, a plain row in a panel. |
 | Panel | Standard sheet with an inline title and Done. Contents are a system `List`; a panel holding only chat history gets the whole sheet and opens at the newest message. |
-| Slots | 16 pt from the screen edges, 12 pt between neighbours; top and bottom rows run across, side slots stack. Components fade and scale in. |
+| Slots | 16 pt from the screen edges, 12 pt between neighbours. Top and bottom are rows (corner, center, corner) that share their width, so a wide center never sits under a corner; side slots are columns at mid-height. Components fade and scale in. |
+| Calendar / reminders list | Title with a secondary line for time and place; reminders get a tappable circle that ticks them off. |
 
 **Cards:** default no cards unless they're the interaction container.
 

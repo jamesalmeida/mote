@@ -23,7 +23,7 @@ _Last updated: 2026-11-14 — the turn model sees its thread, the screen and the
 | Convex | users, messages, components, layoutOps, settings, connections, deviceActions | Yes |
 | On-device cache (`canvas.json` in Application Support) | last known component tree and settings, for instant launch | No (mirror) |
 | Keychain | session token | Yes, for identity only |
-| iOS stores (EventKit etc.) | calendar, reminders, alarms | Yes; read through device tools on demand |
+| iOS stores (EventKit) | calendar, reminders | Yes; read by `PhoneTools` for a tool call or an on-screen list |
 
 ---
 
@@ -37,7 +37,9 @@ _Last updated: 2026-11-14 — the turn model sees its thread, the screen and the
 | Recent conversation | agent component thread | the component's default recent-message window |
 | Which model is answering | `installs.model` | one line appended to the system prompt |
 | Settings, built-in and added (incl. the character's name) | `settings` + definitions in code | full JSON each turn (`situation()`); added settings are how the person gives standing preferences |
-| Connector / device data | fetched by tool call | only when a tool returns it |
+| Calendar events, reminders | the phone (EventKit) | only what a calendar/reminder tool call returns, for that turn (and then the thread history) |
+| The phone's local date, time, UTC offset | sent with each turn | one line at the top of `situation()` |
+| Connector data | _planned_ | only when a tool returns it |
 
 ---
 

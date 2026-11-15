@@ -39,7 +39,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 ## Stage 2 — Ground zero (M5–M8)
 
 - [ ] Realtime voice engines (OpenAI, xAI, Gemini)
-- [ ] Device tools: calendar, reminders, alarms/timers, Live Activities
+- [ ] Device tools: calendar ✓, reminders ✓, alarms/timers, Live Activities
 - [ ] Connections: MCP servers and API-key services, data-bound components
 - [ ] Accounts and multi-device
 

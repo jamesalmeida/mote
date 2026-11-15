@@ -16,7 +16,7 @@
 | M3 | Build | ✅ in the simulator; not yet on TestFlight |
 | M4 | Grow | 🟡 everything except Jev triage |
 | M5 | Realtime voice | ⏳ |
-| M6 | Device tools | ⏳ |
+| M6 | Device tools | 🟡 calendar and reminders work in the simulator; timers, alarms, Live Activities not started |
 | M7 | Connections | ⏳ |
 | M8 | Accounts | ⏳ |
 
@@ -74,13 +74,25 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Settings the person adds (`add_setting`): shown to the model every turn, so they act as preferences
 - [x] Typed input (`textInput` component) and shortcut buttons (`sendMessage` action) run a turn without the microphone
 - [x] Undo log (`changes`) covering components **and** settings, one batch per request; Safe Mode can undo and clear without the model
-- [x] 28 backend tests (`npm test`): layout rules, undo, settings, install isolation
-- [x] 10 Swift tests (`MoteTests`): sentence splitting for speech, lenient canvas decoding, cache round trip
+- [x] 33 backend tests (`npm test`): layout rules, undo, settings, install isolation, the phone request queue
+- [x] 14 Swift tests (`MoteTests`): sentence splitting for speech, lenient canvas decoding, cache round trip, date parsing, the local-time string
 - [x] Streamed replies (`POST /turn`): speech starts at the first sentence. Simulator timing: first words after ~1.7 s on a four-sentence answer
 - [x] Safe Mode typing fallback with the reply shown as text; time-to-first-words in Status; history labelled per model
 - [x] `preparing` orb phase until the microphone is really open
 - [ ] Jev triage in front of the model (key is set; nothing calls it yet)
 - [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
+
+## M6 — Device tools (started)
+
+- [x] Phone bridge: `deviceActions` queue; the model's tool waits while the app runs the request and reports back (`convex/device.ts`, `PhoneBridge.swift`); 5 backend tests
+- [x] Calendar: read a range, create an event (EventKit, full access requested on first use)
+- [x] Reminders: read open ones, create (with an alert when dated), mark done
+- [x] List sources `calendar.today`, `calendar.upcoming`, `reminders.open`, drawn by the app straight from the phone
+- [x] Each turn carries the phone's local date, time and UTC offset
+- [x] Verified in the simulator: both permission prompts, creating and reading back an event and a reminder, the generated panel, ticking a reminder off
+- [ ] Changing or deleting events; reminder lists other than the default
+- [ ] Timers and alarms (AlarmKit), Live Activities (needs a widget extension target)
+- [ ] The app must be open for a phone request to be answered; there is no background path
 
 ---
 

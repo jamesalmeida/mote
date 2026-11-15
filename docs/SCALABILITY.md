@@ -20,7 +20,8 @@
 - [ ] Anonymous identity only; losing the install loses the Mote until M8.
 - [ ] Provider keys are shared app-wide; no bring-your-own-key.
 - [ ] Layout and settings sent to the model in full each turn (capped at 40 components, 30 added settings).
-- [ ] The `changes` undo log is never pruned.
+- [ ] The `changes` undo log and finished `deviceActions` rows are never pruned.
+- [ ] Phone tool results (calendar titles, reminder text) are stored in the thread history like any tool result.
 - [ ] `history:list` returns the newest 200 messages in one page; no paging in the list UI.
 - [ ] Thread context is whatever the agent component's default window includes; no summarisation of long histories yet.
 - [ ] gsv-ios-kit pinned by revision instead of a tag.

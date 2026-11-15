@@ -51,6 +51,7 @@ Per-build deep links aren’t reliably public; app-level is the practical one.
 
 - Set `ITSAppUsesNonExemptEncryption` appropriately
 - Document Health / AI / third-party data in review notes if applicable
+- The app declares microphone, speech recognition, calendar and reminders usage. Each is requested only when the person asks for something that needs it; say so in review notes.
 
 ## What's New
 
