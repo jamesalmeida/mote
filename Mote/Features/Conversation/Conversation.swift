@@ -16,6 +16,8 @@ final class Conversation {
     /// `provider:model` that produced the most recent reply.
     private(set) var lastModel: String?
 
+    /// Where the person's `handsFree` and `speakReplies` choices are read from.
+    @ObservationIgnored private let settings: CanvasStore
     @ObservationIgnored private let listener = SpeechListener()
     @ObservationIgnored private let voice = SpeechVoice()
     @ObservationIgnored private let backend = MoteBackend()
@@ -27,6 +29,10 @@ final class Conversation {
     private static let endOfSpeechPause: Duration = .milliseconds(1_700)
     /// How long to wait for a first word before giving up and going quiet.
     private static let noSpeechTimeout: Duration = .seconds(8)
+
+    init(settings: CanvasStore) {
+        self.settings = settings
+    }
 
     /// The one gesture. What a tap means depends on what Mote is doing.
     func orbTapped() {
@@ -58,13 +64,22 @@ final class Conversation {
         }
     }
 
-    #if DEBUG
-    /// Runs one turn from typed text, skipping the microphone. Lets the
-    /// simulator exercise the server round trip and speech output.
-    func debugSay(_ text: String) {
-        start { await $0.answer(text, thenListen: false) }
+    /// A turn from text instead of speech: the typing field, or a shortcut
+    /// button. Interrupts whatever Mote was doing. Doesn't open the microphone
+    /// afterwards, since the person chose not to speak.
+    func say(_ text: String) {
+        voice.stop()
+        silenceTimer?.cancel()
+        start { conversation in
+            await conversation.listener.cancel()
+            await conversation.answer(text, thenListen: false)
+        }
     }
-    #endif
+
+    /// For a "start listening" button the person asked for.
+    func startListeningIfIdle() {
+        if phase == .idle { orbTapped() }
+    }
 
     private func start(_ work: @escaping @MainActor (Conversation) async -> Void) {
         turn?.cancel()
@@ -152,8 +167,10 @@ final class Conversation {
             lastModel = reply.model
             lastProblem = nil
             log.debug("reply (\(reply.model, privacy: .public)): \(reply.text, privacy: .public)")
-            phase = .speaking
-            await voice.speak(reply.text)
+            if settings.flag("speakReplies", default: true) {
+                phase = .speaking
+                await voice.speak(reply.text)
+            }
         } catch is CancellationError {
             phase = .idle
             return
@@ -163,7 +180,7 @@ final class Conversation {
         }
 
         guard !Task.isCancelled else { return }
-        if thenListen {
+        if thenListen, settings.flag("handsFree", default: true) {
             // Keep the conversation going hands-free. If nothing is said,
             // listenAndAnswer goes idle on its own.
             await listenAndAnswer()

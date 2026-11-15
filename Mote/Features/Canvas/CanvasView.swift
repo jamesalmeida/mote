@@ -1,17 +1,27 @@
 import SwiftUI
 import ThinkingOrbsKit
 
-/// The whole app on first launch: an empty canvas and the mote.
+/// The whole app: an empty canvas, the mote, and whatever the person has
+/// asked to have around it.
 ///
-/// Everything else the user ever sees is added by asking for it. The orb is
-/// the one element that can never be removed, and a long press on it always
-/// opens Safe Mode, so a user can't talk themselves into a dead end.
+/// The orb is the one element that is not generated and can never be removed,
+/// and a long press on it always opens Safe Mode, so nobody can talk
+/// themselves into a dead end.
 struct CanvasView: View {
-    @State private var conversation = Conversation()
+    @State private var store: CanvasStore
+    @State private var conversation: Conversation
+    @State private var router = PanelRouter()
     @State private var showsSafeMode = false
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        let store = CanvasStore()
+        _store = State(initialValue: store)
+        _conversation = State(initialValue: Conversation(settings: store))
+    }
+
     var body: some View {
+        @Bindable var router = router
         ZStack {
             Color(.systemBackground)
                 .ignoresSafeArea()
@@ -19,19 +29,37 @@ struct CanvasView: View {
             FoldAwareCenter { side in
                 orb(size: Self.orbSize(for: side))
             }
+
+            SlotsOverlay()
+        }
+        .sheet(item: $router.open) { route in
+            PanelView(panelKey: route.key)
+                .environment(store)
+                .environment(conversation)
+                .environment(router)
+                .preferredColorScheme(store.colorScheme)
         }
         .sheet(isPresented: $showsSafeMode) {
-            SafeModeView(conversation: conversation)
+            SafeModeView(conversation: conversation, store: store)
+                .preferredColorScheme(store.colorScheme)
         }
-        .onChange(of: scenePhase) { _, newPhase in
-            // Never keep the microphone open, or keep talking, in the background.
-            if newPhase != .active { conversation.standDown() }
+        .environment(store)
+        .environment(conversation)
+        .environment(router)
+        .preferredColorScheme(store.colorScheme)
+        .onChange(of: scenePhase, initial: true) { _, newPhase in
+            if newPhase == .active {
+                store.connect()
+            } else {
+                // Never keep the microphone open, or keep talking, in the background.
+                conversation.standDown()
+            }
         }
         #if DEBUG
         .task {
             // Simulator hook: `-moteDebugSay "hello"` runs one turn without the mic.
             if let text = UserDefaults.standard.string(forKey: "moteDebugSay"), !text.isEmpty {
-                conversation.debugSay(text)
+                conversation.say(text)
             }
         }
         #endif
