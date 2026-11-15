@@ -51,4 +51,20 @@ import Testing
         #expect(chunks([]).isEmpty)
         #expect(chunks(["  \n "]).isEmpty)
     }
+
+    @Test func wordsBeforeALineBreakAreSpokenAtOnceHoweverShort() {
+        // "Let me check." and then a search: the break arrives when the search
+        // starts, and the short sentence must not wait for the answer.
+        var splitter = SentenceSplitter()
+        #expect(splitter.push("Let me check.").isEmpty)
+        #expect(splitter.push("\n") == ["Let me check."])
+        #expect(splitter.push("It's 39 degrees and cloudy in Denver.").isEmpty)
+        #expect(splitter.finish() == "It's 39 degrees and cloudy in Denver.")
+    }
+
+    @Test func blankLinesProduceNothing() {
+        var splitter = SentenceSplitter()
+        #expect(splitter.push("\n\n").isEmpty)
+        #expect(splitter.finish() == nil)
+    }
 }

@@ -21,6 +21,7 @@ import type * as installs from "../installs.js";
 import type * as layout from "../layout.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
+import type * as search from "../search.js";
 import type * as settings from "../settings.js";
 import type * as speech from "../speech.js";
 import type * as turns from "../turns.js";
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   layout: typeof layout;
   models: typeof models;
   providers: typeof providers;
+  search: typeof search;
   settings: typeof settings;
   speech: typeof speech;
   turns: typeof turns;

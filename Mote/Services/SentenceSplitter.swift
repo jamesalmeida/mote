@@ -5,7 +5,12 @@ import Foundation
 /// Speech should start as soon as there is a whole sentence, but a synthesizer
 /// handed half a sentence stumbles at the seam. So this holds text back until
 /// a sentence ends (terminal punctuation followed by a space, or a line break)
-/// and never emits a fragment too short to sound natural by itself.
+/// and doesn't emit a fragment too short to sound natural by itself.
+///
+/// A line break is different: the server sends one when Mote stops talking to
+/// go and do something (a search, a change to the screen). Whatever was said
+/// before it is spoken at once, however short, so "Let me check." is heard
+/// while the work happens rather than after it.
 struct SentenceSplitter {
     private var buffer = ""
     /// Shorter than this, a "sentence" ("Sure.", "Done.") waits for the next one.
@@ -19,7 +24,11 @@ struct SentenceSplitter {
 
         while let boundary = nextBoundary(from: searchFrom) {
             let candidate = buffer[buffer.startIndex..<boundary].trimmingCharacters(in: .whitespacesAndNewlines)
-            if candidate.count >= minimumLength {
+            let endsAtLineBreak = buffer[buffer.index(before: boundary)].isNewline
+            if candidate.isEmpty {
+                buffer.removeSubrange(buffer.startIndex..<boundary)
+                searchFrom = buffer.startIndex
+            } else if candidate.count >= minimumLength || endsAtLineBreak {
                 chunks.append(candidate)
                 buffer.removeSubrange(buffer.startIndex..<boundary)
                 searchFrom = buffer.startIndex

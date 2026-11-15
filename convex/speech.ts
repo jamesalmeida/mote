@@ -1,8 +1,7 @@
 import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalQuery, type ActionCtx } from "./_generated/server";
+import { internalMutation, type ActionCtx } from "./_generated/server";
 import { hashToken } from "./identity";
 import { loadSettings } from "./settings";
 import { DEFAULT_VOICE, SYSTEM_VOICE, VOICES } from "./voices";
@@ -33,17 +32,27 @@ const limiter = new RateLimiter(components.rateLimiter, {
   speechGlobal: { kind: "fixed window", rate: 6_000, period: HOUR },
 });
 
-/** Who is asking, and which voice they chose. Null if this app has never taken a turn. */
-export const speaker = internalQuery({
+type Admission = { ok: true; voice: string } | { ok: false; code: "no_install" | "rate_limited" };
+
+/**
+ * Who is asking, which voice they chose, and whether they are within the
+ * limits. One round trip, because it sits in front of every sentence spoken.
+ */
+export const admit = internalMutation({
   args: { tokenHash: v.string() },
-  handler: async (ctx, { tokenHash }): Promise<{ installId: Id<"installs">; voice: string } | null> => {
+  handler: async (ctx, { tokenHash }): Promise<Admission> => {
     const install = await ctx.db
       .query("installs")
       .withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash))
       .unique();
-    if (!install) return null;
+    if (!install) return { ok: false, code: "no_install" };
+
+    const perInstall = await limiter.limit(ctx, "speechPerInstall", { key: install._id });
+    const global = perInstall.ok ? await limiter.limit(ctx, "speechGlobal") : perInstall;
+    if (!perInstall.ok || !global.ok) return { ok: false, code: "rate_limited" };
+
     const chosen = (await loadSettings(ctx, install._id)).find((s) => s.key === "voice")?.value;
-    return { installId: install._id, voice: typeof chosen === "string" ? chosen : DEFAULT_VOICE };
+    return { ok: true, voice: typeof chosen === "string" ? chosen : DEFAULT_VOICE };
   },
 });
 
@@ -79,17 +88,20 @@ export async function synthesize(
   ctx: ActionCtx,
   args: { installToken: string; text: string },
 ): Promise<ReadableStream<Uint8Array>> {
-  const who = await ctx.runQuery(internal.speech.speaker, { tokenHash: await hashToken(args.installToken) });
-  if (!who) throw new ConvexError({ code: "no_install", message: "Talk to Mote once first." });
+  // Checked before anything is stored or spent.
+  const draft = speechRequest(args.text, DEFAULT_VOICE);
+  if (!draft.ok) throw new ConvexError({ code: draft.code, message: draft.message });
 
+  const who: Admission = await ctx.runMutation(internal.speech.admit, { tokenHash: await hashToken(args.installToken) });
+  if (!who.ok) {
+    throw new ConvexError(
+      who.code === "no_install"
+        ? { code: who.code, message: "Talk to Mote once first." }
+        : { code: who.code, message: "Too much speech at once. Try again in a moment." },
+    );
+  }
   const request = speechRequest(args.text, who.voice);
   if (!request.ok) throw new ConvexError({ code: request.code, message: request.message });
-
-  const perInstall = await limiter.limit(ctx, "speechPerInstall", { key: who.installId });
-  const global = perInstall.ok ? await limiter.limit(ctx, "speechGlobal") : perInstall;
-  if (!perInstall.ok || !global.ok) {
-    throw new ConvexError({ code: "rate_limited", message: "Too much speech at once. Try again in a moment." });
-  }
 
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new ConvexError({ code: "unavailable", message: "The voice service isn't set up." });

@@ -69,15 +69,23 @@ http.route({
           const { mote, thread, request: generation } = agentFor(turn, model);
           const result = await mote.streamText(ctx, thread, generation);
           // The model can speak, call tools, then speak again. Those are
-          // separate steps whose text would otherwise arrive glued together
-          // ("…the facts.Switched to…"), so a line break marks each new step.
-          let stepBreakDue = false;
+          // separate stretches of text that would otherwise arrive glued
+          // together ("…the facts.Switched to…"), so a line break ends each
+          // one. It is sent the moment a tool call begins, not when the next
+          // words arrive: the app speaks up to a line break at once, so "Let
+          // me check." is heard while a slow tool is still running.
+          let saidSinceBreak = false;
+          const endStretch = () => {
+            if (!saidSinceBreak) return;
+            controller.enqueue(line({ type: "text", text: "\n" }));
+            saidSinceBreak = false;
+          };
           for await (const part of result.fullStream) {
-            if (part.type === "start-step") {
-              stepBreakDue = saidAnything;
+            if (part.type === "start-step" || part.type === "tool-input-start" || part.type === "tool-call") {
+              endStretch();
             } else if (part.type === "text-delta" && part.text) {
-              controller.enqueue(line({ type: "text", text: stepBreakDue ? `\n${part.text}` : part.text }));
-              stepBreakDue = false;
+              controller.enqueue(line({ type: "text", text: part.text }));
+              saidSinceBreak = true;
               saidAnything = true;
             } else if (part.type === "error") {
               throw part.error;
