@@ -2,7 +2,7 @@
   "name": "mote",
   "version": "1.0.0",
   "private": true,
-  "description": "Mote \u2014 Convex backend (history, UI tree, settings, model calls) for the blank-canvas iOS app.",
+  "description": "Mote — Convex backend (history, UI tree, settings, model calls) for the blank-canvas iOS app.",
   "scripts": {
     "dev": "convex dev",
     "deploy": "convex deploy",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.105",
     "@ai-sdk/google": "^4.0.121",
+    "@ai-sdk/mcp": "^2.0.99",
     "@ai-sdk/openai": "^4.0.118",
     "@ai-sdk/xai": "^5.0.46",
     "@convex-dev/agent": "^0.7.9",

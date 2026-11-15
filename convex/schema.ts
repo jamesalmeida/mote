@@ -108,6 +108,32 @@ export default defineSchema({
   }).index("by_installId_and_key", ["installId", "key"]),
 
   /**
+   * An outside service the person connected, reached over MCP. Its tools are
+   * listed once when it is added (and on refresh) and cached here, so a turn
+   * doesn't pay a round trip to every service just to learn what it offers.
+   *
+   * `authorization` is a secret. It is written by `connections:add`, read
+   * only by internal code that calls the service, and never returned to the
+   * app or shown to the model.
+   */
+  connections: defineTable({
+    installId: v.id("installs"),
+    /** Short slug, unique per install; prefixes the tool names the model sees. */
+    name: v.string(),
+    label: v.string(),
+    url: v.string(),
+    authorization: v.optional(v.string()),
+    tools: v.array(
+      v.object({
+        name: v.string(),
+        description: v.string(),
+        /** The tool's JSON Schema, as text. */
+        inputSchema: v.string(),
+      }),
+    ),
+  }).index("by_installId_and_name", ["installId", "name"]),
+
+  /**
    * Work the model has asked the phone to do: read the calendar, add a
    * reminder. Only the app can touch the person's phone data, so the turn
    * queues a request here, the app (which is watching) carries it out and

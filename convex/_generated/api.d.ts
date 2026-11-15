@@ -10,6 +10,8 @@
 
 import type * as canvas from "../canvas.js";
 import type * as changes from "../changes.js";
+import type * as connectionRules from "../connectionRules.js";
+import type * as connections from "../connections.js";
 import type * as device from "../device.js";
 import type * as health from "../health.js";
 import type * as history from "../history.js";
@@ -31,6 +33,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   canvas: typeof canvas;
   changes: typeof changes;
+  connectionRules: typeof connectionRules;
+  connections: typeof connections;
   device: typeof device;
   health: typeof health;
   history: typeof history;
