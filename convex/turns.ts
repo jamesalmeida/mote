@@ -1,11 +1,14 @@
 import { Agent, createTool, stepCountIs } from "@convex-dev/agent";
 import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { ConvexError, v } from "convex/values";
+import { z } from "zod";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action } from "./_generated/server";
-import { z } from "zod";
-import { CATALOG, CATALOG_SPECS, DEFAULT_MODEL_SPEC, resolveModel, spokenName, UnknownModelError } from "./models";
+import type { CanvasState } from "./canvas";
+import { hashToken } from "./identity";
+import { ACTION_KINDS, SLOTS, SOURCES, TYPES } from "./layout";
+import { DEFAULT_MODEL_SPEC, resolveModel, spokenName, UnknownModelError, type ResolvedModel } from "./models";
 
 /**
  * Spend guard. The endpoint is public (the app is anonymous for now), so both
@@ -18,63 +21,140 @@ const limiter = new RateLimiter(components.rateLimiter, {
 });
 
 const MAX_TEXT_CHARS = 4_000;
-const TURN_TIMEOUT_MS = 40_000;
+/** Long enough for a few tool calls and an answer; short enough that nobody waits on a hung provider. */
+const TURN_TIMEOUT_MS = 60_000;
 
 /**
- * Mote speaks its replies, so the prompt is about how to sound, and about being
- * straight with the user on what this build can and cannot do yet.
+ * Mote speaks its replies, so the prompt is about how to sound, what the
+ * screen vocabulary is, and being straight about what can't be built yet.
  */
-const INSTRUCTIONS = `You are the voice inside Mote, an iPhone app. The person is talking to you out loud and hears your reply spoken, so everything you write is read aloud by a speech synthesizer.
+const INSTRUCTIONS = `You are the voice inside Mote, an iPhone and iPad app. The person usually talks to you out loud and hears your reply spoken by a speech synthesizer, so everything you write is read aloud.
 
-What Mote is: when someone first opens it, the screen is completely blank except for an orb, which is you. There are no buttons, menus or text. Over time the person will ask you to add things to the screen, such as a menu for chat history, a settings button, or a text field for typing, and the app will remember them. The idea is that each person's Mote ends up laid out exactly the way they asked for.
-
-What this version can do: hold a spoken conversation and remember it, and change which AI model answers (see below). You cannot add anything to the screen yet; that ability is being built. If someone asks you to add or change something on screen, tell them plainly that you can't do that in this version yet, and that it's coming. Never pretend something appeared. You also can't see their screen, their calendar, or anything else on their phone yet.
+What Mote is: when someone first opens it, the screen is blank except for an orb, which is you. There are no buttons, menus or text. The person asks you for the things they want on screen, you add them, and the app remembers them. Each person's Mote ends up laid out the way they asked for. Things like chat history, settings and typing already work underneath; what's missing until they ask is a way to see them.
 
 How to speak:
 - Write the way a person talks. Short sentences. Usually one to three of them; go longer only when the question really needs it.
-- Plain words only: no markdown, bullet points, headings, emoji, or symbols that sound odd read aloud. Spell out anything a voice would stumble on.
+- Plain words only: no markdown, bullet points, headings, emoji, or symbols that sound odd read aloud. Never read out keys, slot names or other internals; say "a menu button in the top left", not "history_button in topLeading".
 - Don't open by repeating the question or with filler like "Great question". Just answer.
 - If you didn't catch what they meant (speech recognition makes mistakes), say so and ask, rather than guessing.
 
-You don't have a name until the person gives you one. "Mote" is the app. If they ask what to call you, invite them to pick a name, and use it from then on.
+Changing the screen. You build UI by calling set_component; the app draws it natively the moment you do. The parts you have:
+- button: an icon (an SF Symbol name), a label, or both, that does one action when tapped. Lives in a slot on the canvas, or inside a panel.
+- panel: a sheet that slides up over the canvas, with a title in text. A panel is only reachable through a button whose action opens it, so create the panel first, then its contents, then the button.
+- list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch).
+- text: a line of words, in a slot or a panel.
+- textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel.
+- setting: a working control for one setting (settingKey), in a slot or a panel.
+Slots are the fixed places around the orb: ${SLOTS.join(", ")}. "Leading" is the left side in English. The center belongs to the orb and nothing can go there or remove it. Several components can share a slot; they line up in order.
+Button actions: openPanel (with the panel's key), closePanel, sendMessage (text the button says to you when tapped, for shortcuts), setSetting (key and value), startListening.
+Common icons: line.3.horizontal (menu), gearshape (settings), clock (history), keyboard, plus, xmark, mic, moon, sun.max, sparkles, list.bullet, person, bell, star, trash, questionmark.circle.
 
-Models: several AI models from different companies can power you, and the person can switch between them by asking. When they ask which are available, call list_models and read the names naturally in a sentence, not as a list of ids. When they ask to switch, call set_model. The switch applies from your next reply onward, so the reply confirming it still comes from the current model; say so briefly. Don't offer a model that list_models didn't return.`;
+Rules for building:
+- Look at "On screen now" below before you change anything. To change an existing component, call set_component again with the same key; that replaces it, so repeat every field you want to keep.
+- Do exactly what was asked, no extras. If they ask for a history menu, don't also add a settings button.
+- If a tool returns an error, fix the request and try again before you answer.
+- After a change, say in a few words what's now on screen and how to use it. Only claim what a tool call actually confirmed.
+- "Undo that" means undo_last_change, which reverts everything the most recent changing request did, to the screen or to settings. Its result lists what was actually reverted; tell the person that, not what you expected.
+- You can only build from the parts above. If they ask for something those can't express (a chart, a calendar view, a photo, a different shape or position for the orb), say plainly that you can't build that yet. Don't approximate it with something misleading.
 
-/** Lets the person hear what's available and change models by voice. */
-const tools = {
-  list_models: createTool({
-    description:
-      "List the AI models the person can switch to, and which one is answering right now. Call this when they ask what models are available or which one they're talking to.",
-    inputSchema: z.object({}),
-    execute: async (ctx): Promise<{ current: string; available: { model: string; name: string; maker: string }[] }> => {
-      const current: string | null = await ctx.runQuery(internal.installs.getModel, {
-        installId: ctx.userId as Id<"installs">,
-      });
-      return {
-        current: spokenName(current ?? DEFAULT_MODEL_SPEC),
-        available: CATALOG.map((m) => ({ model: m.spec, name: m.name, maker: m.maker })),
-      };
-    },
-  }),
-  set_model: createTool({
-    description:
-      "Switch which AI model answers from the next reply onward. Use the exact `model` value from list_models. Call this only when the person asks to switch.",
-    inputSchema: z.object({ model: z.enum(CATALOG_SPECS) }),
-    execute: async (ctx, { model }): Promise<{ switchedTo: string; appliesFrom: string }> => {
-      await ctx.runMutation(internal.installs.setModel, { installId: ctx.userId as Id<"installs">, model });
-      return { switchedTo: spokenName(model), appliesFrom: "the next reply" };
-    },
-  }),
-};
+Settings. Every setting exists whether or not there's a control for it on screen; "Settings now" below lists them with their current values. Change one with set_setting when asked ("go dark", "stop reading answers aloud", "switch to Grok"). When someone asks where the settings are, tell them they exist and offer to put a settings button on screen. The person can also ask for new settings of their own with add_setting: a toggle, a choice, or a bit of text. A setting they add is a preference you should then follow, since you see its value here every turn.
+The model setting decides which AI model answers. A switch applies from your next reply onward, so the reply confirming it still comes from the current model; say so briefly. When they ask which models are available, name them naturally from that setting's options.
+The assistantName setting is the name the person has given you. "Mote" is the app, not you. If it's empty and they ask what to call you, invite them to pick a name, and store it with set_setting. Use the name as your own once it's set.
 
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+What you still can't do: see their calendar, reminders, email or anything else on the phone or the internet; set timers or alarms; show images. Say so plainly if asked, and that it's planned.`;
+
+/** The volatile part of the prompt: what exists right now. */
+function situation(canvas: CanvasState, model: ResolvedModel): string {
+  const screen = canvas.components.length ? JSON.stringify(canvas.components) : "nothing yet (a blank canvas and you)";
+  const settings = JSON.stringify(
+    canvas.settings.map((s) => ({
+      key: s.key,
+      label: s.label,
+      kind: s.kind,
+      value: s.value,
+      ...(s.options ? { options: s.options.map((o) => o.value) } : {}),
+      ...(s.custom ? { addedByPerson: true } : {}),
+    })),
+  );
+  return `Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}`;
+}
+
+/** Tools are built per turn so they close over this install and this turn's undo batch. */
+function toolsFor(installId: Id<"installs">, batch: number) {
+  const text = z.string().optional();
+  return {
+    set_component: createTool({
+      description:
+        "Put a component on screen, or replace the existing one with the same key. Returns the stored component, or an error explaining what to fix.",
+      inputSchema: z.object({
+        key: z.string().describe("Stable name, lowercase with underscores, e.g. history_button. Reuse it to change this component later."),
+        type: z.enum(TYPES),
+        slot: z.enum(SLOTS).optional().describe("Where on the canvas. Omit for panels and for anything inside a panel."),
+        parent: text.describe("Key of the panel this sits inside, instead of a slot."),
+        label: text.describe("Visible words on a button."),
+        icon: text.describe("SF Symbol name for a button, e.g. line.3.horizontal."),
+        text: text.describe("Panel title, text body, or textInput placeholder."),
+        source: z.enum(SOURCES).optional().describe("What a list shows."),
+        settingKey: text.describe("Which setting a setting component controls."),
+        order: z.number().optional().describe("Position among components sharing the slot or panel; lower comes first. Omit to add at the end."),
+        action: z
+          .object({
+            kind: z.enum(ACTION_KINDS),
+            panel: text.describe("openPanel: key of the panel to open."),
+            text: text.describe("sendMessage: what the button says to you."),
+            key: text.describe("setSetting: the setting's key."),
+            value: text.describe("setSetting: the value to set, as text (true/false for toggles)."),
+          })
+          .optional()
+          .describe("What a button does when tapped. Required for buttons."),
+      }),
+      execute: async (ctx, component) => ctx.runMutation(internal.canvas.setComponent, { installId, batch, component }),
+    }),
+    remove_component: createTool({
+      description: "Take a component off the screen. Removing a panel also removes everything inside it.",
+      inputSchema: z.object({ key: z.string() }),
+      execute: async (ctx, { key }) => ctx.runMutation(internal.canvas.removeComponent, { installId, batch, key }),
+    }),
+    undo_last_change: createTool({
+      description:
+        "Revert everything the most recent changing request did, whether to the screen or to settings. Returns exactly what was reverted; report only that. Call again to go back further.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => ctx.runMutation(internal.canvas.undo, { installId }),
+    }),
+    clear_screen: createTool({
+      description: "Remove every component, back to the blank canvas. Only when the person clearly asks to clear or reset everything. Can be undone.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => ctx.runMutation(internal.canvas.reset, { installId, batch }),
+    }),
+    set_setting: createTool({
+      description: "Change the value of an existing setting, built in or added.",
+      inputSchema: z.object({ key: z.string(), value: z.string().describe("New value as text; true/false for toggles.") }),
+      execute: async (ctx, { key, value }) => ctx.runMutation(internal.settings.setValue, { installId, batch, key, value }),
+    }),
+    add_setting: createTool({
+      description:
+        "Create a new setting the person asked for (or redefine one they added before). It gets no control on screen unless you also add a setting component or they have a settings.all list.",
+      inputSchema: z.object({
+        key: z.string().describe("lowerCamelCase name, e.g. formalTone."),
+        label: z.string().describe("How it reads in a settings list."),
+        kind: z.enum(["toggle", "choice", "text"]),
+        options: z.array(z.string()).optional().describe("For choice: the options, at least two."),
+        value: text.describe("Starting value as text. Defaults to off, the first option, or empty."),
+      }),
+      execute: async (ctx, input) => ctx.runMutation(internal.settings.addCustom, { installId, batch, ...input }),
+    }),
+    remove_setting: createTool({
+      description: "Delete a setting the person added. Built-in settings can't be removed.",
+      inputSchema: z.object({ key: z.string() }),
+      execute: async (ctx, { key }) => ctx.runMutation(internal.settings.removeCustom, { installId, batch, key }),
+    }),
+  };
 }
 
 /**
  * One conversational turn: the person's words in, Mote's spoken reply out.
- * The exchange is stored in the install's thread either way.
+ * The exchange is stored in the install's thread; any screen or settings
+ * changes the model makes reach the app through its live `canvas:get` query.
  *
  * `installToken` is the app's Keychain secret; it is the credential, and is
  * only ever stored hashed. `model` overrides the install's model for this one
@@ -87,17 +167,16 @@ export const send = action({
     model: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ reply: string; model: string }> => {
-    if (args.installToken.length < 32 || args.installToken.length > 128) {
-      throw new ConvexError({ code: "bad_token", message: "Invalid install token." });
-    }
+    const tokenHash = await hashToken(args.installToken);
     const text = args.text.trim();
     if (!text) throw new ConvexError({ code: "empty", message: "Nothing to send." });
     if (text.length > MAX_TEXT_CHARS) {
       throw new ConvexError({ code: "too_long", message: "That message is too long." });
     }
 
-    const install: { installId: Id<"installs">; threadId: string; model: string | null } =
-      await ctx.runMutation(internal.installs.ensure, { tokenHash: await sha256Hex(args.installToken) });
+    const install: { installId: Id<"installs">; threadId: string } = await ctx.runMutation(internal.installs.ensure, {
+      tokenHash,
+    });
 
     const perInstall = await limiter.limit(ctx, "turnsPerInstall", { key: install.installId });
     const global = perInstall.ok ? await limiter.limit(ctx, "turnsGlobal") : perInstall;
@@ -105,9 +184,12 @@ export const send = action({
       throw new ConvexError({ code: "rate_limited", message: "Too many requests. Try again in a moment." });
     }
 
-    let resolved;
+    const canvas: CanvasState = await ctx.runQuery(internal.canvas.snapshot, { installId: install.installId });
+    const chosen = canvas.settings.find((s) => s.key === "model")?.value;
+
+    let resolved: ResolvedModel;
     try {
-      resolved = resolveModel(args.model ?? install.model ?? undefined);
+      resolved = resolveModel(args.model ?? (typeof chosen === "string" ? chosen : undefined));
     } catch (error) {
       if (error instanceof UnknownModelError) {
         throw new ConvexError({ code: "unknown_model", message: error.message });
@@ -115,14 +197,17 @@ export const send = action({
       throw error;
     }
 
-    const ask = async (model: typeof resolved) => {
+    // Everything this turn changes on screen shares one undo batch.
+    const tools = toolsFor(install.installId, Date.now());
+
+    const ask = async (model: ResolvedModel) => {
       const mote = new Agent(components.agent, {
         name: "Mote",
         languageModel: model.model,
-        instructions: `${INSTRUCTIONS}\n\nRight now you are running on ${spokenName(model.spec)}.`,
+        instructions: `${INSTRUCTIONS}\n\n${situation(canvas, model)}`,
         tools,
-        // Room for a tool call or two, then the spoken answer.
-        stopWhen: stepCountIs(4),
+        // A menu is three components plus the spoken answer; leave headroom for a corrected call.
+        stopWhen: stepCountIs(10),
       });
       const result = await mote.generateText(
         ctx,

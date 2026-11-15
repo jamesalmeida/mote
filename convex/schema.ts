@@ -1,19 +1,120 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+/** Where a component sits on the canvas. The center belongs to the orb. */
+export const slotValidator = v.union(
+  v.literal("topLeading"),
+  v.literal("top"),
+  v.literal("topTrailing"),
+  v.literal("leading"),
+  v.literal("trailing"),
+  v.literal("bottomLeading"),
+  v.literal("bottom"),
+  v.literal("bottomTrailing"),
+);
+
+export const componentTypeValidator = v.union(
+  v.literal("button"),
+  v.literal("panel"),
+  v.literal("list"),
+  v.literal("text"),
+  v.literal("textInput"),
+  v.literal("setting"),
+);
+
+/** Data a list can show. Grows as connectors arrive. */
+export const sourceValidator = v.union(
+  v.literal("chat.history"),
+  v.literal("settings.all"),
+  v.literal("models.available"),
+);
+
+export const actionValidator = v.union(
+  v.object({ kind: v.literal("openPanel"), panel: v.string() }),
+  v.object({ kind: v.literal("closePanel") }),
+  v.object({ kind: v.literal("sendMessage"), text: v.string() }),
+  v.object({ kind: v.literal("setSetting"), key: v.string(), value: v.union(v.string(), v.boolean()) }),
+  v.object({ kind: v.literal("startListening") }),
+);
+
+/**
+ * One piece of UI the person asked for. This is the whole description: the
+ * app has a native renderer per `type` and never receives code.
+ */
+export const componentFields = {
+  /** Stable name chosen by the model, unique per install, e.g. `history_button`. */
+  key: v.string(),
+  type: componentTypeValidator,
+  /** Canvas position. Exactly one of `slot` / `parent` is set, except panels (neither). */
+  slot: v.optional(slotValidator),
+  /** Key of the panel this component lives inside. */
+  parent: v.optional(v.string()),
+  /** Position among siblings in the same slot or panel. */
+  order: v.number(),
+  label: v.optional(v.string()),
+  /** SF Symbol name. */
+  icon: v.optional(v.string()),
+  /** Body of a `text`; title of a `panel`; placeholder of a `textInput`. */
+  text: v.optional(v.string()),
+  source: v.optional(sourceValidator),
+  /** Which setting a `setting` component controls. */
+  settingKey: v.optional(v.string()),
+  action: v.optional(actionValidator),
+};
+
+export const settingValueValidator = v.union(v.string(), v.boolean());
+
+/** The definition of a setting the person added (built-ins are defined in code). */
+export const customSettingValidator = v.object({
+  label: v.string(),
+  kind: v.union(v.literal("toggle"), v.literal("choice"), v.literal("text")),
+  options: v.optional(v.array(v.string())),
+});
+
 export default defineSchema({
   /**
    * One row per app install. Identity is anonymous for now: the app holds a
    * random secret in its Keychain and we store only its SHA-256. Sign in with
    * Apple later attaches a real account to the same row.
    *
-   * Conversation history lives in the agent component's thread (`threadId`),
-   * not here.
+   * Conversation history lives in the agent component's thread (`threadId`).
    */
   installs: defineTable({
     tokenHash: v.string(),
     threadId: v.string(),
-    /** Built-in "which model answers" setting, as `provider:model`. Unset = default. */
-    model: v.optional(v.string()),
   }).index("by_tokenHash", ["tokenHash"]),
+
+  /** The person's UI tree, one row per component. */
+  components: defineTable({ installId: v.id("installs"), ...componentFields }).index("by_installId_and_key", [
+    "installId",
+    "key",
+  ]),
+
+  /**
+   * Stored setting values, plus the definition of any setting the person
+   * added. Built-in settings are defined in code (`settings.ts`) and only get
+   * a row once changed from their default.
+   */
+  settings: defineTable({
+    installId: v.id("installs"),
+    key: v.string(),
+    value: settingValueValidator,
+    /** Present only for settings the person asked Mote to add. */
+    custom: v.optional(customSettingValidator),
+  }).index("by_installId_and_key", ["installId", "key"]),
+
+  /**
+   * Undo log for everything a person can change: components and settings.
+   * Everything changed during one turn shares a `batch`, so "undo that"
+   * reverts the whole request, not one tool call. The snapshot is the state
+   * before the change; an absent snapshot means the thing did not exist.
+   */
+  changes: defineTable({
+    installId: v.id("installs"),
+    batch: v.number(),
+    target: v.union(v.literal("component"), v.literal("setting")),
+    key: v.string(),
+    component: v.optional(v.object(componentFields)),
+    setting: v.optional(v.object({ value: settingValueValidator, custom: v.optional(customSettingValidator) })),
+  }).index("by_installId_and_batch", ["installId", "batch"]),
 });

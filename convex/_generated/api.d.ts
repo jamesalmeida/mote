@@ -8,10 +8,16 @@
  * @module
  */
 
+import type * as canvas from "../canvas.js";
+import type * as changes from "../changes.js";
 import type * as health from "../health.js";
+import type * as history from "../history.js";
+import type * as identity from "../identity.js";
 import type * as installs from "../installs.js";
+import type * as layout from "../layout.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
+import type * as settings from "../settings.js";
 import type * as turns from "../turns.js";
 
 import type {
@@ -21,10 +27,16 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  canvas: typeof canvas;
+  changes: typeof changes;
   health: typeof health;
+  history: typeof history;
+  identity: typeof identity;
   installs: typeof installs;
+  layout: typeof layout;
   models: typeof models;
   providers: typeof providers;
+  settings: typeof settings;
   turns: typeof turns;
 }>;
 
