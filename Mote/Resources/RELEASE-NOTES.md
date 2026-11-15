@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.15.4 — 2026-11-15
 
 - Fixed a crash while sharing your screen: reopening the microphone after the phone's audio setup changed could abort the app (reported from build 2026.11.15.3, tapping the orb after coming back to Mote)
 - Fixed Mote going silent after you left the app while sharing: the microphone used to shut off when the audio setup changed and stay off. It now reopens straight away, and both the microphone and the speaker are started while Mote is still on screen and kept running until you stop sharing
