@@ -35,7 +35,7 @@ export const SOURCES = [
 ] as const;
 /** How a panel appears: up from the bottom, or in from the left or right edge like a menu. */
 export const PANEL_STYLES = ["sheet", "drawerLeading", "drawerTrailing"] as const;
-export const ACTION_KINDS = ["openPanel", "closePanel", "sendMessage", "setSetting", "startListening"] as const;
+export const ACTION_KINDS = ["openPanel", "closePanel", "sendMessage", "sendImage", "setSetting", "startListening"] as const;
 
 export const MAX_COMPONENTS = 40;
 const KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
@@ -54,6 +54,7 @@ export type ComponentInput = {
   source?: string;
   style?: string;
   settingKey?: string;
+  attach?: boolean;
   action?: { kind: string; panel?: string; text?: string; key?: string; value?: string | boolean };
 };
 
@@ -146,6 +147,8 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
       break;
     case "textInput":
       component.text = text;
+      // Left out, it stays as it was: retitling a field shouldn't take its photo button away.
+      component.attach = (input.attach ?? previous?.attach) === true ? true : undefined;
       break;
     case "setting": {
       const settingKey = clean(input.settingKey, 40);
@@ -190,6 +193,10 @@ function buildAction(
       const text = clean(input.text, 500);
       if (!text) return { ok: false, error: "sendMessage needs action.text: what the button says to Mote when tapped." };
       return { ok: true, action: { kind, text } };
+    }
+    case "sendImage": {
+      const text = clean(input.text, 500);
+      return { ok: true, action: text ? { kind, text } : { kind } };
     }
     case "setSetting": {
       const setting = settings.find((s) => s.key === clean(input.key, 40));

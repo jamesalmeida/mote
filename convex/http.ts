@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { ConvexError } from "convex/values";
 import { httpAction } from "./_generated/server";
+import { receive } from "./attachments";
 import { SAMPLE_RATE, synthesize } from "./speech";
 import { agentFor, fallbackFor, prepareTurn } from "./turns";
 
@@ -9,7 +10,9 @@ import { agentFor, fallbackFor, prepareTurn } from "./turns";
  *
  * The app speaks Mote's answer sentence by sentence as it arrives, so the
  * first words start before the model has finished. The body is
- * `{ installToken, text, model?, now? }`; the response is newline-delimited JSON:
+ * `{ installToken, text, model?, now?, attachments?, surface? }` (`attachments`
+ * are ids from `POST /upload`; `surface` is `"share"` when the message comes
+ * from the share sheet); the response is newline-delimited JSON:
  *
  *   {"type":"text","text":"…"}            any number of these, in order
  *   {"type":"done","model":"provider:id"} last line of a turn that worked
@@ -42,7 +45,7 @@ http.route({
 
     const body: unknown = await request.json().catch(() => null);
     if (typeof body !== "object" || body === null) return refuse(400, "bad_request", "Expected a JSON body.");
-    const { installToken, text, model, now } = body as Record<string, unknown>;
+    const { installToken, text, model, now, attachments, surface } = body as Record<string, unknown>;
     if (typeof installToken !== "string" || typeof text !== "string") {
       return refuse(400, "bad_request", "installToken and text are required strings.");
     }
@@ -55,7 +58,7 @@ http.route({
 
     let turn;
     try {
-      turn = await prepareTurn(ctx, { installToken, text, model, now });
+      turn = await prepareTurn(ctx, { installToken, text, model, now, attachments, surface: surface === "share" ? "share" : "app" });
     } catch (error) {
       const { code, message } = describe(error);
       return refuse(code === "rate_limited" ? 429 : 400, code, message);
@@ -158,6 +161,34 @@ http.route({
       const { code, message } = describe(error);
       const status = code === "rate_limited" ? 429 : code === "unavailable" || code === "failed" ? 502 : 400;
       return refuse(status, code, message);
+    }
+  }),
+});
+
+/**
+ * `POST /upload` — one image to go with the next turn.
+ *
+ * The body is the image itself (JPEG, PNG or WebP, already shrunk by the
+ * app); the install token travels in `Authorization: Bearer …`. Answers
+ * `{ id }`, which the turn then lists in `attachments`.
+ */
+http.route({
+  path: "/upload",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const answer = (status: number, value: unknown) =>
+      new Response(JSON.stringify(value), {
+        status,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    const installToken = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!installToken) return answer(401, { code: "bad_request", message: "An install token is required." });
+    try {
+      const id = await receive(ctx, { installToken, mediaType: request.headers.get("Content-Type"), body: await request.blob() });
+      return answer(200, { id });
+    } catch (error) {
+      const { code, message } = describe(error);
+      return answer(code === "rate_limited" ? 429 : code === "failed" ? 500 : 400, { code, message });
     }
   }),
 });

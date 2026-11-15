@@ -9,7 +9,8 @@ import { action, type ActionCtx } from "./_generated/server";
 import type { CanvasState } from "./canvas";
 import { toolNameFor } from "./connectionRules";
 import { callConnectionTool, type TurnConnection } from "./connections";
-import { askPhone } from "./device";
+import { attachmentIds, type TurnImage } from "./attachments";
+import { askPhone as askThePhone } from "./device";
 import { hashToken } from "./identity";
 import { ACTION_KINDS, PANEL_STYLES, SLOTS, SOURCES, TYPES } from "./layout";
 import { searchWeb } from "./search";
@@ -26,6 +27,8 @@ const limiter = new RateLimiter(components.rateLimiter, {
 });
 
 const MAX_TEXT_CHARS = 4_000;
+/** What the model reads when an image arrives with no words. */
+const WORDLESS = "(They sent this without saying anything about it.)";
 /** Long enough for a few tool calls and an answer; short enough that nobody waits on a hung provider. */
 const TURN_TIMEOUT_MS = 60_000;
 
@@ -48,10 +51,10 @@ Changing the screen. You build UI by calling set_component; the app draws it nat
 - panel: a surface that opens over the canvas, with a title in text. Its style decides how it appears: sheet slides up from the bottom (the default), drawerLeading slides in from the left edge, drawerTrailing from the right. Use a drawer on the same side as its button when they ask for a menu, a sidebar, a drawer, or a hamburger menu; use a sheet otherwise, or whichever they ask for. A panel is only reachable through a button whose action opens it, so create the panel first, then its contents, then the button.
 - list: shows live data inside a panel. Its source is one of: chat.history (the conversation so far), settings.all (every setting, each with a working control), models.available (the AI models, tap one to switch), calendar.today (today's events from the phone's calendar), calendar.upcoming (the next seven days), reminders.open (reminders not yet done, which can be ticked off in the list), alarms.all (timers counting down and alarms still to ring, which can be swiped away to cancel).
 - text: a line of words, in a slot or a panel.
-- textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel.
+- textInput: a field the person can type a message to you in instead of speaking. Goes in a slot (bottom is usual) or a panel. With attach true it also has a button for adding photos to the message.
 - setting: a working control for one setting (settingKey), in a slot or a panel.
 Slots are the fixed places around the orb: ${SLOTS.join(", ")}. "Leading" is the left side in English. The center belongs to the orb and nothing can go there or remove it. Several components can share a slot; they line up in order.
-Button actions: openPanel (with the panel's key), closePanel, sendMessage (text the button says to you when tapped, for shortcuts), setSetting (key and value), startListening.
+Button actions: openPanel (with the panel's key), closePanel, sendMessage (text the button says to you when tapped, for shortcuts), sendImage (they pick a photo and it is sent to you), setSetting (key and value), startListening.
 Common icons: line.3.horizontal (menu), gearshape (settings), clock (history), keyboard, plus, xmark, mic, moon, sun.max, sparkles, list.bullet, person, bell, star, trash, questionmark.circle.
 
 Rules for building:
@@ -90,7 +93,10 @@ Timers and alarms. start_timer is for a length of time ("timer for ten minutes")
 
 Live Activities. A Live Activity is a small panel that stays on the phone's lock screen and in the Dynamic Island while Mote is closed. A running timer gets one by itself, showing its countdown, so never make one for a timer. Beyond that, the person can ask you to keep something in view: "keep my flight on the lock screen", "count down to the meeting at three", "track my reading, I'm at forty percent". Use set_live_activity with a title, and optionally a second line, an icon, and either a countdown to a moment or a percentage. To change one, call it again with the same key and only what changed. End one with end_live_activity when they say they're done with it. Know the limits and say them when they matter: it lasts eight hours at most, there can be three at once, it can only be started or changed while Mote is open, and it does not update by itself, so it can't follow a delivery or a score. Say back what you put there.
 
-What you still can't do: read email or messages, show images. Say so plainly if asked, and that it's planned.`;
+Images. The person can send you pictures: by sharing one to Mote from another app, or from inside Mote once they have a way to attach one. You see the picture itself; say what's useful about it, read text out of it, or do what they ask with it. If one arrives with no words, say briefly what it is and ask what they'd like to do with it. To let them attach pictures inside Mote, either turn on attachments on a textInput (set its attach to true, which adds a photo button beside the field), or add a button whose action is sendImage, which opens their photo library and sends you what they pick, along with the action's text if you gave it one ("What is this?"). Add these only when asked. You can't show a picture on the screen, or make one.
+Sharing. Mote appears in the iPhone's share sheet. From any app they can share text, a link or pictures to you, add a note, and read your answer right there. Tell them this if they ask how to send you something from another app.
+
+What you still can't do: read email or messages, show images on the screen. Say so plainly if asked, and that it's planned.`;
 
 /** The volatile part of the prompt: what exists right now. */
 function situation(
@@ -98,6 +104,7 @@ function situation(
   model: ResolvedModel,
   now: string | undefined,
   connections: TurnConnection[],
+  surface: Surface,
 ): string {
   const screen = canvas.components.length ? JSON.stringify(canvas.components) : "nothing yet (a blank canvas and you)";
   const settings = JSON.stringify(
@@ -114,12 +121,25 @@ function situation(
   const connected = connections.length
     ? connections.map((c) => `${c.label} (tools start with ${c.name}__)`).join("; ")
     : "none";
-  return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}`;
+  const where =
+    surface === "share"
+      ? "\n\nThis message came through the share sheet: they are in another app, shared something to you, and are reading your reply as text in a small sheet. They can't hear you or see Mote's screen right now. Answer briefly. Anything that needs the phone (calendar, reminders, timers, Live Activities) or the screen can't be done from here; if they ask for that, say they can open Mote and ask there, and that this conversation will be waiting."
+      : "";
+  return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}${where}`;
 }
 
+/** Where the person is while this turn runs: in the app, or in the share sheet of another app. */
+export type Surface = "app" | "share";
+
 /** Tools are built per turn so they close over this install and this turn's undo batch. */
-function toolsFor(installId: Id<"installs">, batch: number) {
+function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
   const text = z.string().optional();
+  // The phone tools are carried out by the app, which isn't running behind
+  // the share sheet. Say so at once rather than wait thirty seconds for it.
+  const askPhone: typeof askThePhone =
+    surface === "share"
+      ? async () => ({ ok: false, error: "This can't be done from the share sheet. Tell them to open Mote and ask there." })
+      : askThePhone;
   return {
     set_component: createTool({
       description:
@@ -138,12 +158,13 @@ function toolsFor(installId: Id<"installs">, batch: number) {
           .optional()
           .describe("For a panel: sheet (default), drawerLeading or drawerTrailing. Omit to keep what the panel already has."),
         settingKey: text.describe("Which setting a setting component controls."),
+        attach: z.boolean().optional().describe("For a textInput: true adds a button for attaching photos to a message."),
         order: z.number().optional().describe("Position among components sharing the slot or panel; lower comes first. Omit to add at the end."),
         action: z
           .object({
             kind: z.enum(ACTION_KINDS),
             panel: text.describe("openPanel: key of the panel to open."),
-            text: text.describe("sendMessage: what the button says to you."),
+            text: text.describe("sendMessage: what the button says to you. sendImage: optional words sent with the picture."),
             key: text.describe("setSetting: the setting's key."),
             value: text.describe("setSetting: the value to set, as text (true/false for toggles)."),
           })
@@ -388,6 +409,9 @@ export type PreparedTurn = {
   model: ResolvedModel;
   tools: ToolSet;
   connections: TurnConnection[];
+  /** Images sent with this message. */
+  images: TurnImage[];
+  surface: Surface;
   now?: string;
 };
 
@@ -397,6 +421,9 @@ export type TurnArgs = {
   model?: string;
   /** The phone's local date, time and time zone, as a sentence the model can read. */
   now?: string;
+  /** Ids from `POST /upload` of images to send with the words. */
+  attachments?: unknown;
+  surface?: Surface;
 };
 
 /**
@@ -410,7 +437,10 @@ export type TurnArgs = {
  */
 export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<PreparedTurn> {
   const tokenHash = await hashToken(args.installToken);
-  const text = args.text.trim();
+  const wanted = attachmentIds(args.attachments);
+  if (!wanted.ok) throw new ConvexError({ code: "bad_request", message: wanted.message });
+  // An image can be sent with no words; the model is told that is what happened.
+  const text = args.text.trim() || (wanted.ids.length ? WORDLESS : "");
   if (!text) throw new ConvexError({ code: "empty", message: "Nothing to send." });
   if (text.length > MAX_TEXT_CHARS) {
     throw new ConvexError({ code: "too_long", message: "That message is too long." });
@@ -431,6 +461,11 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
   const connections: TurnConnection[] = await ctx.runQuery(internal.connections.forTurn, {
     installId: install.installId,
   });
+  const images: TurnImage[] | null = wanted.ids.length
+    ? await ctx.runQuery(internal.attachments.forTurn, { installId: install.installId, ids: wanted.ids })
+    : [];
+  if (!images) throw new ConvexError({ code: "bad_attachment", message: "That image couldn't be found. Send it again." });
+  const surface: Surface = args.surface ?? "app";
   const chosen = canvas.settings.find((s) => s.key === "model")?.value;
 
   let model: ResolvedModel;
@@ -451,8 +486,10 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
     model,
     // Everything this turn changes on screen or in settings shares one undo batch.
     // Mote's own tools win if a connection's tool name ever collides with one.
-    tools: { ...connectionTools(connections), ...toolsFor(install.installId, install.batch) },
+    tools: { ...connectionTools(connections), ...toolsFor(install.installId, install.batch, surface) },
     connections,
+    images,
+    surface,
     // Client-supplied, so it is clipped and only ever read by the model.
     now: args.now?.trim().slice(0, 120) || undefined,
   };
@@ -463,14 +500,28 @@ export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
   const mote = new Agent(components.agent, {
     name: "Mote",
     languageModel: model.model,
-    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now, turn.connections)}`,
+    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now, turn.connections, turn.surface)}`,
     tools: turn.tools,
     // A menu is three components plus the spoken answer; leave headroom for a corrected call.
     stopWhen: stepCountIs(10),
   });
   const thread = { threadId: turn.threadId, userId: turn.installId };
+  // Words alone go as a plain prompt; with images, as one message holding both.
+  const said = turn.images.length
+    ? {
+        messages: [
+          {
+            role: "user" as const,
+            content: [
+              { type: "text" as const, text: turn.text },
+              ...turn.images.map((image) => ({ type: "image" as const, image: new URL(image.url), mediaType: image.mediaType })),
+            ],
+          },
+        ],
+      }
+    : { prompt: turn.text };
   const request = {
-    prompt: turn.text,
+    ...said,
     // A spoken reply should start fast, so every provider is asked to think
     // lightly. Each provider reads only its own block.
     providerOptions: {

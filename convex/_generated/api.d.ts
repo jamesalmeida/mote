@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as attachments from "../attachments.js";
 import type * as canvas from "../canvas.js";
 import type * as changes from "../changes.js";
 import type * as connectionRules from "../connectionRules.js";
@@ -34,6 +35,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  attachments: typeof attachments;
   canvas: typeof canvas;
   changes: typeof changes;
   connectionRules: typeof connectionRules;

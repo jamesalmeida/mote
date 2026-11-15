@@ -41,6 +41,8 @@ export const actionValidator = v.union(
   v.object({ kind: v.literal("openPanel"), panel: v.string() }),
   v.object({ kind: v.literal("closePanel") }),
   v.object({ kind: v.literal("sendMessage"), text: v.string() }),
+  /** Pick a photo and send it, with these words if any. */
+  v.object({ kind: v.literal("sendImage"), text: v.optional(v.string()) }),
   v.object({ kind: v.literal("setSetting"), key: v.string(), value: v.union(v.string(), v.boolean()) }),
   v.object({ kind: v.literal("startListening") }),
 );
@@ -67,6 +69,8 @@ export const componentFields = {
   source: v.optional(sourceValidator),
   /** Panels only: a sheet from the bottom, or a drawer from one side. */
   style: v.optional(panelStyleValidator),
+  /** `textInput` only: photos can be attached to a message. */
+  attach: v.optional(v.boolean()),
   /** Which setting a `setting` component controls. */
   settingKey: v.optional(v.string()),
   action: v.optional(actionValidator),
@@ -138,6 +142,14 @@ export default defineSchema({
       }),
     ),
   }).index("by_installId_and_name", ["installId", "name"]),
+
+  /** An image the person sent: who it belongs to and where its bytes are. */
+  attachments: defineTable({
+    installId: v.id("installs"),
+    storageId: v.id("_storage"),
+    mediaType: v.string(),
+    bytes: v.number(),
+  }).index("by_installId", ["installId"]),
 
   /**
    * Work the model has asked the phone to do: read the calendar, add a

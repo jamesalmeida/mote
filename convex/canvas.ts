@@ -70,6 +70,7 @@ export const setComponent = internalMutation({
       source: v.optional(v.string()),
       style: v.optional(v.string()),
       settingKey: v.optional(v.string()),
+      attach: v.optional(v.boolean()),
       action: v.optional(actionInput),
     }),
   },
