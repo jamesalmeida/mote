@@ -114,7 +114,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - `agent-device screenshot` does not capture the Dynamic Island; the T3 `device_screenshot` tool does. Reinstalling the app ends its Live Activities.
 - In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
 - Companion mode exists because iOS suspends an app that lets go of audio in the background and won't let it start audio again from there. Anything that deactivates the session or stops the microphone engine while `Conversation.companion` is true ends the conversation silently.
-- The two extensions and the app must name the same Keychain group (`keychain-access-groups` in both entitlements files, `AppIdentifierPrefix` in both Info.plists). Change one without the other and things shared to Mote arrive as a stranger.
+- The app, the share extension and the broadcast extension must all name the same Keychain group (`keychain-access-groups` in each entitlements file, `AppIdentifierPrefix` in each Info.plist). Change one without the other and things shared to Mote arrive as a stranger.
 - A share sheet's app row scrolls: a newly installed extension is usually off to the right, not missing.
 - The iOS simulator denies AlarmKit permission instantly without showing a prompt, so only the notification fallback runs there.
 - Drive `agent-device` from the repo directory; from another directory it reports the simulator as owned by a different workspace.
