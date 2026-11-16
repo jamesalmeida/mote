@@ -49,7 +49,8 @@ phone:   a calendar/reminder tool queues a `deviceActions` row and waits ─▶ 
 
 service: a connection's tool ─▶ the server calls the MCP endpoint with the stored token ─▶ text back
 
-planned: Jev triage before step 3
+jev:     while the turn is being put together, one call asks Jev which tool groups and which memories
+         the message needs (`convex/route.ts`); memories are chosen by it, tool picks are only recorded
 ```
 
 Because tools write to the database and the app subscribes, UI "pops in" with no special plumbing: the renderer just redraws when rows change.
@@ -88,7 +89,7 @@ Keys are Convex environment variables: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `X
 - **One internal message and tool format, one adapter per provider** (Anthropic, OpenAI, xAI, Google). Switching models never changes the tools or the stored history. Implemented with Convex's agent component (threads + messages) over the AI SDK's provider packages, as the Convex guidelines require for durable LLM conversations.
 - Models are addressed as `provider:model`. The default is `anthropic:claude-opus-5-5` at low effort. A small tested catalog (`convex/models.ts`) is what the person can switch between by voice today.
 - **Which model answers is a built-in setting**, so comparing providers is itself something you ask the orb for ("let me pick the model").
-- **Jev makes cheap, fast yes/no calls** (planned; the key is set but nothing calls it yet). Putting it in front of every turn was measured and dropped, see `STRATEGY.md`; the intended first use is deciding when the person has finished speaking. The original idea was triage: what kind of request this is, which tools to load, whether to ask a clarifying question. Same pattern as Memex's tag suggestions (`@typesafe-ai/sdk`, System One).
+- **Jev makes cheap, fast yes/no calls, and one runs in front of every turn** (`convex/route.ts`, `@typesafe-ai/sdk`, System One, the pattern Memex uses for tags). Measured from Convex on 2026-11-15: 45 to 120 ms for one call asking about eleven tool groups and sixty memories. An earlier note here said a triage call cost more than it saved; that was never measured against Jev and was wrong. The call runs beside the turn's other preparation, so it adds almost nothing. Today it does two things. It chooses which memories go in the prompt once there are more than forty. And it records which tool groups it would have picked next to the groups the turn really used (`routing` table, `npx convex run route:report`); every tool still goes to the model. Withholding tools by group waits on that record showing Jev doesn't leave out a group that was needed, and on a way for the model to ask for a group it wasn't given. It fails open: no key, an error or a slow answer change nothing about the turn. The message, Mote's previous reply and the memory texts are what Jev sees.
 
 ## Voice
 

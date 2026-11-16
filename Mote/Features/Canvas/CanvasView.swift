@@ -99,6 +99,7 @@ struct CanvasView: View {
                 phone.start()
                 // Timers may have rung while the app was away.
                 AlarmCenter.shared.refresh()
+                RoutineCenter.shared.refresh()
                 // Sharing the screen turns on listening from other apps, and turns it off again.
                 ScreenShare.shared.onChange = { [conversation] sharing in conversation.setCompanion(sharing) }
                 ScreenShare.shared.check()
@@ -117,6 +118,11 @@ struct CanvasView: View {
                 // standing down there would cancel the very turn that asked.
                 break
             }
+        }
+        // A routine's notification was tapped: do what it says, as if they had asked.
+        .onChange(of: RoutineCenter.shared.due, initial: true) { _, _ in
+            guard let due = RoutineCenter.shared.takeDue() else { return }
+            conversation.say(RoutineCenter.message(title: due.title, prompt: due.prompt))
         }
         #if DEBUG
         .task {

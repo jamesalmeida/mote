@@ -58,7 +58,7 @@ mote/
 │   ├── Features/Components/ # renderer for generated UI: slots, component views, actions
 │   ├── Features/Panels/    # generated sheets and drawers; history, model, calendar, reminder and alarm lists
 │   ├── Models/             # CanvasModels (Swift mirror of the canvas JSON)
-│   ├── Services/           # CanvasStore, MoteConvex, MoteBackend, SpeechListener, SpeechVoice (+ StreamedAudioPlayer), AlarmCenter, LiveActivityCenter, PhoneTools, InstallIdentity, ConvexConfig
+│   ├── Services/           # CanvasStore, MoteConvex, MoteBackend, SpeechListener, SpeechVoice (+ StreamedAudioPlayer), AlarmCenter, RoutineCenter, LocationFinder, LiveActivityCenter, PhoneTools, InstallIdentity, ConvexConfig
 │   ├── Features/SafeMode/  # SafeModeView (GSVBuildSection)
 │   └── Resources/          # Assets, Info.plist (generated), entitlements, RELEASE-NOTES.md
 ├── MoteWidgets/            # widget extension: draws Live Activities (lock screen, Dynamic Island)

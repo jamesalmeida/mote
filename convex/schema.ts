@@ -174,6 +174,24 @@ export default defineSchema({
     result: v.optional(v.string()),
   }).index("by_installId_and_status", ["installId", "status"]),
 
+  /** One lasting fact Mote keeps about a person between conversations. See `memories.ts`. */
+  memories: defineTable({
+    installId: v.id("installs"),
+    text: v.string(),
+  }).index("by_installId", ["installId"]),
+
+  /**
+   * What Jev said a turn would need next to what the turn then used. No words
+   * from the conversation are kept, only tool-group names. See `route.ts`.
+   */
+  routing: defineTable({
+    installId: v.id("installs"),
+    status: v.string(),
+    ms: v.number(),
+    picked: v.array(v.string()),
+    used: v.array(v.string()),
+  }),
+
   /**
    * Undo log for everything a person can change: components and settings.
    * Everything changed during one turn shares a `batch`, so "undo that"

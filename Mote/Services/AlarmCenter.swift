@@ -265,4 +265,14 @@ final class AlarmCenter: NSObject, UNUserNotificationCenterDelegate {
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
     }
+
+    /// A notification was tapped. A routine's carries what Mote should now do.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let info = response.notification.request.content.userInfo
+        guard let title = info[RoutineCenter.titleKey] as? String, let prompt = info[RoutineCenter.promptKey] as? String else { return }
+        await MainActor.run { RoutineCenter.shared.tapped(title: title, prompt: prompt) }
+    }
 }

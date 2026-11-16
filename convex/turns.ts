@@ -14,6 +14,8 @@ import { askPhone as askThePhone } from "./device";
 import { hashToken } from "./identity";
 import { ACTION_KINDS, PANEL_STYLES, SLOTS, SOURCES, TYPES } from "./layout";
 import { searchWeb } from "./search";
+import { ALWAYS_SHOWN, choose, describe as describeMemories, RELEVANT, type Memory } from "./memories";
+import { ask as askJev, type Routing } from "./route";
 import { DEFAULT_MODEL_SPEC, resolveModel, spokenName, UnknownModelError, type ResolvedModel } from "./models";
 
 /**
@@ -31,6 +33,8 @@ const MAX_TEXT_CHARS = 4_000;
 const WORDLESS = "(They sent this without saying anything about it.)";
 /** Long enough for a few tool calls and an answer; short enough that nobody waits on a hung provider. */
 const TURN_TIMEOUT_MS = 60_000;
+/** How long a turn waits for Jev to pick memories before showing the newest instead. */
+const MEMORY_WAIT_MS = 600;
 
 /**
  * Mote speaks its replies, so the prompt is about how to sound, what the
@@ -95,9 +99,12 @@ Live Activities. A Live Activity is a small panel that stays on the phone's lock
 
 Images. The person can send you pictures: by sharing one to Mote from another app, or from inside Mote once they have a way to attach one. You see the picture itself; say what's useful about it, read text out of it, or do what they ask with it. If one arrives with no words, say briefly what it is and ask what they'd like to do with it. To let them attach pictures inside Mote, either turn on attachments on a textInput (set its attach to true, which adds a photo button beside the field), or add a button whose action is sendImage, which lets them take a photo or pick one from their library and sends it to you, along with the action's text if you gave it one ("What is this?"). Give the action from camera for a button that goes straight to the camera ("a camera button"), from library for one that goes straight to their photos, or neither to offer both. The photo button on a text field always offers both. Add these only when asked. You can't show a picture on the screen, or make one.
 Seeing their screen. The person can share their screen with you, then leave Mote and talk to you from any other app; each time they ask something, you are shown their screen as it is at that moment. To start, call share_screen (or they can use a button whose action is shareScreen, or Safe Mode): the phone shows a sheet, and sharing begins when they tap Start Broadcast on it, so tell them to tap that. "Screen sharing now" below says whether it is on right now; go by that and never by earlier messages, because they may have stopped it since. If it is off and they ask you to look at their screen, or ask about something on it, call share_screen straight away, without first saying you can't see it or asking whether you should, then tell them to tap Start Broadcast and ask again. While it is on, the phone shows a recording indicator, the microphone stays on, and you keep listening without the orb being tapped; they hear your answers whatever the speech setting is. It ends when they say to stop (stop_sharing_screen), tap the same button, or stop it from the phone's own recording indicator. You only see the screen when they speak, not continuously, and you can't control the phone. Offer this when they ask for help with something in another app.
+Memory. You keep lasting facts about the person between conversations; "What you remember about them" below lists them. Use them naturally, without announcing that you remembered. Save a new one with remember when they ask you to ("remember that…"), and also, without being asked, when they tell you something lasting about themselves that will help later: a name, a relationship, a preference, where they live or work, something that recurs. One fact per memory, worded to stand on its own. Don't save passing things (what they are doing right now, a one-off request), anything they would expect to stay private such as passwords or card numbers, or what you saw on their screen or in a picture unless they ask. When you save something unasked, say so in a few words ("I'll remember that") so it is never a surprise. If a fact changes, forget the old one and remember the new. "What do you know about me" is answered from the list. "Forget that" is forget_memory with its id; "forget everything about me" is forget_memory with all, and only then.
+Location. get_location says where the phone is right now: a place name, an address and coordinates. The phone asks their permission the first time. Use it when the answer depends on where they are ("what's near me", "how far is that", "the weather here"), and not otherwise. Don't read out coordinates. It is where they are at this moment only: you can't follow them or know when they arrive somewhere.
+Routines. A routine is something you do for them at a set time: "every weekday at eight, tell me my day", "at six tonight, read me the score". set_routine takes a title, the time, optionally the days, and a prompt: the instruction you will be handed when it fires, written to yourself in full, because you won't have this conversation in front of you then ("Tell them today's calendar events and open reminders, then the weather where they are"). At that time the phone shows a notification with the title. When they tap it, Mote opens, you receive the prompt as a message beginning "Routine:", and you carry it out and answer as if they had just asked, without remarking that it was scheduled. Be straight about the limit when you set one: it arrives as a notification they tap, and nothing runs until they do, so it can't speak up by itself or watch for something to change. The phone asks permission for notifications the first time. For a plain nudge with nothing to work out ("remind me to call mum at five"), a reminder or an alarm is the better tool. Say back the title, time and days. get_routines lists them; remove_routine ends one.
 Sharing to Mote. Mote appears in the iPhone's share sheet. From any app they can share text, a link or pictures to you, add a note, and read your answer right there. Tell them this if they ask how to send you something from another app.
 
-What you still can't do: read email or messages, show images on the screen. Say so plainly if asked, and that it's planned.`;
+What you still can't do: read email or messages, show images on the screen, send a notification that isn't a routine, or do anything while Mote is closed. Say so plainly if asked, and that it's planned.`;
 
 /** The volatile part of the prompt: what exists right now. */
 function situation(
@@ -107,6 +114,7 @@ function situation(
   connections: TurnConnection[],
   surface: Surface,
   sharing: boolean | undefined,
+  remembered: string,
 ): string {
   const screen = canvas.components.length ? JSON.stringify(canvas.components) : "nothing yet (a blank canvas and you)";
   const settings = JSON.stringify(
@@ -129,7 +137,7 @@ function situation(
       : surface === "screen"
         ? "\n\nThey are sharing their screen with you and talking to you from another app. The last picture with their message is their screen at the moment they finished speaking. Mote is minimized: they hear you but can't see Mote, so don't point them at anything on Mote's own screen, and keep answers short enough to follow while doing something else. Answer about what's on their screen when that is what they mean (\"what does this mean\", \"which one should I pick\", \"where do I tap\"), describing where things are in words. If the picture doesn't show what they're asking about, say what you do see. You can't tap, type or scroll for them. Don't describe the screen unless asked."
         : `\n\n${screenNote(sharing)}`;
-  return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}${where}`;
+  return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}\n\nWhat you remember about them:\n${remembered}${where}`;
 }
 
 /**
@@ -153,7 +161,7 @@ export function screenNote(sharing: boolean | undefined): string {
 export type Surface = "app" | "share" | "screen";
 
 /** Tools are built per turn so they close over this install and this turn's undo batch. */
-function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
+export function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
   const text = z.string().optional();
   // The phone tools are carried out by the app, which isn't running behind
   // the share sheet. Say so at once rather than wait thirty seconds for it.
@@ -395,12 +403,86 @@ function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
       inputSchema: z.object({}),
       execute: async (ctx) => askPhone(ctx, installId, "screen.stop", {}),
     }),
+    remember: createTool({
+      description:
+        "Keep one lasting fact about the person for future conversations. One fact per call, worded so it makes sense on its own later (\"Their partner is called Dana\", not \"she's called Dana\"). Returns the stored memory.",
+      inputSchema: z.object({ fact: z.string() }),
+      execute: async (ctx, { fact }) => ctx.runMutation(internal.memories.add, { installId, text: fact }),
+    }),
+    forget_memory: createTool({
+      description:
+        "Forget something you remembered. Give the id shown in brackets in the list of what you remember. all: true forgets everything, and is only for when they clearly ask for that.",
+      inputSchema: z.object({ id: text, all: z.boolean().optional() }),
+      execute: async (ctx, { id, all }): Promise<unknown> => {
+        if (all) return ctx.runMutation(internal.memories.clear, { installId });
+        if (!id) return { ok: false, error: "Give the id of the memory to forget, or all: true." };
+        return ctx.runMutation(internal.memories.remove, { installId, id });
+      },
+    }),
+    search_memories: createTool({
+      description:
+        "Look through everything you remember about the person for what bears on a question. Only needed when the list in your instructions says it is showing some of them.",
+      inputSchema: z.object({ about: z.string().describe("What you want to know, as a question or a few words.") }),
+      execute: async (ctx, { about }): Promise<unknown> => {
+        const all: Memory[] = await ctx.runQuery(internal.memories.forInstall, { installId });
+        return findMemories(all, about, (await askJev({ message: about, memories: all, hasConnections: false })).memories);
+      },
+    }),
+    get_location: createTool({
+      description:
+        "Where the phone is right now: a place name, an address, coordinates and how accurate they are. The phone asks the person's permission the first time.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "location.current", {}),
+    }),
+    set_routine: createTool({
+      description:
+        "Schedule something for you to do at a set time, or change the routine with the same key. The phone shows a notification then; when they tap it you are given the prompt and carry it out. Returns the routine and when it next fires.",
+      inputSchema: z.object({
+        key: z.string().describe("Stable name, lowercase with underscores, e.g. morning_brief. Reuse it to change this routine."),
+        title: z.string().describe("A few words, shown on the notification: Morning brief."),
+        prompt: z.string().describe("The instruction you will be handed when it fires, complete in itself."),
+        time: text.describe("For a repeating routine: the time of day on their phone, 24-hour HH:mm. 08:00."),
+        days: z
+          .array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]))
+          .optional()
+          .describe("For a repeating routine: which days. Omit for every day."),
+        at: text.describe("For a routine that happens once: the moment, ISO 8601 with offset. Give this instead of time and days."),
+      }),
+      execute: async (ctx, routine) => askPhone(ctx, installId, "routine.set", routine),
+    }),
+    remove_routine: createTool({
+      description: "End a routine. Use its key.",
+      inputSchema: z.object({ key: z.string() }),
+      execute: async (ctx, { key }) => askPhone(ctx, installId, "routine.remove", { key }),
+    }),
+    get_routines: createTool({
+      description: "List the routines that are set: each one's key, title, prompt, schedule and next time.",
+      inputSchema: z.object({}),
+      execute: async (ctx) => askPhone(ctx, installId, "routine.list", {}),
+    }),
     complete_reminder: createTool({
       description: "Mark a reminder as done. Use the id from get_reminders.",
       inputSchema: z.object({ id: z.string() }),
       execute: async (ctx, { id }) => askPhone(ctx, installId, "reminders.complete", { id }),
     }),
   };
+}
+
+/**
+ * The memories that answer `about`: Jev's picks when it answered, otherwise
+ * the ones sharing a word with the question. Pure.
+ */
+export function findMemories(all: Memory[], about: string, relevance: Record<string, number> | null) {
+  let found: Memory[];
+  if (relevance) {
+    found = all
+      .filter((memory) => (relevance[memory.id] ?? 0) >= RELEVANT)
+      .sort((a, b) => (relevance[b.id] ?? 0) - (relevance[a.id] ?? 0));
+  } else {
+    const words = about.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+    found = all.filter((memory) => words.some((word) => memory.text.toLowerCase().includes(word)));
+  }
+  return { memories: found.slice(0, ALWAYS_SHOWN).map(({ id, text: fact }) => ({ id, fact })), outOf: all.length };
 }
 
 /**
@@ -446,6 +528,10 @@ export type PreparedTurn = {
   images: TurnImage[];
   surface: Surface;
   sharing?: boolean;
+  /** The person's memories as the prompt lists them. */
+  remembered: string;
+  /** What Jev made of the message. Settles on its own; never rejects. */
+  routing: Promise<Routing>;
   now?: string;
 };
 
@@ -493,14 +579,25 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
     throw new ConvexError({ code: "rate_limited", message: "Too many requests. Try again in a moment." });
   }
 
-  const canvas: CanvasState = await ctx.runQuery(internal.canvas.snapshot, { installId: install.installId });
-  const connections: TurnConnection[] = await ctx.runQuery(internal.connections.forTurn, {
-    installId: install.installId,
-  });
-  const images: TurnImage[] | null = wanted.ids.length
-    ? await ctx.runQuery(internal.attachments.forTurn, { installId: install.installId, ids: wanted.ids })
-    : [];
+  const [canvas, connections, images, memories, before]: [CanvasState, TurnConnection[], TurnImage[] | null, Memory[], string | null] =
+    await Promise.all([
+      ctx.runQuery(internal.canvas.snapshot, { installId: install.installId }),
+      ctx.runQuery(internal.connections.forTurn, { installId: install.installId }),
+      wanted.ids.length ? ctx.runQuery(internal.attachments.forTurn, { installId: install.installId, ids: wanted.ids }) : [],
+      ctx.runQuery(internal.memories.forInstall, { installId: install.installId }),
+      ctx.runQuery(internal.route.lastReply, { threadId: install.threadId }),
+    ]);
   if (!images) throw new ConvexError({ code: "bad_attachment", message: "That image couldn't be found. Send it again." });
+
+  // Jev reads the message while everything else is being put together. Its
+  // answer is waited for only when there are too many memories to show them
+  // all, and then not for long: the newest are shown if it is slow.
+  const routing = askJev({ message: text, before: before ?? undefined, memories, hasConnections: connections.length > 0 });
+  const relevance =
+    memories.length > ALWAYS_SHOWN
+      ? (await Promise.race([routing, new Promise<null>((resolve) => setTimeout(() => resolve(null), MEMORY_WAIT_MS))]))?.memories ?? null
+      : null;
+  const remembered = describeMemories(choose(memories, relevance), memories.length);
   const surface: Surface = args.surface ?? "app";
   const chosen = canvas.settings.find((s) => s.key === "model")?.value;
 
@@ -527,6 +624,8 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
     images,
     surface,
     sharing: args.sharing,
+    remembered,
+    routing,
     // Client-supplied, so it is clipped and only ever read by the model.
     now: args.now?.trim().slice(0, 120) || undefined,
   };
@@ -537,7 +636,7 @@ export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
   const mote = new Agent(components.agent, {
     name: "Mote",
     languageModel: model.model,
-    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now, turn.connections, turn.surface, turn.sharing)}`,
+    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now, turn.connections, turn.surface, turn.sharing, turn.remembered)}`,
     tools: turn.tools,
     // A menu is three components plus the spoken answer; leave headroom for a corrected call.
     stopWhen: stepCountIs(10),

@@ -30,6 +30,8 @@
 	<string>When you ask Mote about your schedule, or to add, change or remove an event, it reads and edits your calendar. Events are only sent to the AI model when you ask about them.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Mote uses the camera when you choose to take a photo to send it.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>When you ask Mote something that depends on where you are, like what is nearby or the weather here, it looks up your location for that question. It is only sent to the AI model when you ask.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Mote listens through the microphone when you tap the orb, so you can talk to it. Your speech is turned into text on this device.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>

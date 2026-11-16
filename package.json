@@ -17,6 +17,7 @@
     "@ai-sdk/xai": "^5.0.46",
     "@convex-dev/agent": "^0.7.9",
     "@convex-dev/rate-limiter": "^0.4.3",
+    "@typesafe-ai/sdk": "^0.7.0",
     "ai": "^7.0.173",
     "convex": "^1.42.1",
     "zod": "^3.25.76"

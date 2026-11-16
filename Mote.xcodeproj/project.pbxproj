@@ -25,12 +25,15 @@
 		2DA5F5275915C4D85A57171E /* MoteBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A647394BC2D58AF7F6DC817 /* MoteBackend.swift */; };
 		2F4CB248390A3640A44F5956 /* SpeechVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA37ABE684DE4A1705C6FAE /* SpeechVoice.swift */; };
 		30D488F6B9625A5910118FC6 /* InstallIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */; };
+		36699FF252ABBC4955C216C1 /* RoutineCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234DCC39CA8DD61043137117 /* RoutineCenter.swift */; };
 		36EE674E5B6BA8FAACB126F4 /* MoteLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9A0611FCA0757EB5CC8BF07 /* MoteLiveActivity.swift */; };
 		36FFBA2FD1BAE43C2CCB1DD1 /* SentenceSplitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */; };
 		487238C73F6DB11E6D3108A3 /* PhoneToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93B0A3915AE60500820D779 /* PhoneToolsTests.swift */; };
 		4999CFC2CA0FEC707E6BA54A /* MoteShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FCBE6B12034DB55D56AEF036 /* MoteShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D87C852815B9C88CA216400 /* AudioRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 235E612B4698E0A9A416248F /* AudioRoute.swift */; };
+		509CB8A6952F27549A0CDE06 /* LocationFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FDA9C29C0E9DE6EF66B7FB6 /* LocationFinder.swift */; };
 		535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B195FB5425546EFC4654B1 /* SafeModeView.swift */; };
+		582DF9946911CF1F48906013 /* RoutinesAndLocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF24F85FA4A32306104E8BE2 /* RoutinesAndLocationTests.swift */; };
 		585CE2A7A900847780DFFCB6 /* VoiceAndOrbTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D57722E68FB977DC3800525 /* VoiceAndOrbTests.swift */; };
 		5C2EA11E9BC752F8B1EB1371 /* ImagesAndSharingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E47D1BB823265EDE4FBE86 /* ImagesAndSharingTests.swift */; };
 		5D9069548A2FFE55B4488AAF /* ScreenSignals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B65BA193861234E528DB8D /* ScreenSignals.swift */; };
@@ -141,6 +144,7 @@
 		16B195FB5425546EFC4654B1 /* SafeModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeModeView.swift; sourceTree = "<group>"; };
 		1763FA68FA9622B0B7DD8229 /* MoteScreen.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MoteScreen.entitlements; sourceTree = "<group>"; };
 		1C2CC0B1AEB2FDE3D5DC4055 /* PanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelView.swift; sourceTree = "<group>"; };
+		234DCC39CA8DD61043137117 /* RoutineCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineCenter.swift; sourceTree = "<group>"; };
 		235E612B4698E0A9A416248F /* AudioRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRoute.swift; sourceTree = "<group>"; };
 		2D57722E68FB977DC3800525 /* VoiceAndOrbTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAndOrbTests.swift; sourceTree = "<group>"; };
 		2F3B93D9206BAD944F1196A8 /* FoldAwareCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldAwareCenter.swift; sourceTree = "<group>"; };
@@ -178,6 +182,7 @@
 		881D4297CB19940172C610BF /* AudioLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioLevel.swift; sourceTree = "<group>"; };
 		88766EFF8848D31B0F85224D /* ShareText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareText.swift; sourceTree = "<group>"; };
 		8B66B6F2F0160EC623BF4D3D /* CanvasActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasActions.swift; sourceTree = "<group>"; };
+		8FDA9C29C0E9DE6EF66B7FB6 /* LocationFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationFinder.swift; sourceTree = "<group>"; };
 		905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlotsOverlay.swift; sourceTree = "<group>"; };
 		91AE0AA8AD3489E3DA8F4EAB /* PhoneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBridge.swift; sourceTree = "<group>"; };
 		9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallIdentity.swift; sourceTree = "<group>"; };
@@ -201,6 +206,7 @@
 		F979E184D878457047454ADF /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
 		FC80886EF2E687976CD56C59 /* Mote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Mote.entitlements; sourceTree = "<group>"; };
 		FCBE6B12034DB55D56AEF036 /* MoteShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MoteShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF24F85FA4A32306104E8BE2 /* RoutinesAndLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesAndLocationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -256,11 +262,13 @@
 				36D62286C972D02E32AE5E4D /* ConvexConfig.swift */,
 				9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */,
 				757B62AFC66E314A2D9DF556 /* LiveActivityCenter.swift */,
+				8FDA9C29C0E9DE6EF66B7FB6 /* LocationFinder.swift */,
 				0A647394BC2D58AF7F6DC817 /* MoteBackend.swift */,
 				0B2D032F767C4C5D1074BF8A /* MoteConvex.swift */,
 				E98BE27F0090AE30DA78BAAF /* PCMChunker.swift */,
 				91AE0AA8AD3489E3DA8F4EAB /* PhoneBridge.swift */,
 				035A88551DF1B9B922C2C22E /* PhoneTools.swift */,
+				234DCC39CA8DD61043137117 /* RoutineCenter.swift */,
 				A4FB1FC4E706E276C2CB578C /* ScreenShare.swift */,
 				65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */,
 				ECC77B56C066D3008A38FCC3 /* SpeechListener.swift */,
@@ -297,6 +305,7 @@
 				06E47D1BB823265EDE4FBE86 /* ImagesAndSharingTests.swift */,
 				634456C524668AAA8AFC8102 /* LiveActivityTests.swift */,
 				F93B0A3915AE60500820D779 /* PhoneToolsTests.swift */,
+				FF24F85FA4A32306104E8BE2 /* RoutinesAndLocationTests.swift */,
 				6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */,
 				2D57722E68FB977DC3800525 /* VoiceAndOrbTests.swift */,
 			);
@@ -621,6 +630,7 @@
 				77DEBF5E2B170DCF60E3950F /* ImagePrep.swift in Sources */,
 				822C4A9936CAEA2EA51AE739 /* InstallIdentity.swift in Sources */,
 				1B531DA5C11B11FAAFED5D0A /* LiveActivityCenter.swift in Sources */,
+				509CB8A6952F27549A0CDE06 /* LocationFinder.swift in Sources */,
 				CDF374ED5111A8BF856C6981 /* MoteActivityAttributes.swift in Sources */,
 				18B6350B42DF329916DB9864 /* MoteApp.swift in Sources */,
 				9D891A0FA6025B1472757B4E /* MoteBackend.swift in Sources */,
@@ -633,6 +643,7 @@
 				C59A614629783BBA926D076B /* PhoneLists.swift in Sources */,
 				20D6017C24095B72F0D0EEB6 /* PhoneTools.swift in Sources */,
 				7A86CF6A652F59D80E91595F /* PickedPhoto.swift in Sources */,
+				36699FF252ABBC4955C216C1 /* RoutineCenter.swift in Sources */,
 				535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */,
 				BA52759107FE0AD5B0DC063A /* ScreenShare.swift in Sources */,
 				2AD11EF5D9BF570D9A872C7F /* ScreenSignals.swift in Sources */,
@@ -671,6 +682,7 @@
 				5C2EA11E9BC752F8B1EB1371 /* ImagesAndSharingTests.swift in Sources */,
 				1208570554351AB46C21ABC7 /* LiveActivityTests.swift in Sources */,
 				487238C73F6DB11E6D3108A3 /* PhoneToolsTests.swift in Sources */,
+				582DF9946911CF1F48906013 /* RoutinesAndLocationTests.swift in Sources */,
 				36FFBA2FD1BAE43C2CCB1DD1 /* SentenceSplitterTests.swift in Sources */,
 				585CE2A7A900847780DFFCB6 /* VoiceAndOrbTests.swift in Sources */,
 			);

@@ -1,6 +1,6 @@
 # ROADMAP — Mote
 
-> **Last updated:** 2026-11-14  
+> **Last updated:** 2026-11-15  
 > **Status:** Stage 0 shipped. Stage 1 is code-complete on `main` and waiting for a device test and an upload.
 
 See `PRD.md` / `DESIGN.md` / `STRATEGY.md` (milestone table lives in `STRATEGY.md`).
@@ -30,7 +30,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 
 - [x] Talk: voice in, any provider, voice out (neural voice), history saved in Convex
 - [x] Build: UI by request, persisted, restored instantly from local cache
-- [ ] Grow: settings ✓, typing ✓, model picker ✓, undo/reset ✓, voice picker ✓, web search ✓, Jev triage
+- [x] Grow: settings ✓, typing ✓, model picker ✓, undo/reset ✓, voice picker ✓, web search ✓, Jev in front of every turn ✓ (picks memories; tool picks recorded, not yet acted on)
 
 **Done when:** a new install can be talked into a personal layout that survives relaunch, and broken layouts can be undone.
 
@@ -41,6 +41,9 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 - [ ] Realtime voice engines (OpenAI, xAI, Gemini)
 - [x] Device tools: calendar ✓, reminders ✓, alarms/timers ✓, Live Activities ✓ (self-updating ones still to do)
 - [x] Pictures in, and Mote in the share sheet
+- [x] Memory ✓, location ✓, routines ✓ (a notification you tap; running by themselves needs push)
+- [ ] Push: an APNs key, then routines that answer on their own and Live Activities that update themselves
+- [ ] Wake word for hands-free use
 - [ ] Connections: MCP servers ✓, API-key services, data-bound components
 - [ ] Accounts and multi-device
 

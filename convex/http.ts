@@ -1,7 +1,9 @@
 import { httpRouter } from "convex/server";
 import { ConvexError } from "convex/values";
+import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { receive } from "./attachments";
+import { compare } from "./route";
 import { SAMPLE_RATE, synthesize } from "./speech";
 import { agentFor, fallbackFor, prepareTurn } from "./turns";
 
@@ -69,6 +71,7 @@ http.route({
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         let saidAnything = false;
+        const toolsCalled: string[] = [];
 
         const answerWith = async (model: typeof turn.model) => {
           const { mote, thread, request: generation } = agentFor(turn, model);
@@ -87,6 +90,7 @@ http.route({
           };
           for await (const part of result.fullStream) {
             if (part.type === "start-step" || part.type === "tool-input-start" || part.type === "tool-call") {
+              if (part.type === "tool-call") toolsCalled.push(part.toolName);
               endStretch();
             } else if (part.type === "text-delta" && part.text) {
               controller.enqueue(line({ type: "text", text: part.text }));
@@ -115,6 +119,20 @@ http.route({
           }
           if (!saidAnything) throw new ConvexError({ code: "empty_reply", message: "The model returned nothing to say." });
           controller.enqueue(line({ type: "done", model: used.spec }));
+          // After the reply is out: what Jev expected this turn to need, beside what it used.
+          try {
+            const routing = await turn.routing;
+            const { picked, used: usedGroups } = compare(routing, toolsCalled);
+            await ctx.runMutation(internal.route.record, {
+              installId: turn.installId,
+              status: routing.status,
+              ms: routing.ms,
+              picked,
+              used: usedGroups,
+            });
+          } catch (error) {
+            console.warn("routing not recorded", error);
+          }
         } catch (error) {
           console.error("turn failed", error);
           controller.enqueue(line({ type: "error", ...describe(error) }));

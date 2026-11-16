@@ -40,7 +40,9 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/SpeechVoice.swift` | Speaks a queue of sentences: the server's neural voice, or the phone's synthesizer when that fails or is chosen. |
 | `Mote/Services/StreamedAudioPlayer.swift` | Plays PCM as it arrives (`AVAudioEngine`); `drain()` reads the player clock instead of trusting callbacks. |
 | `Mote/Services/PCMChunker.swift`, `AudioLevel.swift` | Bytes → samples across chunk boundaries; loudness as 0...1 for the orb. |
-| `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. |
+| `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. Also the app's notification delegate, so it passes a tapped routine on. |
+| `Mote/Services/RoutineCenter.swift` | Routines: a title, a schedule and a prompt, delivered as a local notification and run when tapped. |
+| `Mote/Services/LocationFinder.swift` | Where the phone is, one reading per question, with a place name from MapKit. |
 | `Mote/Services/LiveActivityCenter.swift` | Starts, updates and ends Live Activities by key; the rules for what the model may ask for; `TimerStoppedIntent`. |
 | `Shared/MoteActivityAttributes.swift` | The one Live Activity shape, compiled into the app and the widget. Changing it changes both. |
 | `MoteScreen/` | The broadcast extension (`com.gsv.mote.screen`): `SampleHandler` receives the screen's frames from the system, `FrameKeeper` holds the latest one. Runs in its own process with very little memory. |
@@ -73,6 +75,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/speech.ts`, `convex/voices.ts` | Voice synthesis (limits, the request, the upstream call) and the voice list. The list is its own file because settings and speech import each other. |
 | `convex/attachments.ts` | Pictures: the upload check, ownership, and the addresses a turn hands the model. |
 | `convex/search.ts` | Web search as one tool for every model: a separate small request whose plain-text answer is all that enters the thread. |
+| `convex/memories.ts` | What Mote remembers about a person: storing, forgetting, and choosing which memories go in the prompt. |
+| `convex/route.ts` | Jev in front of a turn: the tool groups, the one call that asks about groups and memories, and the record of its picks against what the turn used. |
 | `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |

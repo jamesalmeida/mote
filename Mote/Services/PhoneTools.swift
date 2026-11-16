@@ -3,7 +3,8 @@ import Foundation
 import UIKit
 
 /// What Mote can do on the phone itself: read and add calendar events and
-/// reminders, set timers and alarms, and keep Live Activities on the lock screen. The model can only name one of these tools and pass arguments;
+/// reminders, set timers and alarms, say where the phone is, schedule
+/// routines, and keep Live Activities on the lock screen. The model can only name one of these tools and pass arguments;
 /// everything that touches the person's data is native code here.
 ///
 /// Access is requested the first time a tool needs it, never at launch.
@@ -61,6 +62,10 @@ final class PhoneTools {
             try await requireRemindersAccess()
         } else if tool == "timer.start" || tool == "alarm.set" {
             await AlarmCenter.shared.prepare()
+        } else if tool == "location.current" {
+            try await LocationFinder.shared.prepare()
+        } else if tool == "routine.set" {
+            await RoutineCenter.shared.prepare()
         }
     }
 
@@ -108,6 +113,17 @@ final class PhoneTools {
                 throw Failure.badRequest("alarms.cancel needs the id from the list of timers and alarms.")
             }
             return Self.json(try AlarmCenter.shared.cancel(id: id))
+        case "location.current":
+            return try await LocationFinder.shared.current()
+        case "routine.set":
+            let routine = try await RoutineCenter.shared.set(RoutineCenter.plan(arguments, now: .now))
+            return RoutineCenter.json(routine, now: .now, calendar: .current)
+        case "routine.remove":
+            guard let key = arguments["key"] as? String else { throw Failure.badRequest("routine.remove needs the routine's key.") }
+            return RoutineCenter.json(try RoutineCenter.shared.remove(key: key), now: .now, calendar: .current)
+        case "routine.list":
+            RoutineCenter.shared.refresh()
+            return RoutineCenter.shared.routines.map { RoutineCenter.json($0, now: .now, calendar: .current) }
         case "screen.share":
             guard UIApplication.shared.applicationState == .active else {
                 throw Failure.badRequest("The Start Broadcast sheet can only be shown while Mote is on screen.")

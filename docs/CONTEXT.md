@@ -2,7 +2,7 @@
 
 **What user context exists, where it lives, how it reaches AI / features.**
 
-_Last updated: 2026-11-14 — the turn model sees its thread, the screen and the settings; Jev triage and connector context are still plan._
+_Last updated: 2026-11-15 — the turn model sees its thread, the screen, the settings and the person's memories; Jev reads each message to pick memories and to record which tool groups it expects._
 
 ---
 
@@ -11,7 +11,7 @@ _Last updated: 2026-11-14 — the turn model sees its thread, the screen and the
 | Consumer | Where built | Entry |
 |---|---|---|
 | Turn model (any provider) | Convex action | `convex/turns.ts` (`send`) — system prompt in `INSTRUCTIONS` |
-| Jev triage | Convex action, before the turn model | planned |
+| Jev (TypeSafe System One) | `convex/route.ts`, beside turn preparation | sees the message, Mote's previous reply, and each memory's text; nothing else |
 | Realtime voice session | provider session configured by Convex | planned (M5) |
 
 ---
@@ -20,7 +20,9 @@ _Last updated: 2026-11-14 — the turn model sees its thread, the screen and the
 
 | Layer | Holds | Canonical? |
 |---|---|---|
-| Convex | users, messages, components, layoutOps, settings, connections, deviceActions | Yes |
+| Convex | users, messages, components, layoutOps, settings, connections, deviceActions, memories, routing (tool-group names only, no words) | Yes |
+| UserDefaults on the phone | routines (title, prompt, schedule), timers and alarms | Yes; the model sees them only through a tool call |
+| Core Location | where the phone is, one reading per question | Not stored; sent to the model only as that tool's result |
 | On-device cache (`canvas.json` in Application Support) | last known component tree and settings, for instant launch | No (mirror) |
 | Keychain | session token | Yes, for identity only |
 | iOS stores (EventKit) | calendar, reminders | Yes; read by `PhoneTools` for a tool call or an on-screen list |

@@ -79,7 +79,7 @@ _Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone
 - [x] Streamed replies (`POST /turn`): speech starts at the first sentence. Simulator timing: first words after ~1.7 s on a four-sentence answer
 - [x] Safe Mode typing fallback with the reply shown as text; time-to-first-words in Status; history labelled per model
 - [x] `preparing` orb phase until the microphone is really open
-- [ ] Jev: key is set; nothing calls it. Model routing was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s on chat turns; a triage call costs more than that). The promising use is end-of-speech detection, which needs a device
+- [x] Jev: in front of every turn since 2026-11-15 (see "Memory, location, routines and Jev"). Routing chat to a cheaper model was measured and rejected (Opus first words 1.4 s vs Haiku 1.0 s); the old note that a triage call cost more than that was not a measurement of Jev and was wrong
 - [ ] Not verified on a real device: everything touch-related was driven through the simulator's accessibility layer
 
 ## Build `2026.11.15.1` — after the first device session
@@ -121,6 +121,21 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] The model is told about captions and about the keyboard, so it stops offering workarounds
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
+
+## Memory, location, routines and Jev (not yet in a build)
+
+Asked for by James on 2026-11-15, with questions about how Jev should route a turn.
+
+- [x] **Memory** (`convex/memories.ts`): short facts per install, up to 300. Tools `remember`, `forget_memory` (one, or all), `search_memories`. Listed in the prompt every turn with their ids. The model saves when asked and when told something lasting, and says so
+- [x] **Jev in front of every turn** (`convex/route.ts`): one System One call asks which of twelve tool groups and which memories the message needs. Measured from Convex: 45 to 120 ms with sixty memories. Past forty memories its answer chooses what is shown (the newest eight always are); a 600 ms wait, then the newest forty instead
+- [x] **Tool picks are recorded, not acted on**: the `routing` table keeps Jev's picks beside the groups whose tools the turn called. `npx convex run route:report` gives latency and `wouldHaveMissed`. First seven turns on dev: median 101 ms, no misses, six groups picked a turn at the 0.2 bar, so the bar would need raising for withholding to save much
+- [x] A test fails if a tool is added without a group
+- [x] **Location** (`LocationFinder`, `get_location`): when-in-use only, one reading per question, reverse-geocoded with MapKit. Coordinates rounded; approximate-only permission is said to the model
+- [x] **Routines** (`RoutineCenter`, `set_routine` / `remove_routine` / `get_routines`): daily, chosen days, or once. A local notification at the time; tapping it hands Mote the prompt as a message beginning "Routine:". Stored on the phone. Twenty at most, forty scheduled notifications
+- [x] Verified in the simulator (iPhone 18 Pro) against dev: two facts remembered and then used unprompted in a later answer ("for you and Dana… it's vegetarian"); "where am I" after the permission prompt ("San Francisco City Hall, on Van Ness"); a one-off routine notified on the minute and, tapped, read the reminders and answered. 78 backend tests, 80 Swift tests
+- [ ] Not verified: a routine tapped while Mote is closed (the delegate is set in `MoteApp.init` for this); repeating schedules firing on later days; location on a device; Jev on production
+- [ ] Limit: a routine does nothing until tapped. Doing the work at the time and pushing the answer needs an APNs key in Convex env, which only the account holder can create
+- [ ] Limit: memories are per install, so the iPhone and iPad each have their own until there are accounts. No screen for reviewing them yet; ask Mote
 
 ## Screen sharing believed on after it stopped (not yet in a build)
 
