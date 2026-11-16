@@ -2,7 +2,7 @@
 
 > Engineering mental model + traps. Product: `DESIGN.md`. Visual: `DESIGN_LANGUAGE.md`. Start: `CLAUDE.md`.
 
-> **Last updated:** 2026-11-14
+> **Last updated:** 2026-11-15
 
 ## One-paragraph mental model
 
@@ -61,13 +61,14 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Features/Panels/PhoneLists.swift` | Calendar and reminder rows, read straight from the phone. |
 | `Mote/Services/MoteBackend.swift` | HTTP to Convex: the streamed turn (`/turn`), and touch changes (setting, undo, clear). |
 | `Mote/Services/InstallIdentity.swift` | Anonymous Keychain secret; the app's only credential. |
-| `Mote/Services/PersonIdentity.swift` | The secret a person's devices share through iCloud Keychain, and `PersonLink`, which presents it to the server so they get the same memories and settings. |
+| `Mote/Services/PersonIdentity.swift` | The secret a person's devices share through iCloud Keychain, and `PersonLink`, which presents it to the server so they get one Mote: the same screen, conversation, settings, memories and connections. |
 | `Mote/Services/ConvexConfig.swift` | Debug → dev deployment, Release → prod. |
 | `Mote/Models/CanvasModels.swift` | Swift mirror of the canvas JSON. Lenient on purpose: unknown types/slots/actions decode and are skipped. |
 | `Mote/Services/CanvasStore.swift` | The screen as data: live query, disk cache, setting reads, optimistic setting writes. |
 | `Mote/Services/MoteConvex.swift` | WebSocket client; `live(path)` turns a JSON-string query into a decoded stream. |
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one component), `SettingControl`, `CanvasActions` (what buttons do) + `PanelRouter`. |
-| `Mote/Features/Panels/` | `PanelView` (a generated panel's contents), `DrawerOverlay` (panels that slide in from a side), `HistoryList`, the model list. |
+| `Mote/Features/Panels/` | `PanelView` (a generated panel's contents), `DrawerOverlay` (panels that slide in from a side), `HistoryList`, `MemoriesList`, the model list. |
+| `Mote/Services/ChatExport.swift` | The conversation as a text file for the share sheet (`exportChat`), and `Presenter`, which shows a system sheet over whatever is in front. |
 | `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, type to Mote, connections, status, `GSVBuildSection`. |
 | `Mote/Features/SafeMode/ConnectionsSection.swift` | List, connect and disconnect outside services. |
 | `Mote/Resources/` | Assets, generated `Info.plist`, entitlements, bundled `RELEASE-NOTES.md`. |
@@ -79,6 +80,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/search.ts` | Web search as one tool for every model: a separate small request whose plain-text answer is all that enters the thread. |
 | `convex/memories.ts` | What Mote remembers about a person: storing, forgetting, and choosing which memories go in the prompt. |
 | `convex/route.ts` | Jev in front of a turn: the tool groups, the one call that asks about groups and memories, and the record of its picks against what the turn used. |
+| `convex/requests.ts` | Passing on what Mote couldn't do: the `request_feature` tool opens an issue in the repo named in Convex env, or comments on the one already open for the same request. |
 | `convex/routines.ts` | Routines that run by themselves: the server's copy of each device's list, when each next runs (time-zone aware), the run itself (an ordinary turn on the `routine` surface) and the notification that carries the answer. |
 | `convex/apns.ts` | Sending to Apple's push service (Node, HTTP/2, signed with the key in Convex env). |
 | `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
@@ -93,7 +95,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/*.test.ts` | `npm test`. |
 | `MoteTests/` | Swift Testing suite. Run: `xcodebuild test -project Mote.xcodeproj -scheme Mote -destination 'platform=iOS Simulator,id=<udid>'`. |
 | `convex/models.ts` | `provider:model` resolution and the switchable catalog. |
-| `convex/installs.ts` | Install lookup/creation by token hash; hands out the turn's undo batch. `join` is how a person's devices come to share memories and settings (`identity.ownerOf` says whose rows a device uses). |
+| `convex/installs.ts` | Install lookup/creation by token hash; hands out the turn's undo batch. `join` is how a person's devices become one Mote (`identity.ownerOf` says whose screen, conversation, settings, memories and connections a device uses), and moves a joining device's own things across. |
 | `convex/providers.ts` | `providers:listModels`: what each key can use; doubles as a key check. |
 | `convex/convex.config.ts` | Mounts the agent (threads/messages) and rate-limiter components. |
 
@@ -124,6 +126,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 - In an expanded Dynamic Island, a live countdown wraps one character per line unless its width is pinned (`fixedSize` on a hidden widest-value text), and `maxHeight: .infinity` in a region makes the island as tall as it can go.
 - An `AVAudioEngine` remembers the microphone's format from when it first looked. After the audio session's category or route changes, installing a tap on that engine aborts the app with an Objective-C exception Swift can't catch. Use `closeMicrophone(fresh: true)` (a new engine) across any such change; this crashed build `2026.11.15.3`.
 - TestFlight crash reports the tester chose to send are readable: `GET /v1/apps/{id}/betaFeedbackCrashSubmissions`, then `/v1/betaFeedbackCrashSubmissions/{id}/crashLog` (`logText`).
+- `-moteDebugPanel <key>` opens a panel at launch (Debug). Use it when UI automation's taps don't register on the canvas's glass buttons; buttons inside sheets and bars respond normally.
+- A device's own rows are not where its things are once it has a `homeId`. Anything keyed by `installId` that belongs to the person must go through `identity.ownerOf`; only what belongs to the device (`deviceActions`, `routines`, `pushTargets`, `attachments`) uses the install directly.
 - `-moteDebugCompanion YES` forces the held-open audio mode in the simulator; with `-moteDebugSay` and `-moteDebugSayAfter <seconds>` a turn can be run after minimizing the app.
 - Companion mode exists because iOS suspends an app that lets go of audio in the background and won't let it start audio again from there. Anything that deactivates the session or stops the microphone engine while `Conversation.companion` is true ends the conversation silently.
 - The app, the share extension and the broadcast extension must all name the same Keychain group (`keychain-access-groups` in each entitlements file, `AppIdentifierPrefix` in each Info.plist). Change one without the other and things shared to Mote arrive as a stranger.

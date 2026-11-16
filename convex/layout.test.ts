@@ -62,6 +62,17 @@ describe("buildComponent", () => {
     expectError(buildComponent({ key: "t", type: "text", text: "x", slot: "center" }, [], settings), "slot must be one of");
   });
 
+  test("a list can show what Mote remembers, and a button can export the conversation", () => {
+    const list = buildComponent({ key: "memory_list", type: "list", parent: "history_panel", source: "memories.all" }, [panel], settings);
+    expect(list.ok && list.component.source).toBe("memories.all");
+    const button = buildComponent(
+      { key: "export_button", type: "button", parent: "history_panel", icon: "square.and.arrow.up", action: { kind: "exportChat", text: "ignored" } },
+      [panel],
+      settings,
+    );
+    expect(button.ok && button.component.action).toEqual({ kind: "exportChat" });
+  });
+
   test("a text input defaults to the bottom slot", () => {
     const result = buildComponent({ key: "input", type: "textInput" }, [], settings);
     expect(result.ok && result.component.slot).toBe("bottom");

@@ -21,11 +21,14 @@ export async function findInstall(ctx: QueryCtx | MutationCtx, installToken: str
 }
 
 /**
- * Whose memories and settings an install uses. On its own, its own. Once the
- * person's devices have found each other (see `installs.join`), every one of
- * them uses the first device's, so there is one set of rows and nothing to
- * keep in step. The screen, the conversation and requests to the phone stay
- * with each device.
+ * Whose things an install uses: its screen, conversation, settings, memories,
+ * connections and undo log. On its own, its own. Once the person's devices
+ * have found each other (see `installs.join`), every one of them uses the
+ * first device's, so there is one set of rows and nothing to keep in step.
+ *
+ * What stays with each device is what only that device can do or be: requests
+ * to the phone (`deviceActions`), its routines and push address, the pictures
+ * it uploads, and its rate limits.
  */
 export async function ownerOf(ctx: QueryCtx | MutationCtx, installId: Id<"installs">): Promise<Id<"installs">> {
   let owner = installId;
@@ -36,4 +39,11 @@ export async function ownerOf(ctx: QueryCtx | MutationCtx, installId: Id<"instal
     owner = install.homeId;
   }
   return owner;
+}
+
+/** The conversation an install takes part in: its home's, once it has one. */
+export async function threadOf(ctx: QueryCtx | MutationCtx, install: Doc<"installs">): Promise<string> {
+  if (!install.homeId) return install.threadId;
+  const home = await ctx.db.get("installs", await ownerOf(ctx, install._id));
+  return home?.threadId ?? install.threadId;
 }

@@ -40,9 +40,17 @@ struct PanelView: View {
                 systemImage: "square.dashed",
                 description: Text("Ask Mote to put something in this panel.")
             )
-        } else if children.count == 1, children[0].source == "chat.history" {
-            // History on its own gets the whole sheet, so it can open at the latest message.
+        } else if let buttons = Self.barButtons(among: children) {
+            // History on its own gets the whole sheet, so it can open at the
+            // latest message; buttons asked for alongside it go in the top bar.
             HistoryList(embedded: false)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        ForEach(buttons) { button in
+                            ComponentView(component: button, placement: .panel)
+                        }
+                    }
+                }
         } else {
             List {
                 ForEach(children) { child in
@@ -50,6 +58,15 @@ struct PanelView: View {
                 }
             }
         }
+    }
+
+    /// The buttons to put in the top bar, when a panel holds the conversation
+    /// and otherwise only buttons; nil for any other panel. Pure.
+    static func barButtons(among children: [Component]) -> [Component]? {
+        let lists = children.filter { $0.kind == .list }
+        let buttons = children.filter { $0.kind == .button }
+        guard lists.count == 1, lists[0].source == "chat.history", buttons.count == children.count - 1 else { return nil }
+        return buttons
     }
 
     @ViewBuilder
@@ -73,6 +90,12 @@ struct PanelView: View {
             Section("Reminders") { RemindersList() }
         case (.list, "alarms.all"):
             Section("Timers and alarms") { AlarmsList() }
+        case (.list, "memories.all"):
+            Section {
+                MemoriesList()
+            } footer: {
+                Text("Swipe one away to forget it. The same on all your devices.")
+            }
         case (.list, _):
             // A data source from a newer server than this build.
             EmptyView()

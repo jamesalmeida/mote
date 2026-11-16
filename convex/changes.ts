@@ -6,6 +6,10 @@ import { ownerOf } from "./identity";
  * The undo log. Every write to `components` or `settings` goes through
  * `writeComponent` / `writeSetting`, which first record what was there, so
  * nothing a person changes by voice or by touch is ever unrecoverable.
+ *
+ * The screen, the settings and this log are the person's, not the device's:
+ * every function here takes whichever device is asking and goes by `ownerOf`,
+ * so "undo" on one device reverts the last change made on any of them.
  */
 
 type ComponentRow = Omit<Doc<"components">, "_id" | "_creationTime" | "installId">;
@@ -38,12 +42,7 @@ async function applyComponent(ctx: MutationCtx, installId: Id<"installs">, key: 
   return current;
 }
 
-/**
- * Settings are the person's, so the row lives with the device that is home to
- * them all (`ownerOf`); the undo log stays with the device that made the change.
- */
-async function applySetting(ctx: MutationCtx, installId: Id<"installs">, key: string, next: SettingRow | null) {
-  const owner = await ownerOf(ctx, installId);
+async function applySetting(ctx: MutationCtx, owner: Id<"installs">, key: string, next: SettingRow | null) {
   const current = await findSetting(ctx, owner, key);
   if (current && next) await ctx.db.replace("settings", current._id, { installId: owner, key, ...next });
   else if (current) await ctx.db.delete("settings", current._id);
@@ -56,7 +55,8 @@ async function applySetting(ctx: MutationCtx, installId: Id<"installs">, key: st
  * Clock time alone isn't enough, since two taps (or a tap and a turn) can land
  * in the same millisecond and would then undo together.
  */
-export async function nextBatch(ctx: MutationCtx, installId: Id<"installs">): Promise<number> {
+export async function nextBatch(ctx: MutationCtx, asking: Id<"installs">): Promise<number> {
+  const installId = await ownerOf(ctx, asking);
   const latest = await ctx.db
     .query("changes")
     .withIndex("by_installId_and_batch", (q) => q.eq("installId", installId))
@@ -68,11 +68,12 @@ export async function nextBatch(ctx: MutationCtx, installId: Id<"installs">): Pr
 /** Store (or with `null`, delete) a component, logging its previous state under `batch`. */
 export async function writeComponent(
   ctx: MutationCtx,
-  installId: Id<"installs">,
+  asking: Id<"installs">,
   batch: number,
   key: string,
   next: ComponentRow | null,
 ) {
+  const installId = await ownerOf(ctx, asking);
   const previous = await applyComponent(ctx, installId, key, next);
   await ctx.db.insert("changes", {
     installId,
@@ -86,11 +87,12 @@ export async function writeComponent(
 /** Store (or with `null`, delete) a setting row, logging its previous state under `batch`. */
 export async function writeSetting(
   ctx: MutationCtx,
-  installId: Id<"installs">,
+  asking: Id<"installs">,
   batch: number,
   key: string,
   next: SettingRow | null,
 ) {
+  const installId = await ownerOf(ctx, asking);
   const previous = await applySetting(ctx, installId, key, next);
   await ctx.db.insert("changes", {
     installId,
@@ -102,7 +104,8 @@ export async function writeSetting(
 }
 
 /** Revert the most recent batch. Returns what changed back, newest change first; empty if there was nothing to undo. */
-export async function undoLatest(ctx: MutationCtx, installId: Id<"installs">): Promise<Undone[]> {
+export async function undoLatest(ctx: MutationCtx, asking: Id<"installs">): Promise<Undone[]> {
+  const installId = await ownerOf(ctx, asking);
   const latest = await ctx.db
     .query("changes")
     .withIndex("by_installId_and_batch", (q) => q.eq("installId", installId))

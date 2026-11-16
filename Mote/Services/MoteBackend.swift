@@ -19,7 +19,7 @@ struct MoteBackend {
     }
 
     private enum Kind: String {
-        case action, mutation
+        case action, mutation, query
     }
 
     private static let session: URLSession = {
@@ -214,24 +214,44 @@ struct MoteBackend {
         _ = try await call(.mutation, "connections:remove", ["name": name])
     }
 
+    /// The conversation, oldest first, asked for once: more of it than the
+    /// list on screen follows. For an export.
+    func history(limit: Int) async throws -> [HistoryMessage] {
+        guard let json = try await call(.query, "history:list", ["limit": limit]) as? String,
+              let messages = try? JSONDecoder().decode([HistoryMessage].self, from: Data(json.utf8))
+        else { throw Failure.server("The server sent something unreadable.") }
+        return messages
+    }
+
+    /// The person swiped a memory away.
+    func forgetMemory(id: String) async throws {
+        _ = try await call(.mutation, "memories:forgetFromApp", ["id": id])
+    }
+
     /// How the server answered `join(person:)`.
     struct Joined: Equatable {
-        /// "first" (no other device of theirs has checked in), "joined" (now using another device's memories and settings) or "same".
+        /// "first" (no other device of theirs has checked in), "joined" (now sharing one Mote with their other devices) or "same".
         var status: String
         /// What this device brought with it when it joined.
         var memories = 0
         var settings = 0
+        /// Parts of its screen the other devices didn't already have.
+        var screen = 0
+        var connections = 0
     }
 
     /// Says which person this device belongs to, by the secret their devices
-    /// share (`PersonIdentity`), so they all get the same memories and settings.
+    /// share (`PersonIdentity`), so they all show the same screen and
+    /// conversation and use the same settings, memories and connections.
     func join(person: String) async throws -> Joined {
         let value = try await call(.mutation, "installs:join", ["person": person]) as? [String: Any]
         guard let status = value?["status"] as? String else { throw Failure.server("The server sent something unreadable.") }
         return Joined(
             status: status,
             memories: (value?["memories"] as? NSNumber)?.intValue ?? 0,
-            settings: (value?["settings"] as? NSNumber)?.intValue ?? 0
+            settings: (value?["settings"] as? NSNumber)?.intValue ?? 0,
+            screen: (value?["screen"] as? NSNumber)?.intValue ?? 0,
+            connections: (value?["connections"] as? NSNumber)?.intValue ?? 0
         )
     }
 

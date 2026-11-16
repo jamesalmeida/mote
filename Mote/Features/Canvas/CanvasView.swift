@@ -142,6 +142,12 @@ struct CanvasView: View {
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                 conversation.say(text)
             }
+            // `-moteDebugPanel history_panel` opens a panel by key, once the screen has it:
+            // UI automation's taps don't always register on the canvas's glass buttons.
+            if let key = UserDefaults.standard.string(forKey: "moteDebugPanel"), !key.isEmpty {
+                for _ in 0..<40 where store.panel(key) == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                if store.panel(key) != nil { router.open = .init(key: key) }
+            }
             // `-moteDebugPhase listening [-moteDebugHeard "words"]` holds one orb look for a screenshot.
             if let name = UserDefaults.standard.string(forKey: "moteDebugPhase"),
                let phase = OrbPhase.allCases.first(where: { "\($0)" == name }) {

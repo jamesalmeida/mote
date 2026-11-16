@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { nextBatch, undoLatest, writeComponent, type Undone } from "./changes";
-import { findInstall } from "./identity";
+import { findInstall, ownerOf } from "./identity";
 import { buildComponent, danglingButtons, MAX_COMPONENTS, removalSet, sortComponents, type Component } from "./layout";
 import { loadSettings, type SettingView } from "./settings";
 
@@ -14,7 +14,9 @@ function toComponent(doc: Doc<"components">): Component {
   return component;
 }
 
-async function loadDocs(ctx: QueryCtx | MutationCtx, installId: Id<"installs">): Promise<Doc<"components">[]> {
+/** The screen an install shows: its home's, once the person's devices have found each other. */
+async function loadDocs(ctx: QueryCtx | MutationCtx, asking: Id<"installs">): Promise<Doc<"components">[]> {
+  const installId = await ownerOf(ctx, asking);
   return await ctx.db
     .query("components")
     .withIndex("by_installId_and_key", (q) => q.eq("installId", installId))

@@ -24,6 +24,7 @@ import type * as layout from "../layout.js";
 import type * as memories from "../memories.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
+import type * as requests from "../requests.js";
 import type * as route from "../route.js";
 import type * as routines from "../routines.js";
 import type * as search from "../search.js";
@@ -55,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   memories: typeof memories;
   models: typeof models;
   providers: typeof providers;
+  requests: typeof requests;
   route: typeof route;
   routines: typeof routines;
   search: typeof search;

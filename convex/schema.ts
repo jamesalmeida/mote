@@ -32,6 +32,8 @@ export const sourceValidator = v.union(
   v.literal("calendar.upcoming"),
   v.literal("reminders.open"),
   v.literal("alarms.all"),
+  /** What Mote remembers about the person; they can swipe one away to forget it. */
+  v.literal("memories.all"),
 );
 
 /** How a panel appears. A missing style is a sheet. */
@@ -52,6 +54,8 @@ export const actionValidator = v.union(
   v.object({ kind: v.literal("startListening") }),
   /** Start sharing the screen with Mote, or stop if already sharing. */
   v.object({ kind: v.literal("shareScreen") }),
+  /** Hand the conversation to the phone's share sheet as a text file. */
+  v.object({ kind: v.literal("exportChat") }),
 );
 
 /**
@@ -225,6 +229,19 @@ export default defineSchema({
     /** A one-off that has run, kept until the phone stops listing it. */
     doneAt: v.optional(v.number()),
   }).index("by_installId_and_key", ["installId", "key"]),
+
+  /**
+   * Something a person asked for that Mote couldn't do, filed as an issue for
+   * the people who build it. One row per issue; the same request again adds
+   * to `asks` and to the issue instead of opening another. See `requests.ts`.
+   */
+  requests: defineTable({
+    /** The title boiled down, which is how a repeat is recognised. */
+    slug: v.string(),
+    title: v.string(),
+    issue: v.number(),
+    asks: v.number(),
+  }).index("by_slug", ["slug"]),
 
   /**
    * What Jev said a turn would need next to what the turn then used. No words

@@ -58,6 +58,9 @@ struct CanvasActions {
             // The same button starts and stops it.
             router.open = nil
             if ScreenShare.shared.isActive { ScreenShare.shared.stop() } else { ScreenShare.shared.present() }
+        case "exportChat":
+            let store = store
+            Task { @MainActor in await ChatExport.run(store: store) }
         case "setSetting":
             guard let key = action.key, let value = action.value else { return }
             store.set(key, to: value)

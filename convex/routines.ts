@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Sent } from "./apns";
 import { nextBatch } from "./changes";
-import { findInstall } from "./identity";
+import { findInstall, threadOf } from "./identity";
 import { runTurn } from "./turns";
 
 /**
@@ -293,7 +293,7 @@ export const begin = internalMutation({
     const target = canPush() ? await targetOf(ctx, install._id) : null;
     return {
       installId: install._id,
-      threadId: install.threadId,
+      threadId: await threadOf(ctx, install),
       batch: await nextBatch(ctx, install._id),
       title: routine.title,
       prompt: routine.prompt,

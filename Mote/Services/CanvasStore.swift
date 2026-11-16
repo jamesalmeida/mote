@@ -94,6 +94,17 @@ final class CanvasStore {
         return name.isEmpty ? nil : name
     }
 
+    /// Who said a message: "You", or Mote's name plus the model that wrote
+    /// the reply, so answers from different models can be told apart.
+    func speaker(of message: HistoryMessage) -> String {
+        if message.isFromPerson { return "You" }
+        let name = assistantName ?? "Mote"
+        guard let modelID = message.model else { return name }
+        let options = setting("model")?.options ?? []
+        let label = options.first { $0.value.hasSuffix(":\(modelID)") }?.label ?? modelID
+        return "\(name) · \(label)"
+    }
+
     // MARK: Changing things by touch
 
     /// Update a setting from a control. Shown immediately; rolled back if the server refuses.

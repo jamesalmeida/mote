@@ -32,6 +32,7 @@ export const SOURCES = [
   "calendar.upcoming",
   "reminders.open",
   "alarms.all",
+  "memories.all",
 ] as const;
 /** How a panel appears: up from the bottom, or in from the left or right edge like a menu. */
 export const PANEL_STYLES = ["sheet", "drawerLeading", "drawerTrailing"] as const;
@@ -43,6 +44,7 @@ export const ACTION_KINDS = [
   "setSetting",
   "startListening",
   "shareScreen",
+  "exportChat",
 ] as const;
 
 export const MAX_COMPONENTS = 40;
@@ -218,6 +220,7 @@ function buildAction(
     case "closePanel":
     case "startListening":
     case "shareScreen":
+    case "exportChat":
       return { ok: true, action: { kind } };
   }
 }

@@ -16,6 +16,46 @@ import Testing
         #expect(joined?.contains("3 memories") == true)
         #expect(PersonLink.note(for: .init(status: "first")) != nil)
         #expect(PersonLink.note(for: .init(status: "same")) == nil)
+        // Already together, but its screen only came across now.
+        #expect(PersonLink.note(for: .init(status: "same", screen: 2))?.contains("2 parts of the screen") == true)
+    }
+
+    @Test func buttonsBesideTheConversationGoInThePanelsTopBar() {
+        let history = Component(key: "history_list", type: "list", parent: "p", source: "chat.history")
+        let export = Component(key: "export_button", type: "button", parent: "p", icon: "square.and.arrow.up", action: .init(kind: "exportChat"))
+        let note = Component(key: "note", type: "text", parent: "p", text: "Hello")
+        let memories = Component(key: "memory_list", type: "list", parent: "p", source: "memories.all")
+        #expect(PanelView.barButtons(among: [history]) == [])
+        #expect(PanelView.barButtons(among: [history, export]) == [export])
+        #expect(PanelView.barButtons(among: [history, export, note]) == nil, "anything else and it is an ordinary list of sections")
+        #expect(PanelView.barButtons(among: [memories, export]) == nil)
+        #expect(PanelView.barButtons(among: [export]) == nil)
+    }
+
+    @Test func anExportReadsAsATranscript() {
+        let zone = TimeZone(identifier: "America/Chicago")!
+        let messages = [
+            HistoryMessage(id: "1", role: "user", text: "What's this?", at: 1_794_800_000_000, model: nil, images: ["https://example.com/a.jpg"]),
+            HistoryMessage(id: "2", role: "assistant", text: "A heron.", at: 1_794_800_005_000, model: "claude-opus-5-5", images: nil),
+        ]
+        let text = ChatExport.text(
+            messages,
+            name: "Pip",
+            exported: Date(timeIntervalSince1970: 1_794_800_100),
+            zone: zone,
+            locale: Locale(identifier: "en_US")
+        ) { $0.isFromPerson ? "You" : "Pip · Claude Opus 5.5" }
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        #expect(lines[0] == "Conversation with Pip")
+        #expect(lines[1].hasSuffix("· 2 messages"))
+        #expect(lines[2] == "")
+        #expect(lines[3].hasPrefix("You · Nov 15, 2026"))
+        #expect(lines[4] == "What's this?")
+        #expect(lines[5] == "(1 picture)")
+        #expect(lines[7].hasPrefix("Pip · Claude Opus 5.5 · "))
+        #expect(lines[8] == "A heron.")
+        #expect(!text.contains("example.com"), "picture addresses expire and are left out")
+        #expect(ChatExport.fileName(Date(timeIntervalSince1970: 1_794_800_100), zone: zone) == "Mote conversation 2026-11-15.txt")
     }
 }
 

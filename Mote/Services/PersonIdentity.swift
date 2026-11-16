@@ -2,8 +2,8 @@ import Foundation
 import Security
 
 /// The secret this person's devices have in common, which is how the server
-/// knows an iPhone and an iPad belong to the same person and gives both the
-/// same memories and settings.
+/// knows an iPhone and an iPad belong to the same person and gives both one
+/// Mote: the same screen, conversation, settings, memories and connections.
 ///
 /// It lives in the Keychain marked as synchronizable, so iCloud Keychain
 /// carries it to the person's other devices (end-to-end encrypted; Apple
@@ -89,13 +89,16 @@ final class PersonLink {
 
     /// What to put in the event log about joining, if anything. Pure.
     static func note(for outcome: MoteBackend.Joined) -> String? {
+        let brought = "\(outcome.memories) memories, \(outcome.settings) settings, \(outcome.screen) parts of the screen, \(outcome.connections) connections"
         switch outcome.status {
         case "joined":
-            "devices: now sharing memories and settings with your other devices (brought \(outcome.memories) memories, \(outcome.settings) settings)"
+            return "devices: now one Mote with your other devices (brought \(brought))"
         case "first":
-            "devices: this is the first of your devices to check in"
+            return "devices: this is the first of your devices to check in"
         default:
-            nil
+            // Already together; worth a line only if something of this device's own came across late.
+            let anything = outcome.memories + outcome.settings + outcome.screen + outcome.connections > 0
+            return anything ? "devices: brought \(brought) to your other devices" : nil
         }
     }
 }

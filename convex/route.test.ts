@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { ask, compare, groupOf, picked, TOOL_GROUPS, type Routing } from "./route";
 import { toolsFor } from "./turns";
@@ -7,11 +7,16 @@ const routing = (groups: Routing["groups"]): Routing => ({ status: "ok", ms: 60,
 
 describe("tool groups", () => {
   test("every tool Mote has belongs to exactly one group", () => {
+    // With somewhere for requests to go, so the tool that files them is among them.
+    vi.stubEnv("REQUESTS_REPO", "someone/somewhere");
+    vi.stubEnv("REQUESTS_GITHUB_TOKEN", "token");
     const tools = Object.keys(toolsFor("install" as Id<"installs">, 0, "app"));
     expect(tools.filter((tool) => groupOf(tool) === null)).toEqual([]);
     const grouped = Object.values(TOOL_GROUPS).flatMap((group) => [...group.tools]);
     expect(new Set(grouped).size).toBe(grouped.length);
     expect(grouped.filter((tool) => !tools.includes(tool))).toEqual([]);
+    vi.unstubAllEnvs();
+    expect(Object.keys(toolsFor("install" as Id<"installs">, 0, "app"))).not.toContain("request_feature");
   });
 
   test("a connected service's tools are their own group", () => {

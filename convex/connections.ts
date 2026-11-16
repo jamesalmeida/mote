@@ -12,7 +12,7 @@ import {
   slugFor,
   type CachedTool,
 } from "./connectionRules";
-import { findInstall, hashToken } from "./identity";
+import { findInstall, hashToken, ownerOf } from "./identity";
 
 /**
  * Outside services, reached over MCP (streamable HTTP).
@@ -86,9 +86,10 @@ export const list = query({
   handler: async (ctx, { installToken }): Promise<string> => {
     const install = await findInstall(ctx, installToken);
     if (!install) return "[]";
+    const owner = await ownerOf(ctx, install._id);
     const connections = await ctx.db
       .query("connections")
-      .withIndex("by_installId_and_name", (q) => q.eq("installId", install._id))
+      .withIndex("by_installId_and_name", (q) => q.eq("installId", owner))
       .take(MAX_CONNECTIONS);
     return JSON.stringify(connections.map(summary));
   },
@@ -97,7 +98,8 @@ export const list = query({
 /** Everything a turn needs to offer and call a connection's tools. Internal: includes the secret. */
 export const forTurn = internalQuery({
   args: { installId: v.id("installs") },
-  handler: async (ctx, { installId }) => {
+  handler: async (ctx, args) => {
+    const installId = await ownerOf(ctx, args.installId);
     const connections = await ctx.db
       .query("connections")
       .withIndex("by_installId_and_name", (q) => q.eq("installId", installId))
@@ -124,19 +126,21 @@ export const store = internalMutation({
     tools: v.array(v.object({ name: v.string(), description: v.string(), inputSchema: v.string() })),
   },
   handler: async (ctx, args): Promise<{ ok: true } | { ok: false; error: string }> => {
+    // A connection is the person's: every device of theirs can use it.
+    const row = { ...args, installId: await ownerOf(ctx, args.installId) };
     const existing = await ctx.db
       .query("connections")
-      .withIndex("by_installId_and_name", (q) => q.eq("installId", args.installId))
+      .withIndex("by_installId_and_name", (q) => q.eq("installId", row.installId))
       .take(MAX_CONNECTIONS);
-    const same = existing.find((connection) => connection.name === args.name);
+    const same = existing.find((connection) => connection.name === row.name);
     if (same) {
-      await ctx.db.replace("connections", same._id, args);
+      await ctx.db.replace("connections", same._id, row);
       return { ok: true };
     }
     if (existing.length >= MAX_CONNECTIONS) {
       return { ok: false, error: `You can have ${MAX_CONNECTIONS} connections. Remove one first.` };
     }
-    await ctx.db.insert("connections", args);
+    await ctx.db.insert("connections", row);
     return { ok: true };
   },
 });
@@ -197,9 +201,10 @@ export const remove = mutation({
   handler: async (ctx, args): Promise<null> => {
     const install = await findInstall(ctx, args.installToken);
     if (!install) return null;
+    const owner = await ownerOf(ctx, install._id);
     const connection = await ctx.db
       .query("connections")
-      .withIndex("by_installId_and_name", (q) => q.eq("installId", install._id).eq("name", args.name))
+      .withIndex("by_installId_and_name", (q) => q.eq("installId", owner).eq("name", args.name))
       .unique();
     if (connection) await ctx.db.delete("connections", connection._id);
     return null;

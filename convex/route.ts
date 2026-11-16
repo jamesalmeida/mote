@@ -71,6 +71,10 @@ export const TOOL_GROUPS = {
     asks: "do something at a set time or on a schedule, such as a daily briefing",
     tools: ["set_routine", "remove_routine", "get_routines"],
   },
+  requests: {
+    asks: "do or build something an assistant app on a phone might not be able to do yet",
+    tools: ["request_feature"],
+  },
   connections: {
     asks: "use one of the outside services the person has connected",
     tools: [],

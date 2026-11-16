@@ -159,12 +159,39 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 
 - [x] iCloud carries one thing, a random secret, and the server does the rest. `PersonIdentity` keeps the secret in the Keychain marked synchronizable, so iCloud Keychain takes it to the person's other devices. No iCloud capability, container or entitlement is involved, so signing is unchanged
 - [x] `installs:join` (`convex/installs.ts`): the app presents the secret at launch and whenever it changes. The first device to present it becomes the home (`people` table, hash only); each later one gets `homeId` and from then on reads and writes the home's memories and settings (`identity.ownerOf`). Its own are moved across: memories combined without duplicates, settings kept only where the home had none
-- [x] The screen, the conversation, the undo log and requests to the phone stay with each device. Undoing a setting change on one device still reverts the shared value
+- [x] In this build the screen, the conversation, the undo log and requests to the phone stayed with each device (changed since: see "One Mote across a person's devices")
 - [x] Two devices that each made a secret before iCloud had carried either across end up together once iCloud settles on one (covered by a test)
 - [x] Verified on dev with two made-up devices and a real model: a fact and the assistant's name set on one were known on the other, and forgetting on the second removed it for both. In the simulator the app checked in at launch
 - [ ] Not verified: iCloud Keychain actually carrying the secret between two real devices. Needs the iPhone and iPad on the same build
-- [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently. A device's chat history can still hold something forgotten elsewhere, since conversations are per device
+- [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
+
+## One Mote across a person's devices (not yet on TestFlight)
+
+Asked for by James on 2026-11-15 after trying `2026.11.15.5` on an iPhone and an iPad: "nothing seems to be syncing besides my memories. The UI is different between devices and the chat history is different."
+
+- [x] `identity.ownerOf` now decides whose screen, conversation, undo log and connections a device uses, as well as its settings and memories. `changes.ts` and `canvas.ts` resolve it for every read and write, `identity.threadOf` gives the home's conversation to turns, history and routines, and `connections.ts` goes by it too. There is no switch: joining is automatic
+- [x] What stays with each device: requests to the phone (`deviceActions`), its routines and push address, the pictures it uploads, its rate limits
+- [x] A joining device brings its screen (`installs.moveScreen`): components the home doesn't have by key, as long as the panel they sit in or open comes too, written as one undo batch. Its own rows are then deleted, so checking in again moves nothing. Connections come across where the name is free; a token that isn't needed is deleted
+- [x] A device that joined under `2026.11.15.5` (memories and settings only) still had a screen of its own. `join` now brings it across on the next check-in even when the answer is "same" (covered by a test)
+- [x] Verified on dev with two made-up devices and a real model: each built something alone, then joined; both showed the union, the second device was told what the first had asked, and the first undid the second's change
+- [ ] A joining device's earlier conversation can't be merged into the home's. It stays stored and is no longer shown
+- [ ] No way to keep one device apart, and no way to leave. If wanted: a per-device flag that `ownerOf` respects; the home device is the hard case, since the others point at it
+- [ ] Routines are still per device. One list for the person needs the server to own it and to choose which device answers for the phone
+- [ ] Two devices open at once both follow the screen live, but only the one being spoken to hears the reply
+
+## Memories list, chat export, and passing on what Mote can't do (not yet on TestFlight)
+
+Three things James asked Mote for on `2026.11.15.5` that it had to refuse.
+
+- [x] `memories.all` list source: `memories:list` (live) and `memories:forgetFromApp`; `MemoriesList` draws it, swipe to forget
+- [x] `exportChat` button action: `ChatExport` fetches up to 1,000 messages (`history:list` takes a `limit`), writes a text file and hands it to the share sheet. `Presenter` shows the sheet from whatever is in front, with a popover anchor on iPad
+- [x] A panel holding the conversation and otherwise only buttons keeps the conversation full height and puts the buttons in its top bar (`PanelView.barButtons`)
+- [x] `request_feature` tool (`convex/requests.ts`): opens an issue in the repo named by `REQUESTS_REPO` with the token in `REQUESTS_GITHUB_TOKEN`, labelled `from-mote`. The same request again (titles compared by their meaningful words) comments on the existing issue. Six a day per device, sixty a day in all; mentions are defused; without both env values the model isn't given the tool
+- [x] Verified in the simulator (iPhone and iPad): the model built both from a spoken request, a swiped memory was forgotten on the server, and the export opened the share sheet with the file
+- [ ] An older build ignores `memories.all` and `exportChat`, so a button built for it there does nothing until the app is updated
+- [ ] Repeat requests are matched by title words only; two wordings of one idea can still open two issues
+- [ ] `-moteDebugPanel <key>` opens a panel at launch in Debug builds: on this Mac, UI automation's taps did not register on the canvas's glass buttons (true of `2026.11.15.5` as well), so panels could not be opened by tapping
 
 ## Screen sharing believed on after it stopped (shipped in `2026.11.15.5`)
 

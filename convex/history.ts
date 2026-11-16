@@ -2,9 +2,11 @@ import { listMessages } from "@convex-dev/agent";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { query } from "./_generated/server";
-import { findInstall } from "./identity";
+import { findInstall, threadOf } from "./identity";
 
 const MAX_MESSAGES = 200;
+/** The most an export asks for. */
+const MAX_EXPORTED = 1_000;
 
 /** Addresses of the pictures in a message, for thumbnails in the history list. */
 export function imagesIn(content: unknown): string[] {
@@ -21,15 +23,18 @@ export function imagesIn(content: unknown): string[] {
  * The conversation so far, oldest first, for a `chat.history` list. Tool
  * traffic is left out: this is what was said, not how it was done.
  * Returned as a JSON string (see `canvas.get`).
+ *
+ * The list on screen follows the newest `MAX_MESSAGES`. An export asks once,
+ * with `limit`, for more of it.
  */
 export const list = query({
-  args: { installToken: v.string() },
-  handler: async (ctx, { installToken }): Promise<string> => {
+  args: { installToken: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { installToken, limit }): Promise<string> => {
     const install = await findInstall(ctx, installToken);
     if (!install) return "[]";
     const { page } = await listMessages(ctx, components.agent, {
-      threadId: install.threadId,
-      paginationOpts: { numItems: MAX_MESSAGES, cursor: null },
+      threadId: await threadOf(ctx, install),
+      paginationOpts: { numItems: Math.min(Math.max(Math.floor(limit ?? MAX_MESSAGES), 1), MAX_EXPORTED), cursor: null },
       excludeToolMessages: true,
     });
     const messages = page

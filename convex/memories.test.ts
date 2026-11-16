@@ -1,7 +1,8 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { ALWAYS_SHOWN, choose, clean, describe as list, MAX_MEMORY_CHARS, type Memory } from "./memories";
+import { hashToken } from "./identity";
 import schema from "./schema";
 import { findMemories } from "./turns";
 
@@ -93,6 +94,28 @@ describe("the memory store", () => {
     expect(await t.mutation(internal.memories.remove, { installId: mine, id: `[${gone.id}]` })).toEqual({ ok: true, forgot: "They drive a Rivian" });
     expect((await t.mutation(internal.memories.remove, { installId: mine, id: "nonsense" })).ok).toBe(false);
     expect(await t.query(internal.memories.forInstall, { installId: theirs })).toHaveLength(1);
+  });
+
+  test("the app can list them and forget one by touch, and only its own", async () => {
+    const t = convexTest(schema, modules);
+    const token = "a".repeat(64);
+    const [mine, theirs] = await t.run(async (ctx) => [
+      await ctx.db.insert("installs", { tokenHash: await hashToken(token), threadId: "t1" }),
+      await ctx.db.insert("installs", { tokenHash: "two", threadId: "t2" }),
+    ]);
+    const older = await t.mutation(internal.memories.add, { installId: mine, text: "They live in Leeds" });
+    await t.mutation(internal.memories.add, { installId: mine, text: "They drive a Rivian" });
+    const other = await t.mutation(internal.memories.add, { installId: theirs, text: "They keep bees" });
+    if (!older.ok || !other.ok) throw new Error("not stored");
+
+    const listed = async () => (JSON.parse(await t.query(api.memories.list, { installToken: token })) as Memory[]).map((m) => m.text);
+    expect(await listed()).toEqual(["They drive a Rivian", "They live in Leeds"]);
+    await t.mutation(api.memories.forgetFromApp, { installToken: token, id: older.id });
+    await t.mutation(api.memories.forgetFromApp, { installToken: token, id: other.id });
+    expect(await listed()).toEqual(["They drive a Rivian"]);
+    expect(await t.query(internal.memories.forInstall, { installId: theirs })).toHaveLength(1);
+    // An app the server has never seen has nothing remembered.
+    expect(await t.query(api.memories.list, { installToken: "z".repeat(64) })).toBe("[]");
   });
 
   test("forgetting everything leaves other people's alone", async () => {

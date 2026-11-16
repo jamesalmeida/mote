@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "./_generated/server";
-import { ownerOf } from "./identity";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { findInstall, ownerOf } from "./identity";
 
 /**
  * What Mote remembers about a person between conversations: short facts, one
@@ -62,16 +63,28 @@ export function describe(shown: Memory[], total: number): string {
     : lines;
 }
 
+/** Everything remembered about the person a device belongs to, newest first. */
+async function all(ctx: QueryCtx | MutationCtx, asking: Id<"installs">): Promise<Memory[]> {
+  const installId = await ownerOf(ctx, asking);
+  const rows = await ctx.db
+    .query("memories")
+    .withIndex("by_installId", (q) => q.eq("installId", installId))
+    .order("desc")
+    .take(MAX_MEMORIES);
+  return rows.map((row) => ({ id: row._id, text: row.text, at: row._creationTime }));
+}
+
 export const forInstall = internalQuery({
   args: { installId: v.id("installs") },
-  handler: async (ctx, args): Promise<Memory[]> => {
-    const installId = await ownerOf(ctx, args.installId);
-    const rows = await ctx.db
-      .query("memories")
-      .withIndex("by_installId", (q) => q.eq("installId", installId))
-      .order("desc")
-      .take(MAX_MEMORIES);
-    return rows.map((row) => ({ id: row._id, text: row.text, at: row._creationTime }));
+  handler: async (ctx, args): Promise<Memory[]> => all(ctx, args.installId),
+});
+
+/** The same list for a `memories.all` list in the app, as a JSON string (see `canvas.get`). */
+export const list = query({
+  args: { installToken: v.string() },
+  handler: async (ctx, { installToken }): Promise<string> => {
+    const install = await findInstall(ctx, installToken);
+    return JSON.stringify(install ? await all(ctx, install._id) : []);
   },
 });
 
@@ -97,18 +110,32 @@ export const add = internalMutation({
   },
 });
 
+type Forgotten = { ok: true; forgot: string } | { ok: false; error: string };
+
+async function forget(ctx: MutationCtx, asking: Id<"installs">, id: string): Promise<Forgotten> {
+  const installId = await ownerOf(ctx, asking);
+  const key = ctx.db.normalizeId("memories", id.trim().replace(/^\[|\]$/g, ""));
+  const row = key ? await ctx.db.get(key) : null;
+  // Someone else's memory is, to this install, not a memory at all.
+  if (!row || row.installId !== installId) {
+    return { ok: false, error: "There is no memory with that id. Use an id from the list of what you remember." };
+  }
+  await ctx.db.delete(row._id);
+  return { ok: true, forgot: row.text };
+}
+
 export const remove = internalMutation({
   args: { installId: v.id("installs"), id: v.string() },
-  handler: async (ctx, { id, ...args }): Promise<{ ok: true; forgot: string } | { ok: false; error: string }> => {
-    const installId = await ownerOf(ctx, args.installId);
-    const key = ctx.db.normalizeId("memories", id.trim().replace(/^\[|\]$/g, ""));
-    const row = key ? await ctx.db.get(key) : null;
-    // Someone else's memory is, to this install, not a memory at all.
-    if (!row || row.installId !== installId) {
-      return { ok: false, error: "There is no memory with that id. Use an id from the list of what you remember." };
-    }
-    await ctx.db.delete(row._id);
-    return { ok: true, forgot: row.text };
+  handler: async (ctx, { installId, id }): Promise<Forgotten> => forget(ctx, installId, id),
+});
+
+/** The person swiped a memory away in a `memories.all` list. */
+export const forgetFromApp = mutation({
+  args: { installToken: v.string(), id: v.string() },
+  handler: async (ctx, { installToken, id }): Promise<null> => {
+    const install = await findInstall(ctx, installToken);
+    if (install) await forget(ctx, install._id, id);
+    return null;
   },
 });
 

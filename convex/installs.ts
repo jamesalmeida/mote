@@ -3,8 +3,10 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
-import { nextBatch } from "./changes";
-import { hashToken, ownerOf } from "./identity";
+import { nextBatch, writeComponent } from "./changes";
+import { MAX_CONNECTIONS } from "./connectionRules";
+import { hashToken, ownerOf, threadOf } from "./identity";
+import { MAX_COMPONENTS } from "./layout";
 import { MAX_MEMORIES } from "./memories";
 import { BUILTIN_SETTINGS, MAX_CUSTOM_SETTINGS } from "./settings";
 
@@ -29,14 +31,18 @@ export const ensure = internalMutation({
   args: { tokenHash: v.string() },
   handler: async (ctx, { tokenHash }) => {
     const install = await findOrCreate(ctx, tokenHash);
-    return { installId: install._id, threadId: install.threadId, batch: await nextBatch(ctx, install._id) };
+    return { installId: install._id, threadId: await threadOf(ctx, install), batch: await nextBatch(ctx, install._id) };
   },
 });
 
 /**
- * Hand a device's own memories and settings over to the home it is joining.
- * Where both have the same thing, the home's stays: it is what the person's
- * other devices are already using.
+ * Hand what a device has of its own over to the home it is joining: its
+ * memories, settings, screen and connections. Where both have the same
+ * thing, the home's stays: it is what the person's other devices are already
+ * using. Nothing is left under the device, so doing it again moves nothing.
+ *
+ * Its conversation can't be merged into another and stays where it was,
+ * unseen: from here on the device shows and adds to the home's.
  */
 async function moveIn(ctx: MutationCtx, from: Id<"installs">, home: Id<"installs">) {
   const known = await ctx.db
@@ -80,21 +86,84 @@ async function moveIn(ctx: MutationCtx, from: Id<"installs">, home: Id<"installs
     await ctx.db.patch("settings", row._id, { installId: home });
     settings++;
   }
-  return { memories, settings };
+  return { memories, settings, screen: await moveScreen(ctx, from, home), connections: await moveConnections(ctx, from, home) };
+}
+
+/**
+ * The parts of a device's screen the home doesn't already have, by key, as
+ * long as what they sit in or open comes too. They arrive as one undo batch,
+ * so "undo" on any device takes them back off.
+ */
+async function moveScreen(ctx: MutationCtx, from: Id<"installs">, home: Id<"installs">): Promise<number> {
+  const mine = await ctx.db
+    .query("components")
+    .withIndex("by_installId_and_key", (q) => q.eq("installId", from))
+    .take(MAX_COMPONENTS + 10);
+  if (mine.length === 0) return 0;
+  const theirs = await ctx.db
+    .query("components")
+    .withIndex("by_installId_and_key", (q) => q.eq("installId", home))
+    .take(MAX_COMPONENTS + 10);
+  const taken = new Set(theirs.map((row) => row.key));
+  const panels = new Set(theirs.filter((row) => row.type === "panel").map((row) => row.key));
+  let room = MAX_COMPONENTS - theirs.length;
+  const batch = await nextBatch(ctx, home);
+  let moved = 0;
+  // Panels first, so what sits inside one or opens one can tell whether it is coming.
+  for (const row of [...mine.filter((r) => r.type === "panel"), ...mine.filter((r) => r.type !== "panel")]) {
+    const { _id, _creationTime, installId, ...component } = row;
+    const placed = !component.parent || panels.has(component.parent);
+    const opens = component.action?.kind !== "openPanel" || panels.has(component.action.panel);
+    if (!taken.has(component.key) && placed && opens && room > 0) {
+      await writeComponent(ctx, home, batch, component.key, component);
+      taken.add(component.key);
+      if (component.type === "panel") panels.add(component.key);
+      room--;
+      moved++;
+    }
+    await ctx.db.delete("components", _id);
+  }
+  return moved;
+}
+
+/** A device's connections the home has none of by that name. A token it no longer needs is deleted, not left lying. */
+async function moveConnections(ctx: MutationCtx, from: Id<"installs">, home: Id<"installs">): Promise<number> {
+  const mine = await ctx.db
+    .query("connections")
+    .withIndex("by_installId_and_name", (q) => q.eq("installId", from))
+    .take(MAX_CONNECTIONS);
+  if (mine.length === 0) return 0;
+  const theirs = await ctx.db
+    .query("connections")
+    .withIndex("by_installId_and_name", (q) => q.eq("installId", home))
+    .take(MAX_CONNECTIONS);
+  const names = new Set(theirs.map((row) => row.name));
+  let moved = 0;
+  for (const row of mine) {
+    if (names.has(row.name) || names.size >= MAX_CONNECTIONS) {
+      await ctx.db.delete("connections", row._id);
+      continue;
+    }
+    names.add(row.name);
+    await ctx.db.patch("connections", row._id, { installId: home });
+    moved++;
+  }
+  return moved;
 }
 
 /**
  * The app says which person this device belongs to, by presenting the secret
  * the person's devices have in common. The first device to present a secret
- * becomes the home; every later one starts using the home's memories and
- * settings, bringing its own along. Saying it again changes nothing.
+ * becomes the home; every later one starts using the home's screen,
+ * conversation, settings, memories and connections, bringing its own along
+ * (see `moveIn`). Saying it again changes nothing.
  *
  * Whoever holds the secret can join, so it is as private as the install
  * token: the app keeps it in the Keychain and the server keeps only its hash.
  */
 export const join = mutation({
   args: { installToken: v.string(), person: v.string() },
-  handler: async (ctx, args): Promise<{ status: "first" | "same" | "joined"; memories: number; settings: number }> => {
+  handler: async (ctx, args): Promise<Joined> => {
     const install = await findOrCreate(ctx, await hashToken(args.installToken));
     const secretHash = await hashToken(args.person);
     const current = await ownerOf(ctx, install._id);
@@ -105,16 +174,21 @@ export const join = mutation({
       .unique();
     if (!person) {
       await ctx.db.insert("people", { secretHash, homeId: current });
-      return { status: "first", memories: 0, settings: 0 };
+      return { status: "first", ...NOTHING };
     }
 
     const home = await ownerOf(ctx, person.homeId);
-    if (home === current) return { status: "same", memories: 0, settings: 0 };
-
-    // Only a device that was on its own has anything to bring. One leaving
-    // another group leaves that group's things where they are.
-    const moved = current === install._id ? await moveIn(ctx, install._id, home) : { memories: 0, settings: 0 };
+    // Only what is under the device itself is brought; one leaving another
+    // group leaves that group's things where they are. A device that joined
+    // when only memories and settings were shared still has a screen of its
+    // own, which comes across the next time it says who it is.
+    const moved = install._id === home ? NOTHING : await moveIn(ctx, install._id, home);
+    if (home === current) return { status: "same", ...moved };
     await ctx.db.patch("installs", install._id, { homeId: home });
     return { status: "joined", ...moved };
   },
 });
+
+/** What a device brought with it. */
+type Joined = { status: "first" | "same" | "joined"; memories: number; settings: number; screen: number; connections: number };
+const NOTHING = { memories: 0, settings: 0, screen: 0, connections: 0 };

@@ -28,6 +28,7 @@
 		36699FF252ABBC4955C216C1 /* RoutineCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234DCC39CA8DD61043137117 /* RoutineCenter.swift */; };
 		36EE674E5B6BA8FAACB126F4 /* MoteLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9A0611FCA0757EB5CC8BF07 /* MoteLiveActivity.swift */; };
 		36FFBA2FD1BAE43C2CCB1DD1 /* SentenceSplitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */; };
+		3D4BB61EDB7690DC4E3AFDD1 /* MemoriesList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F98B1C968574286E2C2B0F9 /* MemoriesList.swift */; };
 		487238C73F6DB11E6D3108A3 /* PhoneToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93B0A3915AE60500820D779 /* PhoneToolsTests.swift */; };
 		4999CFC2CA0FEC707E6BA54A /* MoteShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FCBE6B12034DB55D56AEF036 /* MoteShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D87C852815B9C88CA216400 /* AudioRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 235E612B4698E0A9A416248F /* AudioRoute.swift */; };
@@ -72,6 +73,7 @@
 		C42417CE2B880C190702D844 /* InstallIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */; };
 		C59A614629783BBA926D076B /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50E0FFE0C1CDF7F18AB207C2 /* PhoneLists.swift */; };
 		C856118B78E592E1298F3268 /* SlotsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */; };
+		CC042A7CE16FAA77255B830A /* ChatExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B7879F84301B05D39C3FAAE /* ChatExport.swift */; };
 		CDF374ED5111A8BF856C6981 /* MoteActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3C49FCCF3033CF9C90F74D1 /* MoteActivityAttributes.swift */; };
 		CF6895086479C7EFEE4B3E6F /* PushCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8F9A50CF9F459A93E0C0D3 /* PushCenter.swift */; };
 		D16B7E2C92AB2480528421DA /* MoteScreen.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8598C44F635299AC56D3C6FB /* MoteScreen.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -156,6 +158,7 @@
 		36D853EB3C41394F20F0402D /* CanvasModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasModels.swift; sourceTree = "<group>"; };
 		37EDC785419EC09F24DE69BC /* OrbView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbView.swift; sourceTree = "<group>"; };
 		39D16C53FE5F3DAD355BC48C /* CanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasView.swift; sourceTree = "<group>"; };
+		3B7879F84301B05D39C3FAAE /* ChatExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatExport.swift; sourceTree = "<group>"; };
 		3BB56B846A2D3D5BD59F2CDC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3CA37ABE684DE4A1705C6FAE /* SpeechVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechVoice.swift; sourceTree = "<group>"; };
 		3D8F9A50CF9F459A93E0C0D3 /* PushCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCenter.swift; sourceTree = "<group>"; };
@@ -191,6 +194,7 @@
 		905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlotsOverlay.swift; sourceTree = "<group>"; };
 		91AE0AA8AD3489E3DA8F4EAB /* PhoneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBridge.swift; sourceTree = "<group>"; };
 		9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallIdentity.swift; sourceTree = "<group>"; };
+		9F98B1C968574286E2C2B0F9 /* MemoriesList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoriesList.swift; sourceTree = "<group>"; };
 		A4FB1FC4E706E276C2CB578C /* ScreenShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenShare.swift; sourceTree = "<group>"; };
 		A5EA5409ACB643E69850BDED /* RELEASE-NOTES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "RELEASE-NOTES.md"; sourceTree = "<group>"; };
 		ADB17B0D25494F55881A1AA9 /* CanvasModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasModelsTests.swift; sourceTree = "<group>"; };
@@ -265,6 +269,7 @@
 				235E612B4698E0A9A416248F /* AudioRoute.swift */,
 				807CC80D566209AAE9155FFD /* Breadcrumbs.swift */,
 				D9A6BBE1400F23EDA07D0491 /* CanvasStore.swift */,
+				3B7879F84301B05D39C3FAAE /* ChatExport.swift */,
 				36D62286C972D02E32AE5E4D /* ConvexConfig.swift */,
 				9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */,
 				757B62AFC66E314A2D9DF556 /* LiveActivityCenter.swift */,
@@ -407,6 +412,7 @@
 			children = (
 				B14EF8AAB2A9B99BBB4F4D6B /* DrawerOverlay.swift */,
 				42D5463F884F39385A857EC8 /* HistoryList.swift */,
+				9F98B1C968574286E2C2B0F9 /* MemoriesList.swift */,
 				1C2CC0B1AEB2FDE3D5DC4055 /* PanelView.swift */,
 				50E0FFE0C1CDF7F18AB207C2 /* PhoneLists.swift */,
 			);
@@ -629,6 +635,7 @@
 				5EFBED445F812B3A320DA8E7 /* CanvasModels.swift in Sources */,
 				053DDCD88774B14A5652BF78 /* CanvasStore.swift in Sources */,
 				F2A05000090AD2508C487561 /* CanvasView.swift in Sources */,
+				CC042A7CE16FAA77255B830A /* ChatExport.swift in Sources */,
 				229E878325A731D9C5DB694E /* ComponentView.swift in Sources */,
 				B6BDF3F562B88F1DC0E6BE7B /* ConnectionsSection.swift in Sources */,
 				6ECBCEEE5F7657C367E07724 /* Conversation.swift in Sources */,
@@ -640,6 +647,7 @@
 				822C4A9936CAEA2EA51AE739 /* InstallIdentity.swift in Sources */,
 				1B531DA5C11B11FAAFED5D0A /* LiveActivityCenter.swift in Sources */,
 				509CB8A6952F27549A0CDE06 /* LocationFinder.swift in Sources */,
+				3D4BB61EDB7690DC4E3AFDD1 /* MemoriesList.swift in Sources */,
 				CDF374ED5111A8BF856C6981 /* MoteActivityAttributes.swift in Sources */,
 				18B6350B42DF329916DB9864 /* MoteApp.swift in Sources */,
 				9D891A0FA6025B1472757B4E /* MoteBackend.swift in Sources */,
