@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.15.5 — 2026-11-15
 
 - Memory. Mote now keeps lasting facts about you between conversations: "remember that my partner is called Dana", or just mention something lasting and it will say "I'll remember that". Ask "what do you know about me?", "forget that", or "forget everything about me"
 - Your iPhone and iPad now share what Mote remembers and your settings (voice, model, name, appearance and the rest). Both need to be signed in to the same iCloud account with iCloud Keychain on; there is nothing to set up. The first device to open this build keeps its settings where the two differ, and memories from both are combined. What's on screen and the conversation still belong to each device

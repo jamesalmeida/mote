@@ -25,6 +25,7 @@
 
 ### ❌ What we don't have yet
 - A real-device check of AlarmKit (the simulator refuses it) and a listen by ear to the neural voice.
+- A device check of build `2026.11.15.5`: routines arriving by push with Mote closed, memories and settings shared between iPhone and iPad, the screen picture the right way up in landscape, and Mote offering to share again after a stop.
 - A device check of screen sharing in build `2026.11.15.4`: does Mote hear and answer with the app minimized. The event list in Safe Mode says how far it got. (`.3` crashed there; the camera and plain tap-and-talk were fine.)
 - A device check of build `2026.11.15.2`: Live Activities, the share sheet, pictures, captions and the keyboard on an iPad.
 - Jev in the loop, components fed by connection data, Live Activities that update by push, realtime speech-to-speech.

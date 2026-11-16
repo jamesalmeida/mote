@@ -37,7 +37,7 @@
 
 ## M1 — First TestFlight
 
-_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet), `2026.11.15.3` (camera, screen sharing with conversation from other apps), `2026.11.15.4` (screen-sharing crash and background silence fixed, event log)._
+_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet), `2026.11.15.3` (camera, screen sharing with conversation from other apps), `2026.11.15.4` (screen-sharing crash and background silence fixed, event log), `2026.11.15.5` (memory, location, routines that run by themselves and push the answer, memories and settings shared across devices, Jev in front of every turn, screen-sharing fixes)._
 
 - [x] Initial commit `9b60143`; private GitHub repo `jamesalmeida/mote`
 - [x] Register App ID `com.gsv.mote` (name "Mote", registered 2026-11-14 via ASC API; no capabilities enabled yet)
@@ -122,7 +122,7 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
 
-## Memory, location, routines and Jev (not yet in a build)
+## Memory, location, routines and Jev (shipped in `2026.11.15.5`)
 
 Asked for by James on 2026-11-15, with questions about how Jev should route a turn.
 
@@ -137,7 +137,7 @@ Asked for by James on 2026-11-15, with questions about how Jev should route a tu
 - [x] The limit that a routine does nothing until tapped is gone where push works; see the next section
 - [ ] Limit: no screen for reviewing memories yet; ask Mote
 
-## Routines that run by themselves (not yet in a build)
+## Routines that run by themselves (shipped in `2026.11.15.5`)
 
 James supplied the APNs key on 2026-11-15 (key id `28HDSUZNC2`, team-scoped, sandbox and production; an existing key renamed "GSV").
 
@@ -153,7 +153,7 @@ James supplied the APNs key on 2026-11-15 (key id `28HDSUZNC2`, team-scoped, san
 - [ ] Limit: location can't be read in the background. Live Activities don't update by push yet
 - [ ] Limit: routines are per device, so the same routine made on iPhone and iPad runs twice
 
-## Memories and settings across a person's devices (not yet in a build)
+## Memories and settings across a person's devices (shipped in `2026.11.15.5`)
 
 Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud for multiple devices?"
 
@@ -166,7 +166,7 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently. A device's chat history can still hold something forgotten elsewhere, since conversations are per device
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
-## Screen sharing believed on after it stopped (not yet in a build)
+## Screen sharing believed on after it stopped (shipped in `2026.11.15.5`)
 
 James, build `2026.11.15.4`: after stopping a share, asking Mote to look at the screen got "still sharing" and no picture; he had to ask for the Start Broadcast sheet by name.
 
@@ -188,7 +188,7 @@ James, build `2026.11.15.3`, iPhone on iOS 27.3: the photo button and camera pat
 - [x] Verified in the simulator with `-moteDebugCompanion YES`: the app minimized, a turn ran ten seconds later and was spoken for 8 s through the held-open speaker; back in the app, tapping the orb twice did not crash. 66 Swift tests
 - [x] Confirmed by James on a device (iPad, landscape, build `2026.11.15.4`): with Mote minimized it heard the question, was shown the screen, and answered about what was on it. Recognition does keep running in the background
 
-## Screen pictures upside down in landscape (not yet in a build)
+## Screen pictures upside down in landscape (shipped in `2026.11.15.5`)
 
 James, build `2026.11.15.4`, iPad held in landscape: screen sharing worked, but the frame in chat history was upside down and the model said so ("it comes through upside down on my end, but I can still read it").
 
