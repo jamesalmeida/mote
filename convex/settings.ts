@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { nextBatch, writeSetting } from "./changes";
-import { findInstall } from "./identity";
+import { findInstall, ownerOf } from "./identity";
 import { CATALOG, DEFAULT_MODEL_SPEC } from "./models";
 import { DEFAULT_VOICE, VOICE_OPTIONS } from "./voices";
 
@@ -61,10 +61,12 @@ const KEY_PATTERN = /^[a-z][a-zA-Z0-9_]{0,39}$/;
 
 /** Every setting for an install: built-ins (with stored or default values) then custom ones. */
 export async function loadSettings(ctx: QueryCtx | MutationCtx, installId: Id<"installs"> | null): Promise<SettingView[]> {
-  const rows = installId
+  // Settings belong to the person: a device that has joined another uses that one's rows.
+  const owner = installId ? await ownerOf(ctx, installId) : null;
+  const rows = owner
     ? await ctx.db
         .query("settings")
-        .withIndex("by_installId_and_key", (q) => q.eq("installId", installId))
+        .withIndex("by_installId_and_key", (q) => q.eq("installId", owner))
         .take(BUILTIN_SETTINGS.length + MAX_CUSTOM_SETTINGS)
     : [];
   const stored = new Map(rows.map((row) => [row.key, row]));
@@ -134,9 +136,10 @@ async function writeValue(
   const coerced = coerceValue(setting, raw);
   if (!coerced.ok) return coerced;
 
+  const owner = await ownerOf(ctx, installId);
   const row = await ctx.db
     .query("settings")
-    .withIndex("by_installId_and_key", (q) => q.eq("installId", installId).eq("key", key))
+    .withIndex("by_installId_and_key", (q) => q.eq("installId", owner).eq("key", key))
     .unique();
   await writeSetting(ctx, installId, batch, key, { value: coerced.value, custom: row?.custom });
   return { ok: true, setting: { ...setting, value: coerced.value } };
@@ -183,9 +186,10 @@ export const addCustom = internalMutation({
     );
     if (!coerced.ok) return coerced;
 
+    const owner = await ownerOf(ctx, args.installId);
     const rows = await ctx.db
       .query("settings")
-      .withIndex("by_installId_and_key", (q) => q.eq("installId", args.installId))
+      .withIndex("by_installId_and_key", (q) => q.eq("installId", owner))
       .take(BUILTIN_SETTINGS.length + MAX_CUSTOM_SETTINGS);
     const existing = rows.find((row) => row.key === args.key);
     if (!existing && rows.filter((row) => row.custom).length >= MAX_CUSTOM_SETTINGS) {
@@ -214,9 +218,10 @@ export const removeCustom = internalMutation({
     if (BUILTIN_SETTINGS.some((s) => s.key === args.key)) {
       return { ok: false, error: `"${args.key}" is built in and can't be removed.` };
     }
+    const owner = await ownerOf(ctx, args.installId);
     const row = await ctx.db
       .query("settings")
-      .withIndex("by_installId_and_key", (q) => q.eq("installId", args.installId).eq("key", args.key))
+      .withIndex("by_installId_and_key", (q) => q.eq("installId", owner).eq("key", args.key))
       .unique();
     if (!row) return { ok: false, error: `There is no added setting called "${args.key}".` };
     await writeSetting(ctx, args.installId, args.batch, args.key, null);

@@ -1,5 +1,6 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
+import { ownerOf } from "./identity";
 
 /**
  * The undo log. Every write to `components` or `settings` goes through
@@ -37,11 +38,16 @@ async function applyComponent(ctx: MutationCtx, installId: Id<"installs">, key: 
   return current;
 }
 
+/**
+ * Settings are the person's, so the row lives with the device that is home to
+ * them all (`ownerOf`); the undo log stays with the device that made the change.
+ */
 async function applySetting(ctx: MutationCtx, installId: Id<"installs">, key: string, next: SettingRow | null) {
-  const current = await findSetting(ctx, installId, key);
-  if (current && next) await ctx.db.replace("settings", current._id, { installId, key, ...next });
+  const owner = await ownerOf(ctx, installId);
+  const current = await findSetting(ctx, owner, key);
+  if (current && next) await ctx.db.replace("settings", current._id, { installId: owner, key, ...next });
   else if (current) await ctx.db.delete("settings", current._id);
-  else if (next) await ctx.db.insert("settings", { installId, key, ...next });
+  else if (next) await ctx.db.insert("settings", { installId: owner, key, ...next });
   return current;
 }
 

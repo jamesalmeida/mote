@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { ownerOf } from "./identity";
 
 /**
  * What Mote remembers about a person between conversations: short facts, one
@@ -9,6 +10,9 @@ import { internalMutation, internalQuery } from "./_generated/server";
  * The model sees them in its prompt every turn. Up to `ALWAYS_SHOWN` it sees
  * all of them; past that, Jev picks the ones that bear on the message (see
  * `route.ts`) and the rest are reachable through `search_memories`.
+ *
+ * They belong to the person, not the device: every function here goes by
+ * `ownerOf`, so a person's devices that have found each other share one set.
  */
 export const MAX_MEMORIES = 300;
 export const MAX_MEMORY_CHARS = 300;
@@ -60,7 +64,8 @@ export function describe(shown: Memory[], total: number): string {
 
 export const forInstall = internalQuery({
   args: { installId: v.id("installs") },
-  handler: async (ctx, { installId }): Promise<Memory[]> => {
+  handler: async (ctx, args): Promise<Memory[]> => {
+    const installId = await ownerOf(ctx, args.installId);
     const rows = await ctx.db
       .query("memories")
       .withIndex("by_installId", (q) => q.eq("installId", installId))
@@ -74,7 +79,8 @@ type Saved = { ok: true; id: string; text: string; alreadyKnown?: true } | { ok:
 
 export const add = internalMutation({
   args: { installId: v.id("installs"), text: v.string() },
-  handler: async (ctx, { installId, text }): Promise<Saved> => {
+  handler: async (ctx, { text, ...args }): Promise<Saved> => {
+    const installId = await ownerOf(ctx, args.installId);
     const checked = clean(text);
     if (!checked.ok) return { ok: false, error: checked.message };
     const existing = await ctx.db
@@ -93,7 +99,8 @@ export const add = internalMutation({
 
 export const remove = internalMutation({
   args: { installId: v.id("installs"), id: v.string() },
-  handler: async (ctx, { installId, id }): Promise<{ ok: true; forgot: string } | { ok: false; error: string }> => {
+  handler: async (ctx, { id, ...args }): Promise<{ ok: true; forgot: string } | { ok: false; error: string }> => {
+    const installId = await ownerOf(ctx, args.installId);
     const key = ctx.db.normalizeId("memories", id.trim().replace(/^\[|\]$/g, ""));
     const row = key ? await ctx.db.get(key) : null;
     // Someone else's memory is, to this install, not a memory at all.
@@ -107,7 +114,8 @@ export const remove = internalMutation({
 
 export const clear = internalMutation({
   args: { installId: v.id("installs") },
-  handler: async (ctx, { installId }): Promise<{ ok: true; forgot: number }> => {
+  handler: async (ctx, args): Promise<{ ok: true; forgot: number }> => {
+    const installId = await ownerOf(ctx, args.installId);
     const rows = await ctx.db
       .query("memories")
       .withIndex("by_installId", (q) => q.eq("installId", installId))

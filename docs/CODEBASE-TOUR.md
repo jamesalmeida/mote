@@ -60,6 +60,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Features/Panels/PhoneLists.swift` | Calendar and reminder rows, read straight from the phone. |
 | `Mote/Services/MoteBackend.swift` | HTTP to Convex: the streamed turn (`/turn`), and touch changes (setting, undo, clear). |
 | `Mote/Services/InstallIdentity.swift` | Anonymous Keychain secret; the app's only credential. |
+| `Mote/Services/PersonIdentity.swift` | The secret a person's devices share through iCloud Keychain, and `PersonLink`, which presents it to the server so they get the same memories and settings. |
 | `Mote/Services/ConvexConfig.swift` | Debug → dev deployment, Release → prod. |
 | `Mote/Models/CanvasModels.swift` | Swift mirror of the canvas JSON. Lenient on purpose: unknown types/slots/actions decode and are skipped. |
 | `Mote/Services/CanvasStore.swift` | The screen as data: live query, disk cache, setting reads, optimistic setting writes. |
@@ -89,7 +90,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/*.test.ts` | `npm test`. |
 | `MoteTests/` | Swift Testing suite. Run: `xcodebuild test -project Mote.xcodeproj -scheme Mote -destination 'platform=iOS Simulator,id=<udid>'`. |
 | `convex/models.ts` | `provider:model` resolution and the switchable catalog. |
-| `convex/installs.ts` | Install lookup/creation by token hash; hands out the turn's undo batch. |
+| `convex/installs.ts` | Install lookup/creation by token hash; hands out the turn's undo batch. `join` is how a person's devices come to share memories and settings (`identity.ownerOf` says whose rows a device uses). |
 | `convex/providers.ts` | `providers:listModels`: what each key can use; doubles as a key check. |
 | `convex/convex.config.ts` | Mounts the agent (threads/messages) and rate-limiter components. |
 

@@ -214,6 +214,27 @@ struct MoteBackend {
         _ = try await call(.mutation, "connections:remove", ["name": name])
     }
 
+    /// How the server answered `join(person:)`.
+    struct Joined: Equatable {
+        /// "first" (no other device of theirs has checked in), "joined" (now using another device's memories and settings) or "same".
+        var status: String
+        /// What this device brought with it when it joined.
+        var memories = 0
+        var settings = 0
+    }
+
+    /// Says which person this device belongs to, by the secret their devices
+    /// share (`PersonIdentity`), so they all get the same memories and settings.
+    func join(person: String) async throws -> Joined {
+        let value = try await call(.mutation, "installs:join", ["person": person]) as? [String: Any]
+        guard let status = value?["status"] as? String else { throw Failure.server("The server sent something unreadable.") }
+        return Joined(
+            status: status,
+            memories: (value?["memories"] as? NSNumber)?.intValue ?? 0,
+            settings: (value?["settings"] as? NSNumber)?.intValue ?? 0
+        )
+    }
+
     /// The person moved a control on screen.
     func setSetting(_ key: String, to value: SettingValue) async throws {
         _ = try await call(.mutation, "settings:setFromApp", ["key": key, "value": value.jsonValue])

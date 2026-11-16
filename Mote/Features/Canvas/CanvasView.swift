@@ -97,6 +97,8 @@ struct CanvasView: View {
             case .active:
                 store.connect()
                 phone.start()
+                // Their other devices may have made themselves known since this one last looked.
+                PersonLink.shared.check()
                 // Timers may have rung while the app was away.
                 AlarmCenter.shared.refresh()
                 RoutineCenter.shared.refresh()

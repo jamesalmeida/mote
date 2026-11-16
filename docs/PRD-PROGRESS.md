@@ -135,7 +135,20 @@ Asked for by James on 2026-11-15, with questions about how Jev should route a tu
 - [x] Verified in the simulator (iPhone 18 Pro) against dev: two facts remembered and then used unprompted in a later answer ("for you and Dana… it's vegetarian"); "where am I" after the permission prompt ("San Francisco City Hall, on Van Ness"); a one-off routine notified on the minute and, tapped, read the reminders and answered. 78 backend tests, 80 Swift tests
 - [ ] Not verified: a routine tapped while Mote is closed (the delegate is set in `MoteApp.init` for this); repeating schedules firing on later days; location on a device; Jev on production
 - [ ] Limit: a routine does nothing until tapped. Doing the work at the time and pushing the answer needs an APNs key in Convex env, which only the account holder can create
-- [ ] Limit: memories are per install, so the iPhone and iPad each have their own until there are accounts. No screen for reviewing them yet; ask Mote
+- [ ] Limit: no screen for reviewing memories yet; ask Mote
+
+## Memories and settings across a person's devices (not yet in a build)
+
+Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud for multiple devices?"
+
+- [x] iCloud carries one thing, a random secret, and the server does the rest. `PersonIdentity` keeps the secret in the Keychain marked synchronizable, so iCloud Keychain takes it to the person's other devices. No iCloud capability, container or entitlement is involved, so signing is unchanged
+- [x] `installs:join` (`convex/installs.ts`): the app presents the secret at launch and whenever it changes. The first device to present it becomes the home (`people` table, hash only); each later one gets `homeId` and from then on reads and writes the home's memories and settings (`identity.ownerOf`). Its own are moved across: memories combined without duplicates, settings kept only where the home had none
+- [x] The screen, the conversation, the undo log and requests to the phone stay with each device. Undoing a setting change on one device still reverts the shared value
+- [x] Two devices that each made a secret before iCloud had carried either across end up together once iCloud settles on one (covered by a test)
+- [x] Verified on dev with two made-up devices and a real model: a fact and the assistant's name set on one were known on the other, and forgetting on the second removed it for both. In the simulator the app checked in at launch
+- [ ] Not verified: iCloud Keychain actually carrying the secret between two real devices. Needs the iPhone and iPad on the same build
+- [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently. A device's chat history can still hold something forgotten elsewhere, since conversations are per device
+- [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
 ## Screen sharing believed on after it stopped (not yet in a build)
 

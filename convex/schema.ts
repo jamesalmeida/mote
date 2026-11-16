@@ -103,7 +103,20 @@ export default defineSchema({
   installs: defineTable({
     tokenHash: v.string(),
     threadId: v.string(),
+    /** Another of the same person's devices, whose memories and settings this one uses. See `identity.ownerOf`. */
+    homeId: v.optional(v.id("installs")),
   }).index("by_tokenHash", ["tokenHash"]),
+
+  /**
+   * A person with more than one device. Their devices hold one secret in
+   * common (it travels between them in iCloud Keychain) and each presents it;
+   * only its SHA-256 is kept. `homeId` is the device whose memories and
+   * settings they all use.
+   */
+  people: defineTable({
+    secretHash: v.string(),
+    homeId: v.id("installs"),
+  }).index("by_secretHash", ["secretHash"]),
 
   /** The person's UI tree, one row per component. */
   components: defineTable({ installId: v.id("installs"), ...componentFields }).index("by_installId_and_key", [
