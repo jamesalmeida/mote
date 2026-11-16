@@ -166,7 +166,7 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
-## One Mote across a person's devices (not yet on TestFlight)
+## One Mote across a person's devices (shipped in `2026.11.15.6`)
 
 Asked for by James on 2026-11-15 after trying `2026.11.15.5` on an iPhone and an iPad: "nothing seems to be syncing besides my memories. The UI is different between devices and the chat history is different."
 
@@ -180,7 +180,7 @@ Asked for by James on 2026-11-15 after trying `2026.11.15.5` on an iPhone and an
 - [ ] Routines are still per device. One list for the person needs the server to own it and to choose which device answers for the phone
 - [ ] Two devices open at once both follow the screen live, but only the one being spoken to hears the reply
 
-## Memories list, chat export, and passing on what Mote can't do (not yet on TestFlight)
+## Memories list, chat export, and passing on what Mote can't do (shipped in `2026.11.15.6`)
 
 Three things James asked Mote for on `2026.11.15.5` that it had to refuse.
 

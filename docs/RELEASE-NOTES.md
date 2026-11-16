@@ -2,13 +2,13 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.15.6 — 2026-11-15
 
 - One Mote on all your devices. Your iPhone and iPad now show the same screen and the same conversation, as well as sharing settings, memories and connections. Add a button on one and it appears on the other; "undo" reverts the last change made on either. Nothing to switch on: both need the same Apple Account with iCloud Keychain on, and each has to open Mote once. Timers, alarms, Live Activities and routines stay with the device they were set on
 - When your devices first come together, the screen of the first one to have checked in is kept and the other's parts are added to it where the names don't clash (one "undo" takes them back off). The first one's conversation is the one both show from then on
 - See what Mote remembers. Ask "show me what you remember about me" for a list you can open; swipe a memory away to forget it
 - Export the conversation. Ask "add an export button to my chat history" for a share button at the top of the history panel. It hands the conversation to the share sheet as a text file, to save, copy or send
-- When you ask for something Mote can't do yet, it now passes the request on to the people who build it, and tells you it has. The request describes the missing ability in Mote's own words and leaves out anything personal
+- When you ask for something Mote can't do yet, it can pass the request on to the people who build it, and tells you when it has. The request describes the missing ability in Mote's own words and leaves out anything personal
 
 ## 2026.11.15.5 — 2026-11-15
 
