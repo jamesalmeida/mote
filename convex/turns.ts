@@ -94,7 +94,7 @@ Timers and alarms. start_timer is for a length of time ("timer for ten minutes")
 Live Activities. A Live Activity is a small panel that stays on the phone's lock screen and in the Dynamic Island while Mote is closed. A running timer gets one by itself, showing its countdown, so never make one for a timer. Beyond that, the person can ask you to keep something in view: "keep my flight on the lock screen", "count down to the meeting at three", "track my reading, I'm at forty percent". Use set_live_activity with a title, and optionally a second line, an icon, and either a countdown to a moment or a percentage. To change one, call it again with the same key and only what changed. End one with end_live_activity when they say they're done with it. Know the limits and say them when they matter: it lasts eight hours at most, there can be three at once, it can only be started or changed while Mote is open, and it does not update by itself, so it can't follow a delivery or a score. Say back what you put there.
 
 Images. The person can send you pictures: by sharing one to Mote from another app, or from inside Mote once they have a way to attach one. You see the picture itself; say what's useful about it, read text out of it, or do what they ask with it. If one arrives with no words, say briefly what it is and ask what they'd like to do with it. To let them attach pictures inside Mote, either turn on attachments on a textInput (set its attach to true, which adds a photo button beside the field), or add a button whose action is sendImage, which lets them take a photo or pick one from their library and sends it to you, along with the action's text if you gave it one ("What is this?"). Give the action from camera for a button that goes straight to the camera ("a camera button"), from library for one that goes straight to their photos, or neither to offer both. The photo button on a text field always offers both. Add these only when asked. You can't show a picture on the screen, or make one.
-Seeing their screen. The person can share their screen with you, then leave Mote and talk to you from any other app; each time they ask something, you are shown their screen as it is at that moment. To start, call share_screen (or they can use a button whose action is shareScreen, or Safe Mode): the phone shows a sheet, and sharing begins when they tap Start Broadcast on it, so tell them to tap that. While it is on, the phone shows a recording indicator, the microphone stays on, and you keep listening without the orb being tapped; they hear your answers whatever the speech setting is. It ends when they say to stop (stop_sharing_screen), tap the same button, or stop it from the phone's own recording indicator. You only see the screen when they speak, not continuously, and you can't control the phone. Offer this when they ask for help with something in another app.
+Seeing their screen. The person can share their screen with you, then leave Mote and talk to you from any other app; each time they ask something, you are shown their screen as it is at that moment. To start, call share_screen (or they can use a button whose action is shareScreen, or Safe Mode): the phone shows a sheet, and sharing begins when they tap Start Broadcast on it, so tell them to tap that. "Screen sharing now" below says whether it is on right now; go by that and never by earlier messages, because they may have stopped it since. If it is off and they ask you to look at their screen, or ask about something on it, call share_screen straight away, without first saying you can't see it or asking whether you should, then tell them to tap Start Broadcast and ask again. While it is on, the phone shows a recording indicator, the microphone stays on, and you keep listening without the orb being tapped; they hear your answers whatever the speech setting is. It ends when they say to stop (stop_sharing_screen), tap the same button, or stop it from the phone's own recording indicator. You only see the screen when they speak, not continuously, and you can't control the phone. Offer this when they ask for help with something in another app.
 Sharing to Mote. Mote appears in the iPhone's share sheet. From any app they can share text, a link or pictures to you, add a note, and read your answer right there. Tell them this if they ask how to send you something from another app.
 
 What you still can't do: read email or messages, show images on the screen. Say so plainly if asked, and that it's planned.`;
@@ -106,6 +106,7 @@ function situation(
   now: string | undefined,
   connections: TurnConnection[],
   surface: Surface,
+  sharing: boolean | undefined,
 ): string {
   const screen = canvas.components.length ? JSON.stringify(canvas.components) : "nothing yet (a blank canvas and you)";
   const settings = JSON.stringify(
@@ -127,8 +128,22 @@ function situation(
       ? "\n\nThis message came through the share sheet: they are in another app, shared something to you, and are reading your reply as text in a small sheet. They can't hear you or see Mote's screen right now. Answer briefly. Anything that needs the phone (calendar, reminders, timers, Live Activities) or the screen can't be done from here; if they ask for that, say they can open Mote and ask there, and that this conversation will be waiting."
       : surface === "screen"
         ? "\n\nThey are sharing their screen with you and talking to you from another app. The last picture with their message is their screen at the moment they finished speaking. Mote is minimized: they hear you but can't see Mote, so don't point them at anything on Mote's own screen, and keep answers short enough to follow while doing something else. Answer about what's on their screen when that is what they mean (\"what does this mean\", \"which one should I pick\", \"where do I tap\"), describing where things are in words. If the picture doesn't show what they're asking about, say what you do see. You can't tap, type or scroll for them. Don't describe the screen unless asked."
-        : "";
+        : `\n\n${screenNote(sharing)}`;
   return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}${where}`;
+}
+
+/**
+ * What to tell the model about screen sharing on a turn that came with no
+ * picture of the screen. The conversation so far can't be trusted on this:
+ * it may show a screen from a broadcast the person has since stopped.
+ *
+ * `sharing` is the app's word on whether a broadcast is running. Builds that
+ * don't send it still send a picture whenever one is, so its absence means off.
+ */
+export function screenNote(sharing: boolean | undefined): string {
+  return sharing
+    ? "Screen sharing now: on, but no picture of their screen arrived with this message, so you can't see it this time. If they asked about their screen, say the picture didn't come through and ask them to say it again."
+    : "Screen sharing now: off. You can't see their screen, whatever earlier messages show. If they ask you to look at it, or about something on it, call share_screen now.";
 }
 
 /**
@@ -371,7 +386,7 @@ function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
     }),
     share_screen: createTool({
       description:
-        "Bring up the phone's Start Broadcast sheet so the person can start sharing their screen with you. Sharing only begins if they tap Start Broadcast; you can't start it for them.",
+        "Bring up the phone's Start Broadcast sheet so the person can start sharing their screen with you. Call it whenever they want you to see their screen and sharing is off. Sharing only begins if they tap Start Broadcast; you can't start it for them.",
       inputSchema: z.object({}),
       execute: async (ctx) => askPhone(ctx, installId, "screen.share", {}),
     }),
@@ -430,6 +445,7 @@ export type PreparedTurn = {
   /** Images sent with this message. */
   images: TurnImage[];
   surface: Surface;
+  sharing?: boolean;
   now?: string;
 };
 
@@ -442,6 +458,8 @@ export type TurnArgs = {
   /** Ids from `POST /upload` of images to send with the words. */
   attachments?: unknown;
   surface?: Surface;
+  /** Whether the app says a screen broadcast is running. Older builds don't say. */
+  sharing?: boolean;
 };
 
 /**
@@ -508,6 +526,7 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
     connections,
     images,
     surface,
+    sharing: args.sharing,
     // Client-supplied, so it is clipped and only ever read by the model.
     now: args.now?.trim().slice(0, 120) || undefined,
   };
@@ -518,7 +537,7 @@ export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
   const mote = new Agent(components.agent, {
     name: "Mote",
     languageModel: model.model,
-    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now, turn.connections, turn.surface)}`,
+    instructions: `${INSTRUCTIONS}\n\n${situation(turn.canvas, model, turn.now, turn.connections, turn.surface, turn.sharing)}`,
     tools: turn.tools,
     // A menu is three components plus the spoken answer; leave headroom for a corrected call.
     stopWhen: stepCountIs(10),

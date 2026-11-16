@@ -6,6 +6,8 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 - Fixed the picture of your screen reaching Mote upside down when the device is held sideways (reported from an iPad on build 2026.11.15.4). Mote could still read it, but less reliably, and it showed upside down in chat history
 - "Recent events" in Safe Mode now notes the shape of each screen picture as the system delivered it
+- Asking Mote to look at your screen after sharing has stopped now brings up the Start Broadcast sheet by itself. Before, Mote went by the earlier conversation, believed it was still sharing, and could see nothing (reported on build 2026.11.15.4)
+- When Mote ends the sharing itself, the app now always knows it ended. And if the phone ends a broadcast without telling Mote, Mote notices the next time you ask something and offers to start again
 
 ## 2026.11.15.4 — 2026-11-15
 

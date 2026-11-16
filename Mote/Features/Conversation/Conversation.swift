@@ -331,6 +331,11 @@ final class Conversation {
             voice.enqueue(chunk)
         }
 
+        // A broadcast that has gone is only declared over once this turn has been
+        // answered and spoken: leaving the mode any sooner would cut the answer off.
+        var broadcastGone = false
+        defer { if broadcastGone { Task { await ScreenShare.shared.confirm() } } }
+
         do {
             // Pictures go up first; the turn then names them.
             var attachments: [String] = []
@@ -339,15 +344,24 @@ final class Conversation {
             }
             // While they are sharing their screen, what it shows right now goes with the question.
             var showsScreen = false
+            var sharing = ScreenShare.shared.isActive
             if companion {
                 Breadcrumbs.shared.note("heard: \(text.prefix(60))")
                 if let frame = await ScreenShare.shared.latestFrame() {
                     attachments.append(frame)
                     showsScreen = true
+                } else {
+                    // No picture: either it was slow, or the broadcast is gone and Mote should offer to start it again.
+                    sharing = await ScreenShare.shared.isAlive()
                 }
-                Breadcrumbs.shared.note(showsScreen ? "screen: picture arrived" : "screen: no picture in time, asking without it")
+                Breadcrumbs.shared.note(
+                    showsScreen ? "screen: picture arrived"
+                        : sharing ? "screen: no picture in time, asking without it"
+                        : "screen: the broadcast isn't answering, asking without it"
+                )
             }
-            for try await event in backend.turn(text, attachments: attachments, showsScreen: showsScreen) {
+            broadcastGone = companion && !sharing
+            for try await event in backend.turn(text, attachments: attachments, showsScreen: showsScreen, sharing: sharing) {
                 switch event {
                 case .text(let piece):
                     if firstWords == nil { firstWords = ContinuousClock.now - asked }

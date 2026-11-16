@@ -122,6 +122,16 @@ Reported by James from an iPad on build `2026.11.15.1`: the keyboard stayed up a
 - [x] Verified in the simulator (iPhone): tap-away, send, spoken captions sentence by sentence, a silent three-sentence reply. 52 Swift tests
 - [ ] Not verified on an iPad, where it was reported
 
+## Screen sharing believed on after it stopped (not yet in a build)
+
+James, build `2026.11.15.4`: after stopping a share, asking Mote to look at the screen got "still sharing" and no picture; he had to ask for the Start Broadcast sheet by name.
+
+- [x] Cause one: the model was never told whether sharing is on, so it went by the conversation, which still showed a shared screen. Every turn from the app now carries `sharing` and the prompt ends with "Screen sharing now: off / on, but no picture arrived" (`screenNote` in `convex/turns.ts`). Off plus a request to look means `share_screen` at once. A build that doesn't send `sharing` is treated as off, since it would have sent a picture
+- [x] Cause two: `ScreenShare.isActive` could stay true after the broadcast was gone. Stopping from Mote ends the broadcast with `finishBroadcastWithError`, which doesn't reliably reach `broadcastFinished`, so the `stopped` signal could go missing. The extension now sends it before finishing, and `ScreenShare.stop()` marks sharing over itself
+- [x] `ScreenShare.isAlive()` pings the extension (1.5 s) and `confirm()` ends companion mode if nothing answers: on returning to the app, before `screen.share` answers "already sharing", and after a turn whose picture never came. Covers the system ending the extension for memory
+- [x] Verified: both prompt branches against a real model on dev (on with no picture asks to repeat; off calls `share_screen`); in the simulator "look at my screen" brings up the sheet request and says to tap Start Broadcast. 61 backend tests, 69 Swift tests
+- [ ] Not verifiable in the simulator: anything with a real broadcast, including the stop signal and the ping
+
 ## Screen sharing: first device report and fix (shipped in `2026.11.15.4`)
 
 James, build `2026.11.15.3`, iPhone on iOS 27.3: the photo button and camera path worked; the broadcast started; with Mote minimized it never answered; back in the app the orb said Listening, and tapping it crashed. He sent the crash through TestFlight.

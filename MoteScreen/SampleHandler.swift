@@ -14,6 +14,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var observer: ScreenSignalObserver?
     private let lock = NSLock()
     private var sending = false
+    private var stopping = false
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         ScreenFrameStore.save(nil)
@@ -37,8 +38,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func handle(_ signal: ScreenSignal) {
         switch signal {
         case .ping:
+            // Once asked to stop, this is no longer a running broadcast, even for the moment it takes to end.
+            guard !lock.withLock({ stopping }) else { return }
             ScreenSignal.started.post()
         case .stopWanted:
+            // Said here, because ending the broadcast this way does not reliably reach `broadcastFinished`.
+            lock.withLock { stopping = true }
+            ScreenFrameStore.save(nil)
+            ScreenSignal.stopped.post()
             // The system shows this sentence to the person as the reason the broadcast ended.
             finishBroadcastWithError(NSError(
                 domain: "com.gsv.mote.screen", code: 0,

@@ -10,7 +10,7 @@ import { agentFor, fallbackFor, prepareTurn } from "./turns";
  *
  * The app speaks Mote's answer sentence by sentence as it arrives, so the
  * first words start before the model has finished. The body is
- * `{ installToken, text, model?, now?, attachments?, surface? }` (`attachments`
+ * `{ installToken, text, model?, now?, attachments?, surface?, sharing? }` (`attachments`
  * are ids from `POST /upload`; `surface` is `"share"` when the message comes
  * from the share sheet and `"screen"` when the last attachment is the
  * person's screen while they talk to Mote from another app); the response is
@@ -47,7 +47,7 @@ http.route({
 
     const body: unknown = await request.json().catch(() => null);
     if (typeof body !== "object" || body === null) return refuse(400, "bad_request", "Expected a JSON body.");
-    const { installToken, text, model, now, attachments, surface } = body as Record<string, unknown>;
+    const { installToken, text, model, now, attachments, surface, sharing } = body as Record<string, unknown>;
     if (typeof installToken !== "string" || typeof text !== "string") {
       return refuse(400, "bad_request", "installToken and text are required strings.");
     }
@@ -60,7 +60,7 @@ http.route({
 
     let turn;
     try {
-      turn = await prepareTurn(ctx, { installToken, text, model, now, attachments, surface: surface === "share" || surface === "screen" ? surface : "app" });
+      turn = await prepareTurn(ctx, { installToken, text, model, now, attachments, surface: surface === "share" || surface === "screen" ? surface : "app", sharing: typeof sharing === "boolean" ? sharing : undefined });
     } catch (error) {
       const { code, message } = describe(error);
       return refuse(code === "rate_limited" ? 429 : 400, code, message);

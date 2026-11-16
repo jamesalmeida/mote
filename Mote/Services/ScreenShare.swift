@@ -28,6 +28,10 @@ final class ScreenShare {
 
     /// How long to wait for the extension to upload a frame before asking without one.
     static let frameWait: Duration = .seconds(4)
+    /// How many tenths of a second to give the extension to say it is still there.
+    static let aliveChecks = 15
+    /// When the extension last said a broadcast is running.
+    @ObservationIgnored private var lastAnswer = Date.distantPast
 
     private init() {
         observer = ScreenSignalObserver([.started, .stopped, .frameReady]) { signal in
@@ -35,10 +39,40 @@ final class ScreenShare {
         }
     }
 
-    /// Asks the extension whether a broadcast is already running (the app may
-    /// have been relaunched under one).
+    /// Brings `isActive` back in line with the extension. With no broadcast
+    /// known, asks whether one is running (the app may have been relaunched
+    /// under one). With one known, makes sure it is still there.
     func check() {
+        if isActive {
+            Task { await confirm() }
+        } else {
+            ScreenSignal.ping.post()
+        }
+    }
+
+    /// Whether the extension answers right now. The system can end it without
+    /// letting it say goodbye (it is allowed very little memory), which would
+    /// leave Mote believing in a broadcast that is gone. Changes nothing.
+    func isAlive() async -> Bool {
+        guard isActive else { return false }
+        let asked = Date()
         ScreenSignal.ping.post()
+        for _ in 0..<Self.aliveChecks {
+            if lastAnswer >= asked { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return lastAnswer >= asked
+    }
+
+    /// Like `isAlive()`, and if the broadcast has gone, says that sharing has
+    /// stopped. An answer that turns up late starts it again.
+    @discardableResult
+    func confirm() async -> Bool {
+        if await isAlive() { return true }
+        guard isActive else { return false }
+        Breadcrumbs.shared.note("screen: the broadcast stopped answering; sharing is off")
+        ended(why: "the broadcast stopped answering")
+        return false
     }
 
     /// Shows the system's Start Broadcast sheet. Only the person can start a
@@ -65,6 +99,17 @@ final class ScreenShare {
     /// Ends the broadcast from Mote's side. The system tells the person it ended.
     func stop() {
         ScreenSignal.stopWanted.post()
+        // Not left to the extension to confirm: if its goodbye went missing, Mote
+        // would go on believing in a broadcast that had ended.
+        ended(why: "screen sharing stopped from Mote")
+    }
+
+    private func ended(why: String) {
+        guard isActive else { return }
+        isActive = false
+        release()
+        log.debug("\(why, privacy: .public)")
+        onChange?(false)
     }
 
     /// The id of an uploaded picture of the screen as it is now, or nil if
@@ -93,16 +138,13 @@ final class ScreenShare {
     private func received(_ signal: ScreenSignal) {
         switch signal {
         case .started:
+            lastAnswer = Date()
             guard !isActive else { return }
             isActive = true
             log.debug("screen sharing started")
             onChange?(true)
         case .stopped:
-            guard isActive else { return }
-            isActive = false
-            release()
-            log.debug("screen sharing stopped")
-            onChange?(false)
+            ended(why: "screen sharing stopped")
         case .frameReady:
             release()
         default:

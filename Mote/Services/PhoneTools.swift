@@ -112,7 +112,10 @@ final class PhoneTools {
             guard UIApplication.shared.applicationState == .active else {
                 throw Failure.badRequest("The Start Broadcast sheet can only be shown while Mote is on screen.")
             }
-            if ScreenShare.shared.isActive { return ["sharing": true, "note": "They are already sharing their screen."] }
+            // Asked, not assumed: a broadcast the system ended on its own would otherwise block a new one.
+            if await ScreenShare.shared.isAlive() {
+                return ["sharing": true, "note": "They are already sharing their screen. A picture of it comes with each thing they say."]
+            }
             ScreenShare.shared.present()
             return ["sharing": false, "note": "The phone is showing the Start Broadcast sheet. Sharing begins when they tap Start Broadcast on it."]
         case "screen.stop":
