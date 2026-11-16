@@ -193,6 +193,39 @@ export default defineSchema({
     text: v.string(),
   }).index("by_installId", ["installId"]),
 
+  /** The address Apple gave a device for push notifications. One per install. See `routines.ts`. */
+  pushTargets: defineTable({
+    installId: v.id("installs"),
+    deviceToken: v.string(),
+    /** Issued by Apple's sandbox service (a build run from Xcode) rather than the live one. */
+    sandbox: v.boolean(),
+  }).index("by_installId", ["installId"]),
+
+  /**
+   * The server's copy of a device's routines, so it can run them at their
+   * time. The phone's list is the original; `routines.sync` replaces this one.
+   */
+  routines: defineTable({
+    installId: v.id("installs"),
+    key: v.string(),
+    title: v.string(),
+    prompt: v.string(),
+    /** Repeating: minutes after midnight in `zone`. */
+    minuteOfDay: v.optional(v.number()),
+    /** Repeating: 1 for Sunday to 7 for Saturday; absent means every day. */
+    weekdays: v.optional(v.array(v.number())),
+    /** Once: the moment, in milliseconds since 1970. */
+    at: v.optional(v.number()),
+    /** The phone's time zone when the list was last copied. */
+    zone: v.string(),
+    /** When it next runs. */
+    nextAt: v.number(),
+    /** The run lined up for `nextAt`. */
+    scheduled: v.optional(v.id("_scheduled_functions")),
+    /** A one-off that has run, kept until the phone stops listing it. */
+    doneAt: v.optional(v.number()),
+  }).index("by_installId_and_key", ["installId", "key"]),
+
   /**
    * What Jev said a turn would need next to what the turn then used. No words
    * from the conversation are kept, only tool-group names. See `route.ts`.

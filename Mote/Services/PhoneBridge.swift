@@ -4,7 +4,7 @@ import os
 /// Carries out what the model asks of the phone.
 ///
 /// The server queues a request (`device:pending`); this watches the queue
-/// while the app is in front, runs each request once through `PhoneTools`,
+/// while the app is running (in front, or woken by a push for a routine), runs each request once through `PhoneTools`,
 /// and reports the result (`device:complete`). The turn that asked is waiting
 /// on that answer.
 @MainActor
@@ -16,6 +16,15 @@ final class PhoneBridge {
         /// When it was queued, in milliseconds since 1970.
         let at: Double
     }
+
+    /// One for the whole app: the canvas starts it, and so does a push that wakes the app in the background.
+    static let shared = PhoneBridge()
+
+    /// When the server last asked the phone for something.
+    private(set) var lastAsked = Date.distantPast
+    /// Whether a request is being carried out right now.
+    var busy: Bool { inFlight > 0 }
+    private var inFlight = 0
 
     private let backend = MoteBackend()
     private var watching: Task<Void, Never>?
@@ -50,7 +59,13 @@ final class PhoneBridge {
             handled.insert(request.id)
             let age = Date().timeIntervalSince1970 - request.at / 1_000
             guard age < Self.staleAfter else { continue }
-            Task { await carryOut(request) }
+            lastAsked = Date()
+            inFlight += 1
+            Task {
+                await carryOut(request)
+                inFlight -= 1
+                lastAsked = Date()
+            }
         }
     }
 

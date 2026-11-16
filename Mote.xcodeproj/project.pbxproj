@@ -73,6 +73,7 @@
 		C59A614629783BBA926D076B /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50E0FFE0C1CDF7F18AB207C2 /* PhoneLists.swift */; };
 		C856118B78E592E1298F3268 /* SlotsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */; };
 		CDF374ED5111A8BF856C6981 /* MoteActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3C49FCCF3033CF9C90F74D1 /* MoteActivityAttributes.swift */; };
+		CF6895086479C7EFEE4B3E6F /* PushCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8F9A50CF9F459A93E0C0D3 /* PushCenter.swift */; };
 		D16B7E2C92AB2480528421DA /* MoteScreen.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8598C44F635299AC56D3C6FB /* MoteScreen.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D5251B1E8E9407A838BF3B4F /* MoteWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C902ACE2F08EC480904E9ADB /* MoteWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D95172D45E2B167DF058564E /* ShareText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88766EFF8848D31B0F85224D /* ShareText.swift */; };
@@ -157,6 +158,7 @@
 		39D16C53FE5F3DAD355BC48C /* CanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasView.swift; sourceTree = "<group>"; };
 		3BB56B846A2D3D5BD59F2CDC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3CA37ABE684DE4A1705C6FAE /* SpeechVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechVoice.swift; sourceTree = "<group>"; };
+		3D8F9A50CF9F459A93E0C0D3 /* PushCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCenter.swift; sourceTree = "<group>"; };
 		3E1FF3130C5E4E521FBE5D89 /* OrbPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbPhase.swift; sourceTree = "<group>"; };
 		42D5463F884F39385A857EC8 /* HistoryList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryList.swift; sourceTree = "<group>"; };
 		48257B51B09314D19037DE8D /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -273,6 +275,7 @@
 				C415423CC87F8394D8205EC8 /* PersonIdentity.swift */,
 				91AE0AA8AD3489E3DA8F4EAB /* PhoneBridge.swift */,
 				035A88551DF1B9B922C2C22E /* PhoneTools.swift */,
+				3D8F9A50CF9F459A93E0C0D3 /* PushCenter.swift */,
 				234DCC39CA8DD61043137117 /* RoutineCenter.swift */,
 				A4FB1FC4E706E276C2CB578C /* ScreenShare.swift */,
 				65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */,
@@ -650,6 +653,7 @@
 				C59A614629783BBA926D076B /* PhoneLists.swift in Sources */,
 				20D6017C24095B72F0D0EEB6 /* PhoneTools.swift in Sources */,
 				7A86CF6A652F59D80E91595F /* PickedPhoto.swift in Sources */,
+				CF6895086479C7EFEE4B3E6F /* PushCenter.swift in Sources */,
 				36699FF252ABBC4955C216C1 /* RoutineCenter.swift in Sources */,
 				535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */,
 				BA52759107FE0AD5B0DC063A /* ScreenShare.swift in Sources */,

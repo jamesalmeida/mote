@@ -104,8 +104,11 @@ targets:
         NSSupportsLiveActivities: true
         # While the person is sharing their screen with Mote they talk to it
         # from other apps, so listening and speaking continue in the background.
+        # remote-notification: the server nudges the app awake when a routine
+        # running by itself needs the calendar or reminders.
         UIBackgroundModes:
           - audio
+          - remote-notification
         NSAlarmKitUsageDescription: Mote sets the timers and alarms you ask it for, so they ring even when the app is closed.
         NSSpeechRecognitionUsageDescription: Mote turns what you say into text on this device. Only the text is sent to Mote's server and the AI model you are talking to.
 

@@ -11,7 +11,7 @@ struct CanvasView: View {
     @State private var store: CanvasStore
     @State private var conversation: Conversation
     @State private var router = PanelRouter()
-    @State private var phone = PhoneBridge()
+    private let phone = PhoneBridge.shared
     @State private var showsSafeMode = false
     @State private var fold: FoldDivision?
     @State private var showsPhotoPicker = false
@@ -102,6 +102,8 @@ struct CanvasView: View {
                 // Timers may have rung while the app was away.
                 AlarmCenter.shared.refresh()
                 RoutineCenter.shared.refresh()
+                PushCenter.shared.check()
+                RoutineCenter.shared.sync()
                 // Sharing the screen turns on listening from other apps, and turns it off again.
                 ScreenShare.shared.onChange = { [conversation] sharing in conversation.setCompanion(sharing) }
                 ScreenShare.shared.check()

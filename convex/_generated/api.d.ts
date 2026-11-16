@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as apns from "../apns.js";
 import type * as attachments from "../attachments.js";
 import type * as canvas from "../canvas.js";
 import type * as changes from "../changes.js";
@@ -24,6 +25,7 @@ import type * as memories from "../memories.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
 import type * as route from "../route.js";
+import type * as routines from "../routines.js";
 import type * as search from "../search.js";
 import type * as settings from "../settings.js";
 import type * as speech from "../speech.js";
@@ -37,6 +39,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  apns: typeof apns;
   attachments: typeof attachments;
   canvas: typeof canvas;
   changes: typeof changes;
@@ -53,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   models: typeof models;
   providers: typeof providers;
   route: typeof route;
+  routines: typeof routines;
   search: typeof search;
   settings: typeof settings;
   speech: typeof speech;

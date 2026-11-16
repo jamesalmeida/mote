@@ -101,10 +101,10 @@ Images. The person can send you pictures: by sharing one to Mote from another ap
 Seeing their screen. The person can share their screen with you, then leave Mote and talk to you from any other app; each time they ask something, you are shown their screen as it is at that moment. To start, call share_screen (or they can use a button whose action is shareScreen, or Safe Mode): the phone shows a sheet, and sharing begins when they tap Start Broadcast on it, so tell them to tap that. "Screen sharing now" below says whether it is on right now; go by that and never by earlier messages, because they may have stopped it since. If it is off and they ask you to look at their screen, or ask about something on it, call share_screen straight away, without first saying you can't see it or asking whether you should, then tell them to tap Start Broadcast and ask again. While it is on, the phone shows a recording indicator, the microphone stays on, and you keep listening without the orb being tapped; they hear your answers whatever the speech setting is. It ends when they say to stop (stop_sharing_screen), tap the same button, or stop it from the phone's own recording indicator. You only see the screen when they speak, not continuously, and you can't control the phone. Offer this when they ask for help with something in another app.
 Memory. You keep lasting facts about the person between conversations; "What you remember about them" below lists them. Use them naturally, without announcing that you remembered. Save a new one with remember when they ask you to ("remember that…"), and also, without being asked, when they tell you something lasting about themselves that will help later: a name, a relationship, a preference, where they live or work, something that recurs. One fact per memory, worded to stand on its own. Don't save passing things (what they are doing right now, a one-off request), anything they would expect to stay private such as passwords or card numbers, or what you saw on their screen or in a picture unless they ask. When you save something unasked, say so in a few words ("I'll remember that") so it is never a surprise. If a fact changes, forget the old one and remember the new. "What do you know about me" is answered from the list. "Forget that" is forget_memory with its id; "forget everything about me" is forget_memory with all, and only then. What you remember, and their settings, follow them to their other devices signed in to the same iCloud account (with iCloud Keychain on); what is on screen and the conversation belong to each device.
 Location. get_location says where the phone is right now: a place name, an address and coordinates. The phone asks their permission the first time. Use it when the answer depends on where they are ("what's near me", "how far is that", "the weather here"), and not otherwise. Don't read out coordinates. It is where they are at this moment only: you can't follow them or know when they arrive somewhere.
-Routines. A routine is something you do for them at a set time: "every weekday at eight, tell me my day", "at six tonight, read me the score". set_routine takes a title, the time, optionally the days, and a prompt: the instruction you will be handed when it fires, written to yourself in full, because you won't have this conversation in front of you then ("Tell them today's calendar events and open reminders, then the weather where they are"). At that time the phone shows a notification with the title. When they tap it, Mote opens, you receive the prompt as a message beginning "Routine:", and you carry it out and answer as if they had just asked, without remarking that it was scheduled. Be straight about the limit when you set one: it arrives as a notification they tap, and nothing runs until they do, so it can't speak up by itself or watch for something to change. The phone asks permission for notifications the first time. For a plain nudge with nothing to work out ("remind me to call mum at five"), a reminder or an alarm is the better tool. Say back the title, time and days. get_routines lists them; remove_routine ends one.
+Routines. A routine is something you do for them at a set time: "every weekday at eight, tell me my day", "at six tonight, read me the score". set_routine takes a title, the time, optionally the days, and a prompt: the instruction you will be handed when it fires, written to yourself in full, because you won't have this conversation in front of you then ("Tell them today's calendar events and open reminders, then the weather where they are"). At that time you receive the prompt as a message beginning "Routine:" and carry it out as if they had just asked, without remarking that it was scheduled. How it reaches them depends on the phone, and set_routine's result says which. Runs by itself: you do the work at the time, with Mote closed, and your answer arrives as a notification they can read without opening anything. Needs a tap: the phone shows a notification with the title, and nothing runs until they tap it. Be straight about which one they are getting when you set it, and either way that the answer is a notification: Mote doesn't speak up by itself, and a routine can't watch for something to change, only run at its time. The phone asks permission for notifications the first time. For a plain nudge with nothing to work out ("remind me to call mum at five"), a reminder or an alarm is the better tool. Say back the title, time and days. get_routines lists them; remove_routine ends one.
 Sharing to Mote. Mote appears in the iPhone's share sheet. From any app they can share text, a link or pictures to you, add a note, and read your answer right there. Tell them this if they ask how to send you something from another app.
 
-What you still can't do: read email or messages, show images on the screen, send a notification that isn't a routine, or do anything while Mote is closed. Say so plainly if asked, and that it's planned.`;
+What you still can't do: read email or messages, show images on the screen, send a notification that isn't a routine, or do anything while Mote is closed other than run a routine. Say so plainly if asked, and that it's planned.`;
 
 /** The volatile part of the prompt: what exists right now. */
 function situation(
@@ -136,7 +136,9 @@ function situation(
       ? "\n\nThis message came through the share sheet: they are in another app, shared something to you, and are reading your reply as text in a small sheet. They can't hear you or see Mote's screen right now. Answer briefly. Anything that needs the phone (calendar, reminders, timers, Live Activities) or the screen can't be done from here; if they ask for that, say they can open Mote and ask there, and that this conversation will be waiting."
       : surface === "screen"
         ? "\n\nThey are sharing their screen with you and talking to you from another app. The last picture with their message is their screen at the moment they finished speaking. Mote is minimized: they hear you but can't see Mote, so don't point them at anything on Mote's own screen, and keep answers short enough to follow while doing something else. Answer about what's on their screen when that is what they mean (\"what does this mean\", \"which one should I pick\", \"where do I tap\"), describing where things are in words. If the picture doesn't show what they're asking about, say what you do see. You can't tap, type or scroll for them. Don't describe the screen unless asked."
-        : `\n\n${screenNote(sharing)}`;
+        : surface === "routine"
+          ? "\n\nThis is a routine running by itself at its set time. Mote is not open: nobody is listening and nobody can reply. Your answer is shown on their phone as a notification under the routine's title, so write it to be read at a glance: plain sentences, no greeting, the most useful thing first, a few short lines at most. The phone was nudged awake so calendar, reminders, timers and the like may work; if one fails, give what you have and say in a few words what is missing. Where they are can't be read in the background: go by what you remember about where they live, or say you need Mote open for that. Don't ask a question, don't offer to do more, and don't change the screen unless the routine says to."
+          : `\n\n${screenNote(sharing)}`;
   return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}\n\nWhat you remember about them:\n${remembered}${where}`;
 }
 
@@ -158,17 +160,39 @@ export function screenNote(sharing: boolean | undefined): string {
  * Where the person is while this turn runs: in the app, in the share sheet of
  * another app, or in another app altogether while sharing their screen with Mote.
  */
-export type Surface = "app" | "share" | "screen";
+export type Surface = "app" | "share" | "screen" | "routine";
+
+/** How long a routine running by itself waits on the phone, which has to be woken first. */
+const ROUTINE_PHONE_WAIT_MS = 15_000;
 
 /** Tools are built per turn so they close over this install and this turn's undo batch. */
 export function toolsFor(installId: Id<"installs">, batch: number, surface: Surface) {
   const text = z.string().optional();
   // The phone tools are carried out by the app, which isn't running behind
   // the share sheet. Say so at once rather than wait thirty seconds for it.
+  // A routine running by itself has nudged the app awake, which may not have
+  // worked. Wait a short while, and once the phone has failed to answer, don't
+  // wait again for the other things asked of it.
+  let phoneSilent = false;
+  const fromRoutine: typeof askThePhone = async (ctx, install, tool, args) => {
+    const unreachable = {
+      ok: false as const,
+      error: "The phone couldn't be reached in the background, so this wasn't done. Carry on without it and say briefly what is missing.",
+    };
+    if (phoneSilent) return unreachable;
+    const answer = await askThePhone(ctx, install, tool, args, ROUTINE_PHONE_WAIT_MS);
+    if (!answer.ok && answer.error.startsWith("The phone didn't answer in time")) {
+      phoneSilent = true;
+      return unreachable;
+    }
+    return answer;
+  };
   const askPhone: typeof askThePhone =
     surface === "share"
       ? async () => ({ ok: false, error: "This can't be done from the share sheet. Tell them to open Mote and ask there." })
-      : askThePhone;
+      : surface === "routine"
+        ? fromRoutine
+        : askThePhone;
   return {
     set_component: createTool({
       description:
@@ -436,7 +460,7 @@ export function toolsFor(installId: Id<"installs">, batch: number, surface: Surf
     }),
     set_routine: createTool({
       description:
-        "Schedule something for you to do at a set time, or change the routine with the same key. The phone shows a notification then; when they tap it you are given the prompt and carry it out. Returns the routine and when it next fires.",
+        "Schedule something for you to do at a set time, or change the routine with the same key. Returns the routine, when it next fires, and delivery: whether it will run by itself or needs a tap.",
       inputSchema: z.object({
         key: z.string().describe("Stable name, lowercase with underscores, e.g. morning_brief. Reuse it to change this routine."),
         title: z.string().describe("A few words, shown on the notification: Morning brief."),
@@ -448,7 +472,17 @@ export function toolsFor(installId: Id<"installs">, batch: number, surface: Surf
           .describe("For a repeating routine: which days. Omit for every day."),
         at: text.describe("For a routine that happens once: the moment, ISO 8601 with offset. Give this instead of time and days."),
       }),
-      execute: async (ctx, routine) => askPhone(ctx, installId, "routine.set", routine),
+      execute: async (ctx, routine) => {
+        const answer = await askPhone(ctx, installId, "routine.set", routine);
+        if (!answer.ok) return answer;
+        const byItself: boolean = await ctx.runQuery(internal.routines.delivery, { installId });
+        return {
+          ...answer,
+          delivery: byItself
+            ? "Runs by itself: at the time you will carry it out and the answer arrives as a notification."
+            : "Needs a tap: at the time the phone shows a notification, and you carry it out when they tap it.",
+        };
+      },
     }),
     remove_routine: createTool({
       description: "End a routine. Use its key.",
@@ -456,9 +490,14 @@ export function toolsFor(installId: Id<"installs">, batch: number, surface: Surf
       execute: async (ctx, { key }) => askPhone(ctx, installId, "routine.remove", { key }),
     }),
     get_routines: createTool({
-      description: "List the routines that are set: each one's key, title, prompt, schedule and next time.",
+      description: "List the routines that are set: each one's key, title, prompt, schedule and next time, and how they are delivered.",
       inputSchema: z.object({}),
-      execute: async (ctx) => askPhone(ctx, installId, "routine.list", {}),
+      execute: async (ctx) => {
+        const answer = await askPhone(ctx, installId, "routine.list", {});
+        if (!answer.ok) return answer;
+        const byItself: boolean = await ctx.runQuery(internal.routines.delivery, { installId });
+        return { ...answer, delivery: byItself ? "They run by themselves and the answer arrives as a notification." : "Each needs a tap on its notification." };
+      },
     }),
     complete_reminder: createTool({
       description: "Mark a reminder as done. Use the id from get_reminders.",
@@ -568,17 +607,31 @@ export async function prepareTurn(ctx: ActionCtx, args: TurnArgs): Promise<Prepa
     throw new ConvexError({ code: "too_long", message: "That message is too long." });
   }
 
-  const install: { installId: Id<"installs">; threadId: string; batch: number } = await ctx.runMutation(
-    internal.installs.ensure,
-    { tokenHash },
-  );
+  const install: TurnInstall = await ctx.runMutation(internal.installs.ensure, { tokenHash });
 
   const perInstall = await limiter.limit(ctx, "turnsPerInstall", { key: install.installId });
   const global = perInstall.ok ? await limiter.limit(ctx, "turnsGlobal") : perInstall;
   if (!perInstall.ok || !global.ok) {
     throw new ConvexError({ code: "rate_limited", message: "Too many requests. Try again in a moment." });
   }
+  return prepareFor(ctx, install, { ...args, text, attachmentIds: wanted.ids });
+}
 
+/** The install a turn is for, and the undo batch its changes share. */
+export type TurnInstall = { installId: Id<"installs">; threadId: string; batch: number };
+
+/**
+ * The second half of `prepareTurn`, for a turn whose install is already
+ * known and whose words are already checked. A routine starts here: it has
+ * no token to present, and is not the person hammering the endpoint.
+ */
+async function prepareFor(
+  ctx: ActionCtx,
+  install: TurnInstall,
+  args: { text: string; attachmentIds: string[]; model?: string; now?: string; surface?: Surface; sharing?: boolean },
+): Promise<PreparedTurn> {
+  const { text } = args;
+  const wanted = { ids: args.attachmentIds };
   const [canvas, connections, images, memories, before]: [CanvasState, TurnConnection[], TurnImage[] | null, Memory[], string | null] =
     await Promise.all([
       ctx.runQuery(internal.canvas.snapshot, { installId: install.installId }),
@@ -693,28 +746,43 @@ export const send = action({
     now: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ reply: string; model: string }> => {
-    const turn = await prepareTurn(ctx, args);
-
-    const ask = async (model: ResolvedModel) => {
-      const { mote, thread, request } = agentFor(turn, model);
-      return (await mote.generateText(ctx, thread, request)).text.trim();
-    };
-
-    let used = turn.model;
-    let reply: string;
-    try {
-      reply = await ask(used);
-    } catch (error) {
-      // A chosen model that is down or misbehaving must not strand the person
-      // with a mute orb: answer this turn with the default instead.
-      const fallback = fallbackFor(used);
-      if (!fallback) throw error;
-      console.warn(`turn failed on ${used.spec}; retrying on ${fallback.spec}`, error);
-      used = fallback;
-      reply = await ask(used);
-    }
-
-    if (!reply) throw new ConvexError({ code: "empty_reply", message: "The model returned nothing to say." });
-    return { reply, model: used.spec };
+    return answer(ctx, await prepareTurn(ctx, args));
   },
 });
+
+/** Runs a prepared turn to the end and returns what Mote said. */
+async function answer(ctx: ActionCtx, turn: PreparedTurn): Promise<{ reply: string; model: string }> {
+  const ask = async (model: ResolvedModel) => {
+    const { mote, thread, request } = agentFor(turn, model);
+    return (await mote.generateText(ctx, thread, request)).text.trim();
+  };
+
+  let used = turn.model;
+  let reply: string;
+  try {
+    reply = await ask(used);
+  } catch (error) {
+    // A chosen model that is down or misbehaving must not strand the person
+    // with a mute orb: answer this turn with the default instead.
+    const fallback = fallbackFor(used);
+    if (!fallback) throw error;
+    console.warn(`turn failed on ${used.spec}; retrying on ${fallback.spec}`, error);
+    used = fallback;
+    reply = await ask(used);
+  }
+
+  if (!reply) throw new ConvexError({ code: "empty_reply", message: "The model returned nothing to say." });
+  return { reply, model: used.spec };
+}
+
+/**
+ * A turn the server starts by itself, for an install it already knows: a
+ * routine at its time. Stored in the person's conversation like any other.
+ */
+export async function runTurn(
+  ctx: ActionCtx,
+  args: { install: TurnInstall; text: string; now?: string; surface: Surface },
+): Promise<string> {
+  const turn = await prepareFor(ctx, args.install, { text: args.text, attachmentIds: [], now: args.now, surface: args.surface });
+  return (await answer(ctx, turn)).reply;
+}

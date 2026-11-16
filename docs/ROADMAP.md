@@ -41,8 +41,9 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 - [ ] Realtime voice engines (OpenAI, xAI, Gemini)
 - [x] Device tools: calendar ✓, reminders ✓, alarms/timers ✓, Live Activities ✓ (self-updating ones still to do)
 - [x] Pictures in, and Mote in the share sheet
-- [x] Memory ✓, location ✓, routines ✓ (a notification you tap; running by themselves needs push)
-- [ ] Push: an APNs key, then routines that answer on their own and Live Activities that update themselves
+- [x] Memory ✓, location ✓, routines ✓ (run by themselves and push the answer; a notification to tap where push isn't available)
+- [x] Push: APNs key in Convex env, routines that answer on their own ✓
+- [ ] Live Activities that update themselves (the same key; needs a push token per activity)
 - [ ] Wake word for hands-free use
 - [ ] Connections: MCP servers ✓, API-key services, data-bound components
 - [ ] Accounts and multi-device

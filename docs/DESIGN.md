@@ -84,7 +84,7 @@ Model tools: `set_component` (create or replace by key), `remove_component`, `cl
 
 ## Models and providers
 
-Keys are Convex environment variables: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `GOOGLE_API_KEY`, `TYPESAFE_API_KEY` (Jev).
+Keys are Convex environment variables: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `GOOGLE_API_KEY`, `TYPESAFE_API_KEY` (Jev), and for push `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`.
 
 - **One internal message and tool format, one adapter per provider** (Anthropic, OpenAI, xAI, Google). Switching models never changes the tools or the stored history. Implemented with Convex's agent component (threads + messages) over the AI SDK's provider packages, as the Convex guidelines require for durable LLM conversations.
 - Models are addressed as `provider:model`. The default is `anthropic:claude-opus-5-5` at low effort. A small tested catalog (`convex/models.ts`) is what the person can switch between by voice today.

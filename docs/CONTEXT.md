@@ -22,7 +22,7 @@ _Last updated: 2026-11-15 — the turn model sees its thread, the screen, the se
 |---|---|---|
 | Convex | users, messages, components, layoutOps, settings, connections, deviceActions, memories, routing (tool-group names only, no words) | Yes |
 | iCloud Keychain | one random secret shared by the person's devices; the server keeps its hash and uses it to give them the same memories and settings | Yes (it is only a key; the data is in Convex) |
-| UserDefaults on the phone | routines (title, prompt, schedule), timers and alarms | Yes; the model sees them only through a tool call |
+| UserDefaults on the phone | routines (title, prompt, schedule), timers and alarms | Yes; the model sees them only through a tool call. The server keeps a copy of the routines (`routines` table) so it can run them, replaced whenever the phone's list changes |
 | Core Location | where the phone is, one reading per question | Not stored; sent to the model only as that tool's result |
 | On-device cache (`canvas.json` in Application Support) | last known component tree and settings, for instant launch | No (mirror) |
 | Keychain | session token | Yes, for identity only |

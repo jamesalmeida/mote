@@ -41,7 +41,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/StreamedAudioPlayer.swift` | Plays PCM as it arrives (`AVAudioEngine`); `drain()` reads the player clock instead of trusting callbacks. |
 | `Mote/Services/PCMChunker.swift`, `AudioLevel.swift` | Bytes → samples across chunk boundaries; loudness as 0...1 for the orb. |
 | `Mote/Services/AlarmCenter.swift` | Timers and alarms: AlarmKit fixed-date alarms, local notifications when alarms are refused. Also the app's notification delegate, so it passes a tapped routine on. |
-| `Mote/Services/RoutineCenter.swift` | Routines: a title, a schedule and a prompt, delivered as a local notification and run when tapped. |
+| `Mote/Services/RoutineCenter.swift` | Routines: a title, a schedule and a prompt. Keeps the list, copies it to the server (`sync`), and schedules the phone's own notification to tap when the server can't deliver. |
+| `Mote/Services/PushCenter.swift` | The device's push address, handed to the server; and the silent push that wakes the app so a routine running on the server can read the calendar or reminders. |
 | `Mote/Services/LocationFinder.swift` | Where the phone is, one reading per question, with a place name from MapKit. |
 | `Mote/Services/LiveActivityCenter.swift` | Starts, updates and ends Live Activities by key; the rules for what the model may ask for; `TimerStoppedIntent`. |
 | `Shared/MoteActivityAttributes.swift` | The one Live Activity shape, compiled into the app and the widget. Changing it changes both. |
@@ -78,6 +79,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `convex/search.ts` | Web search as one tool for every model: a separate small request whose plain-text answer is all that enters the thread. |
 | `convex/memories.ts` | What Mote remembers about a person: storing, forgetting, and choosing which memories go in the prompt. |
 | `convex/route.ts` | Jev in front of a turn: the tool groups, the one call that asks about groups and memories, and the record of its picks against what the turn used. |
+| `convex/routines.ts` | Routines that run by themselves: the server's copy of each device's list, when each next runs (time-zone aware), the run itself (an ordinary turn on the `routine` surface) and the notification that carries the answer. |
+| `convex/apns.ts` | Sending to Apple's push service (Node, HTTP/2, signed with the key in Convex env). |
 | `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |

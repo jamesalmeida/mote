@@ -7,13 +7,18 @@ import os
 /// score at six.
 ///
 /// A routine is a title, a schedule and a prompt, which is the instruction
-/// Mote gave itself when the routine was made. At the time, the phone shows a
-/// notification; when the person taps it, Mote opens and is handed the prompt
-/// as if they had just said it. Nothing runs until they tap: the work needs
-/// the model, and nothing here can reach it while the app is closed.
+/// Mote gave itself when the routine was made. This is where the list lives.
+/// There are two ways one reaches the person, and `serverRuns` says which:
 ///
-/// The notification carries the title and prompt itself, so a tap still works
-/// after the routine has been changed or removed.
+/// - By itself. The list is copied to the server (`sync`), which runs each
+///   routine at its time and pushes the answer as a notification. Needs the
+///   server to have this device's push address (`PushCenter`).
+/// - By a tap. The phone shows its own notification at the time; when the
+///   person taps it, Mote opens and is handed the prompt as if they had just
+///   said it. This is what happens whenever the server can't deliver.
+///
+/// A notification to tap carries the title and prompt itself, so a tap still
+/// works after the routine has been changed or removed.
 @MainActor
 @Observable
 final class RoutineCenter {
@@ -60,6 +65,17 @@ final class RoutineCenter {
     private(set) var routines: [Routine] = []
     /// Set when a routine's notification is tapped; the canvas hands it to the conversation.
     private(set) var due: Due?
+    /// Whether the server runs the routines at their times. If not, the phone's own notifications do the reminding.
+    private(set) var serverRuns = UserDefaults.standard.bool(forKey: RoutineCenter.serverRunsKey) {
+        didSet { UserDefaults.standard.set(serverRuns, forKey: Self.serverRunsKey) }
+    }
+    /// Whether the server has been handed a list that wasn't empty, and so must be told when it becomes empty.
+    @ObservationIgnored private var serverHolds = UserDefaults.standard.bool(forKey: RoutineCenter.serverHoldsKey) {
+        didSet { UserDefaults.standard.set(serverHolds, forKey: Self.serverHoldsKey) }
+    }
+    @ObservationIgnored private var syncing = false
+    @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private let backend = MoteBackend()
 
     static let maxRoutines = 20
     /// The phone keeps 64 scheduled notifications for an app; timers and alarms may need some.
@@ -68,6 +84,8 @@ final class RoutineCenter {
     static let titleKey = "routineTitle"
     static let promptKey = "routinePrompt"
     private static let storageKey = "routineCenter.routines"
+    private static let serverRunsKey = "routineCenter.serverRuns"
+    private static let serverHoldsKey = "routineCenter.serverHolds"
     private let log = Logger(subsystem: "com.gsv.mote", category: "routines")
 
     private init() {
@@ -151,6 +169,18 @@ final class RoutineCenter {
         "Routine: \(title). \(prompt)"
     }
 
+    /// A routine as the server's copy of the list wants it. Days are numbered as here, 1 for Sunday.
+    nonisolated static func wire(_ routine: Routine) -> [String: Any] {
+        var out: [String: Any] = ["key": routine.key, "title": routine.title, "prompt": routine.prompt]
+        if let at = routine.at {
+            out["at"] = (at.timeIntervalSince1970 * 1_000).rounded()
+        } else if let minuteOfDay = routine.minuteOfDay {
+            out["minuteOfDay"] = minuteOfDay
+            if !routine.weekdays.isEmpty { out["weekdays"] = routine.weekdays }
+        }
+        return out
+    }
+
     nonisolated static func json(_ routine: Routine, now: Date, calendar: Calendar) -> [String: Any] {
         var out: [String: Any] = ["key": routine.key, "title": routine.title, "prompt": routine.prompt]
         if let minuteOfDay = routine.minuteOfDay {
@@ -188,13 +218,26 @@ final class RoutineCenter {
             throw Failure.badRequest("The phone can't hold that many scheduled notifications. Remove a routine, or have this one run every day instead of on chosen days.")
         }
 
+        // Scheduled on the phone first whichever way it will be delivered: if
+        // the server can't be told about it, this is what still reminds them.
+        try await notifyLocally(routine)
+        others.append(routine)
+        routines = others
+        save()
+        sync()
+        return routine
+    }
+
+    /// Schedules the phone's own notification for a routine: the one to tap.
+    private func notifyLocally(_ routine: Routine) async throws {
+        let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: Self.identifiers(for: routine.key))
         let content = UNMutableNotificationContent()
         content.title = routine.title
         content.body = "Tap and Mote will tell you."
         content.sound = .default
         content.userInfo = [Self.titleKey: routine.title, Self.promptKey: routine.prompt]
-        for (index, when) in triggers.enumerated() {
+        for (index, when) in Self.triggers(for: routine, calendar: .current).enumerated() {
             let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: routine.at == nil)
             log.debug("routine \(routine.key, privacy: .public) notifies next at \(String(describing: trigger.nextTriggerDate()), privacy: .public)")
             do {
@@ -205,10 +248,54 @@ final class RoutineCenter {
                 throw Failure.unavailable
             }
         }
-        others.append(routine)
-        routines = others
-        save()
-        return routine
+    }
+
+    // MARK: Handing them to the server
+
+    /// Copies the list to the server and learns whether the server will run
+    /// the routines. Safe to call often; a call during another waits its turn.
+    func sync() {
+        guard !routines.isEmpty || serverHolds else { return }
+        guard !syncing else {
+            syncAgain = true
+            return
+        }
+        syncing = true
+        let list = routines
+        Task {
+            do {
+                let runs = try await backend.syncRoutines(zone: TimeZone.current.identifier, routines: list.map(Self.wire))
+                serverHolds = !list.isEmpty
+                await deliver(byServer: runs, handedOver: list)
+            } catch {
+                // No connection, say. Whatever was reminding them before still is.
+                log.error("routines not copied to the server: \(error.localizedDescription, privacy: .public)")
+            }
+            syncing = false
+            if syncAgain {
+                syncAgain = false
+                sync()
+            }
+        }
+    }
+
+    /// Puts one side in charge of reminding. `handedOver` is the list the
+    /// server now has; a routine made since then keeps its own notification
+    /// until the server has that one too.
+    private func deliver(byServer runs: Bool, handedOver: [Routine]) async {
+        let changed = runs != serverRuns
+        serverRuns = runs
+        if changed {
+            Breadcrumbs.shared.note(runs ? "routines: Mote will run them by itself and send the answer" : "routines: back to a notification to tap")
+        }
+        if runs {
+            // Otherwise each routine would arrive twice: the answer, and the one to tap.
+            UNUserNotificationCenter.current().removePendingNotificationRequests(
+                withIdentifiers: handedOver.flatMap { Self.identifiers(for: $0.key) }
+            )
+        } else if changed {
+            for routine in routines { try? await notifyLocally(routine) }
+        }
     }
 
     @discardableResult
@@ -217,6 +304,7 @@ final class RoutineCenter {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Self.identifiers(for: key))
         routines.removeAll { $0.key == key }
         save()
+        sync()
         return routine
     }
 

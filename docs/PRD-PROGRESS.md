@@ -134,8 +134,24 @@ Asked for by James on 2026-11-15, with questions about how Jev should route a tu
 - [x] **Routines** (`RoutineCenter`, `set_routine` / `remove_routine` / `get_routines`): daily, chosen days, or once. A local notification at the time; tapping it hands Mote the prompt as a message beginning "Routine:". Stored on the phone. Twenty at most, forty scheduled notifications
 - [x] Verified in the simulator (iPhone 18 Pro) against dev: two facts remembered and then used unprompted in a later answer ("for you and Dana… it's vegetarian"); "where am I" after the permission prompt ("San Francisco City Hall, on Van Ness"); a one-off routine notified on the minute and, tapped, read the reminders and answered. 78 backend tests, 80 Swift tests
 - [ ] Not verified: a routine tapped while Mote is closed (the delegate is set in `MoteApp.init` for this); repeating schedules firing on later days; location on a device; Jev on production
-- [ ] Limit: a routine does nothing until tapped. Doing the work at the time and pushing the answer needs an APNs key in Convex env, which only the account holder can create
+- [x] The limit that a routine does nothing until tapped is gone where push works; see the next section
 - [ ] Limit: no screen for reviewing memories yet; ask Mote
+
+## Routines that run by themselves (not yet in a build)
+
+James supplied the APNs key on 2026-11-15 (key id `28HDSUZNC2`, team-scoped, sandbox and production; an existing key renamed "GSV").
+
+- [x] Key stored in Convex env on dev and prod as `APNS_KEY` (base64 body), `APNS_KEY_ID`, `APNS_TEAM_ID`. Apple accepted it on both the sandbox and the live service (a made-up device token came back `BadDeviceToken`, not an auth error)
+- [x] `convex/apns.ts`: one Node action that signs a provider token and posts over HTTP/2. Reports `gone` when Apple no longer knows a device
+- [x] App registers for push at launch (`AppDelegate`, `PushCenter`), sends the address with which of Apple's two services issued it (`routines:register`). Entitlement `aps-environment`, background mode `remote-notification`
+- [x] The phone's list of routines is copied to the server on every change and each time the app comes forward (`routines:sync`). The server answers whether it will deliver; if so the app removes its own notifications so nothing arrives twice, and if not they stay
+- [x] `convex/routines.ts`: next run worked out in the phone's time zone (tested across both clock changes and a half-hour zone), lined up with the scheduler, started 8 s early. The run is an ordinary turn on a new `routine` surface, stored in the conversation; the answer is the notification body. If the turn fails, the notification is the old one to tap
+- [x] Calendar and reminders during a run: a silent push wakes the app, which answers the phone queue for up to 25 s (`PushCenter.woken`). The turn waits 15 s for the phone and, once it has failed to answer, stops asking
+- [x] The model is told by `set_routine` and `get_routines` which way a routine will be delivered, and says so
+- [x] Verified in the simulator against dev over Apple's real sandbox service: a one-off routine set by asking, app sent to the background, and at its minute a banner "Reminder count: Your reminders list is clear. You have no open reminders." The server's log of phone requests shows `reminders.list` answered during the run
+- [ ] Not verified: on a real device, and on the live (TestFlight) push service; a run while the app has been swiped away (the silent push won't wake it, so phone data will be missing); repeating routines on later days
+- [ ] Limit: location can't be read in the background. Live Activities don't update by push yet
+- [ ] Limit: routines are per device, so the same routine made on iPhone and iPad runs twice
 
 ## Memories and settings across a person's devices (not yet in a build)
 

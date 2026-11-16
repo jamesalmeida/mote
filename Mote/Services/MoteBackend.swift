@@ -235,6 +235,21 @@ struct MoteBackend {
         )
     }
 
+    /// Gives the server this device's push address. Returns whether the
+    /// server can deliver routines by push.
+    func registerPush(address: String, sandbox: Bool) async throws -> Bool {
+        let value = try await call(.mutation, "routines:register", ["deviceToken": address, "sandbox": sandbox]) as? [String: Any]
+        return value?["serverRuns"] as? Bool ?? false
+    }
+
+    /// Hands the server this device's whole list of routines (see
+    /// `RoutineCenter.wire`). Returns whether the server will run them at
+    /// their times; if not, the phone's own notifications stay in charge.
+    func syncRoutines(zone: String, routines: [[String: Any]]) async throws -> Bool {
+        let value = try await call(.mutation, "routines:sync", ["zone": zone, "routines": routines]) as? [String: Any]
+        return value?["serverRuns"] as? Bool ?? false
+    }
+
     /// The person moved a control on screen.
     func setSetting(_ key: String, to value: SettingValue) async throws {
         _ = try await call(.mutation, "settings:setFromApp", ["key": key, "value": value.jsonValue])
