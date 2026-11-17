@@ -2,13 +2,13 @@
 
 > Track shortcuts that won't scale. Audit before multi-user / multi-device / paid tier.
 
-> **Last updated:** 2026-11-14
+> **Last updated:** 2026-11-17
 
 ---
 
 ## Operating principles
 
-1. Single-user-now ≠ forever — migration story required.
+1. Single-user-now ≠ forever — migration story required **once the app is public**. Until then there is no backwards compatibility to keep: reshape or reset stored data instead of migrating it (James, 2026-11-17; see `docs/DESIGN.md`).
 2. Greppable debt: `// scale: …` at call sites.
 3. Every model call is server-side and attributable to a user, so limits can be added in one place.
 

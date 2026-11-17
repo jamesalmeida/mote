@@ -2,7 +2,7 @@
 
 > Engineering mental model + traps. Product: `DESIGN.md`. Visual: `DESIGN_LANGUAGE.md`. Start: `CLAUDE.md`.
 
-> **Last updated:** 2026-11-15
+> **Last updated:** 2026-11-17
 
 ## One-paragraph mental model
 
@@ -108,7 +108,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 5. A connection's `authorization` never leaves the server: not in a public query, not in a tool result, not in the prompt.
 6. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
 7. Phone data is only ever read by `PhoneTools` (alarms through `AlarmCenter`). A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
-8. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know.
+8. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know. **Before adding one, read `docs/DESIGN.md` → "Build the system, not the feature": add the general part, not a part for one request.**
 9. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
 ## Traps

@@ -2,7 +2,7 @@
 
 > **An app that starts as a blank canvas with one orb you talk to, and becomes whatever you ask it to be.**
 
-> **Last updated:** 2026-11-14
+> **Last updated:** 2026-11-17
 
 ## Product vision
 
@@ -20,6 +20,7 @@ _Primary surface: the canvas (orb + whatever the user has asked for). Bundle ID:
 4. **The server is the source of truth; the device keeps a copy.** Convex holds everything. The app caches the layout locally so launch draws the user's screen instantly, then catches up over a live subscription.
 5. **Secrets never reach the app.** Provider keys live in Convex env. The app holds only its own session token, plus short-lived tokens Convex mints for realtime voice.
 6. **Ask for permission when it's needed, never before.** Calendar, reminders, alarms and the rest are requested at the moment the user asks for something that needs them.
+7. **Build the system, not the feature.** Anything a standard iOS app can show, Mote should be able to build. The vocabulary is general parts that combine; a request the vocabulary can't express is answered by adding the general part, not a part for that one request. See "Build the system, not the feature" below.
 
 ## Surfaces
 
@@ -63,10 +64,40 @@ A component is one row: a `key` the model chose, a `type`, where it sits (`slot`
 |------|-------|------------|
 | Types | `button`, `panel` (a sheet, or a drawer from either side), `list`, `text`, `textInput`, `setting` (a control for one setting) | cards, charts, grids |
 | Slots | `topLeading`, `top`, `topTrailing`, `leading`, `trailing`, `bottomLeading`, `bottom`, `bottomTrailing` (the center is the orb's) | free placement |
-| Sources | `chat.history`, `settings.all`, `models.available`, `calendar.today`, `calendar.upcoming`, `reminders.open`, `alarms.all` | connector queries |
-| Actions | `openPanel`, `closePanel`, `sendMessage`, `setSetting`, `startListening` | run device tool, run connector tool |
+| Sources | `chat.history`, `settings.all`, `models.available`, `calendar.today`, `calendar.upcoming`, `reminders.open`, `alarms.all`, `memories.all` | connector queries |
+| Actions | `openPanel`, `closePanel`, `sendMessage`, `sendImage`, `setSetting`, `startListening`, `shareScreen`, `exportChat` | run device tool, run connector tool |
 
-The model can only build what the vocabulary can express. That is the deliberate trade against free-form generated code; the vocabulary is the thing we extend release by release. The example in the vision is just: an icon button in `top-left` whose action opens a panel containing a list bound to `chat.history`.
+The model can only build what the vocabulary can express. That is the deliberate trade against free-form generated code; the vocabulary is the thing we extend. The example in the vision is just: an icon button in `top-left` whose action opens a panel containing a list bound to `chat.history`.
+
+### Build the system, not the feature
+
+The goal is that Mote can put any standard iOS component on screen, in any sensible combination. That only scales if the vocabulary is a small set of general parts. The table above is not that yet: it grew one request at a time, and each addition cost three matching edits and an app release.
+
+**The rule.** Before adding a type, source or action, name the general part the request is an instance of, and build that part. A new part should be usable by requests nobody has made yet. If a one-off is still the right call, record it in the list below so it gets folded in later.
+
+**Where the vocabulary is going** (direction, not built):
+
+| Part | General form |
+|------|--------------|
+| Tree | Components nest freely: containers (stack, section, form, tabs) hold controls and display parts. Slots and panels become two kinds of container. |
+| Controls and display | The standard set: toggle, slider, stepper, picker, date picker, menu, text field; text, image, label, progress, gauge, chart, map. One native renderer each, written once. |
+| Data | A registry of named sources, each with known fields. One list part whose rows are a template bound to those fields. No Swift view per source. |
+| Values | A control binds to a value (a setting, or state the tree holds) so it has somewhere to read and write. |
+| Actions | A few verbs that take parameters, including "this row": open, close, set a value, share data, send a message, run a tool. |
+| Placements | Toolbar, swipe action, context menu, alert and confirmation as places any component can go. |
+| Capability | The app tells the server which parts it can draw, so the model is never offered one the installed build would ignore. |
+
+A new standard part still needs an app release once, for its renderer. After that, every combination of parts works without one. Custom drawing and custom logic stay out: that is code (see Non-goals).
+
+**One-offs to fold in.** Each is a feature-shaped part that the general form replaces:
+
+- `exportChat` action → "share data" with the conversation as the data.
+- `memories.all` and its own view (`MemoriesList`), like the calendar, reminder, alarm and model lists → the source registry and a row template; "forget" becomes a swipe action that runs a tool.
+- `PanelView.barButtons` (buttons move to the top bar only when the panel's one list is the conversation) → a toolbar placement.
+- `sendImage` and `shareScreen` actions → "run a tool" with parameters.
+- `setting` as its own type → a control bound to a value.
+
+**No backwards compatibility until the app is public.** Stored shapes, tool names and the app/server contract can change freely; stored screens are reshaped or reset, not carried in old forms.
 
 Model tools: `set_component` (create or replace by key), `remove_component`, `clear_screen`, `undo_last_change`, `set_setting`, `add_setting`, `remove_setting`. There is no capability-listing tool: the vocabulary, the current screen and the current settings are in the prompt every turn. A request that breaks a rule is answered with a sentence saying what to fix, so the model corrects itself instead of failing the turn. Every write is logged first, so "undo that" and clearing the screen are cheap and reversible.
 
@@ -131,6 +162,6 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 
 ## Open design work
 
-- The next component types, chosen from real requests the vocabulary couldn't express.
+- Reshaping the vocabulary into the general parts under "Build the system, not the feature": nesting and the source/row-template split first, since the rest builds on them. Real requests the vocabulary couldn't express (issues labelled `from-mote`) say which parts to add next, not which features to add.
 - The current layout and settings are sent in full each turn, after the stable part of the prompt. Fine at 40 components; revisit with prompt caching once turns are streamed.
 - Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate).
