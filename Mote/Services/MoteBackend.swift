@@ -274,6 +274,25 @@ struct MoteBackend {
         return value?["serverRuns"] as? Bool ?? false
     }
 
+    /// A live call (issue #10): where to connect and the session to send first, as JSON.
+    func callSession() async throws -> Data {
+        guard let json = try await call(.action, "realtime:session", ["now": Self.now()]) as? String else {
+            throw Failure.server("The server sent something unreadable.")
+        }
+        return Data(json.utf8)
+    }
+
+    /// On a call, the voice model hands a request to Mote; returns what Mote did, to say aloud.
+    func askFromCall(_ text: String, can: [String: [String]]) async throws -> String {
+        let value = try await call(.action, "turns:fromCall", ["text": text, "now": Self.now(), "can": can]) as? [String: Any]
+        return value?["reply"] as? String ?? ""
+    }
+
+    /// Keeps a line said on a call in the conversation.
+    func noteFromCall(role: String, text: String) async throws {
+        _ = try await call(.action, "realtime:note", ["role": role, "text": text])
+    }
+
     /// The person moved a control on screen.
     func setSetting(_ key: String, to value: SettingValue) async throws {
         _ = try await call(.mutation, "settings:setFromApp", ["key": key, "value": value.jsonValue])

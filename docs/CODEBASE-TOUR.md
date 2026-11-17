@@ -68,6 +68,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one part, recursing into stacks), `SettingControl` (any control bound to a setting), `CanvasActions` (the six actions and the commands) + `PanelRouter`, `Vocabulary` (what this build can draw, sent with each turn). |
 | `Mote/Features/Panels/` | `PanelView` (a panel: top bar, sections, lists, rows), `SourceList` (any source in any look, with tap and swipe), `DrawerOverlay` (panels that slide in from a side). |
 | `Mote/Services/Sources.swift` | One provider per list source: live server queries (chat, memories), the phone (calendar, reminders, alarms) and the canvas (settings, models), all as rows of named fields. |
+| `Mote/Services/RealtimeCall.swift` | A live speech-to-speech call (OpenAI or Grok, same protocol): WebSocket, microphone out, voice in, `ask_mote` handed to `turns:fromCall`. |
+| `convex/realtime.ts` | Starts a live call: mints the provider's short-lived key and writes the session; saves what was said (`note`). |
 | `Mote/Services/VoiceIO.swift` | The one audio engine: microphone in, Mote's voice out, voice processing on so the person can talk over Mote. `heldOpen` for a conversation or screen sharing; `release` otherwise. |
 | `Mote/Features/Conversation/BargeIn.swift` | Whether words heard while Mote answers are the person talking over it. Pure. |
 | `Mote/Services/PermissionCenter.swift` | Every permission Mote uses and its state (allowed, partly, off, not asked), read again when the app comes to the front; `request` asks or opens Settings. Behind the `permissions` source and the `get_permissions` tool. |

@@ -55,13 +55,6 @@ final class SpeechListener {
     /// can be cancelled. This only decides where its sound goes.
     init() {
         let gate = gate
-        VoiceIO.shared.microphone.listen { [weak self] buffer in
-            guard let sink = gate.current() else { return }
-            let level = AudioLevel.level(of: buffer)
-            Task { @MainActor in self?.onLevel?(level) }
-            guard let converted = try? sink.converter.convert(buffer, to: sink.format) else { return }
-            sink.builder.yield(AnalyzerInput(buffer: converted))
-        }
         // A rebuilt engine has a new microphone format; the converter must start over.
         VoiceIO.shared.whenRebuilt { [weak self] in
             if let sink = gate.sink {
@@ -184,10 +177,24 @@ final class SpeechListener {
         try await analyzer.start(inputSequence: sequence)
         // A microphone left running from the last turn only needs pointing at the new recognizer.
         gate.sink = .init(builder: builder, format: format, converter: AudioBufferConverter())
+        claimMicrophone()
         do {
             try VoiceIO.shared.start()
         } catch {
             throw Failure.audioSetupFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+
+    /// Points the microphone at this listener. Claimed on every start: a
+    /// live call (`RealtimeCall`) takes it in between.
+    private func claimMicrophone() {
+        let gate = gate
+        VoiceIO.shared.microphone.listen { [weak self] buffer in
+            guard let sink = gate.current() else { return }
+            let level = AudioLevel.level(of: buffer)
+            Task { @MainActor in self?.onLevel?(level) }
+            guard let converted = try? sink.converter.convert(buffer, to: sink.format) else { return }
+            sink.builder.yield(AnalyzerInput(buffer: converted))
         }
     }
 

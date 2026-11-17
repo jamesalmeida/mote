@@ -4,6 +4,7 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 ## Unreleased
 
+- Live calls. In Settings, "Voice conversations" can be a live call with OpenAI or Grok instead of the standard way: tap the orb and just talk, like a phone call. The voice answers in under a second and you can talk over it any time. Anything it can't do itself (your screen, settings, calendar, reminders, memory, the web) it hands to Mote on your usual AI model, then tells you the result. Tap the orb to hang up. What's said on a call stays in your conversation history
 - Muting stops Mote straight away, even mid-sentence; the rest of the answer appears as text. Unmuting speaks from the next sentence
 - Layouts can change when the screen is wider than tall: ask for "the top buttons in a column down the side in landscape" and they move as you turn the device, then move back. Parts can also look different, or hide, when wide
 - Talk over Mote. Once you tap the orb, the microphone stays open for the whole conversation, even while Mote thinks and speaks. Start talking and it stops to listen; no tap needed. If you spoke too soon or said the wrong thing, just keep talking while it's still thinking: your correction is sent together with what you said before. The conversation ends when you go quiet for a few seconds, or tap the orb when it's listening

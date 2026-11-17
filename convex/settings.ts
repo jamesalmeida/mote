@@ -72,6 +72,19 @@ export const BUILTIN_SETTINGS: Definition[] = [
     ],
     default: "all",
   },
+  {
+    // How a spoken conversation works: the usual way (any model), or a live
+    // speech-to-speech call with OpenAI or Grok (`realtime.ts`, issue #10).
+    key: "voiceMode",
+    label: "Voice conversations",
+    kind: "choice",
+    options: [
+      { value: "standard", label: "Standard (your AI model)" },
+      { value: "openai", label: "Live call: OpenAI" },
+      { value: "grok", label: "Live call: Grok" },
+    ],
+    default: "standard",
+  },
 ];
 
 export const MAX_CUSTOM_SETTINGS = 30;

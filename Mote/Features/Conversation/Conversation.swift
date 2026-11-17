@@ -107,9 +107,18 @@ final class Conversation {
 
     /// The one gesture. What a tap means depends on what Mote is doing.
     func orbTapped() {
+        // On a live call, the orb hangs up.
+        if call != nil {
+            endCall()
+            return
+        }
         switch phase {
         case .idle:
-            beginConversation()
+            if settings.setting("voiceMode")?.value.stringValue ?? "standard" != "standard" {
+                startCall()
+            } else {
+                beginConversation()
+            }
         case .listening:
             if heardSoFar.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && reply == nil {
                 // Nothing said and nothing being answered: the conversation is over.
@@ -129,7 +138,55 @@ final class Conversation {
 
     /// Stops everything, e.g. when the app leaves the foreground.
     func standDown() {
+        endCall()
         endConversation()
+    }
+
+    // MARK: A live call
+
+    /// A speech-to-speech call (the `voiceMode` setting; issue #10, part C).
+    @ObservationIgnored private var call: RealtimeCall?
+
+    private func startCall() {
+        let call = RealtimeCall()
+        self.call = call
+        phase = .preparing
+        call.onState = { [weak self] state in
+            guard let self, self.call === call else { return }
+            switch state {
+            case .connecting: self.phase = .preparing
+            case .listening: self.phase = .listening
+            case .thinking: self.phase = .thinking
+            case .speaking: if self.phase != .speaking { self.phase = .speaking }
+            }
+        }
+        call.onCaption = { [weak self] words in self?.saying = words }
+        call.onLevel = { [level] in level.set($0) }
+        call.onEnded = { [weak self] reason in
+            guard let self, self.call === call else { return }
+            self.lastProblem = reason
+            self.call = nil
+            self.phase = .idle
+        }
+        Task {
+            do {
+                try await call.start()
+            } catch {
+                guard self.call === call else { return }
+                self.call = nil
+                call.end()
+                await report(error)
+            }
+        }
+    }
+
+    /// Hangs up a live call, if there is one.
+    func endCall() {
+        guard let call else { return }
+        self.call = nil
+        call.end()
+        saying = ""
+        phase = .idle
     }
 
     /// A turn from text instead of speech: the typing field, or a shortcut
@@ -139,6 +196,10 @@ final class Conversation {
     ///
     /// `images` are JPEGs (see `ImagePrep`) to send along with the words.
     func say(_ text: String, images: [Data] = []) {
+        if let call, images.isEmpty {
+            call.say(text)
+            return
+        }
         if inConversation {
             interruptReply()
             sendReply(text, images: images)

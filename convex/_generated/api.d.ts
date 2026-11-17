@@ -25,6 +25,7 @@ import type * as memories from "../memories.js";
 import type * as migrations from "../migrations.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
+import type * as realtime from "../realtime.js";
 import type * as requests from "../requests.js";
 import type * as route from "../route.js";
 import type * as routines from "../routines.js";
@@ -59,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   migrations: typeof migrations;
   models: typeof models;
   providers: typeof providers;
+  realtime: typeof realtime;
   requests: typeof requests;
   route: typeof route;
   routines: typeof routines;

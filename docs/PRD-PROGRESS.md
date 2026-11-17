@@ -166,6 +166,15 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Live calls with OpenAI or Grok (not yet on TestFlight; issue #10, part C)
+
+- [x] `voiceMode` setting: standard, openai, grok. Tapping the orb in openai or grok starts a `RealtimeCall`; tapping again hangs up
+- [x] `realtime:session` mints a short-lived client key (OpenAI `/v1/realtime/client_secrets` with the session's model and voice; xAI `/v1/realtime/client_secrets` with `expires_after`) and returns the URL, WebSocket subprotocols and the `session.update` to send. Provider keys stay on the server. Models: `gpt-realtime-2.1` (voice marin) and `grok-voice-latest` (voice eve), overridable with `OPENAI_REALTIME_MODEL` / `XAI_REALTIME_MODEL`
+- [x] The voice model has one tool, `ask_mote`; the app runs it as `turns:fromCall`, a normal turn on the person's model with every tool (surface "call", which isn't saved separately). Both sides of the call are saved with `realtime:note`
+- [x] Audio through `VoiceIO` (24 kHz PCM16 both ways), so echo cancellation and talking over the voice work as in part A; `input_audio_buffer.speech_started` stops what is already queued
+- [x] Verified against both providers from the Mac with the server's real session: each said "one sec", called `ask_mote` with the request, and spoke the result. On the simulator (OpenAI): a call connected, two typed requests went through `ask_mote` to Claude, a heart button was built, and the call's lines were saved to the conversation. 155 server tests, 100 app tests
+- [ ] Not verified: speaking into a call on a real device, Grok from the app, and cost per minute
+
 ## Muting mid-reply, and layouts for wide screens (not yet on TestFlight; issues #8, #9)
 
 - [x] #8: a reply decided once, at its start, whether to speak. Now `CanvasStore.whenSettingChanges` tells the conversation whenever a setting changes (a control here, or another device through the live canvas), and turning `speakReplies` off stops the voice at once and shows the answer as text; whether to speak is read per sentence. Verified on the simulator by muting from the server mid-answer

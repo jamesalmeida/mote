@@ -48,6 +48,7 @@
 		7907DFB7C57079B6380A2AFC /* ConvexConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D62286C972D02E32AE5E4D /* ConvexConfig.swift */; };
 		7A86CF6A652F59D80E91595F /* PickedPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C478345E7892A0263B9AC3 /* PickedPhoto.swift */; };
 		7B972923F2AF66ADCBDE86CC /* ConvexConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D62286C972D02E32AE5E4D /* ConvexConfig.swift */; };
+		7DB04E66FD9CC4ADD8E8689D /* RealtimeCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91C67455107D83DABBC7CBC3 /* RealtimeCall.swift */; };
 		822C4A9936CAEA2EA51AE739 /* InstallIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */; };
 		823335B94EC5FA5A23FD46F5 /* Template.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1099253C6994EA614852EE2 /* Template.swift */; };
 		8C34F677CCC77FFA3A39AE4D /* SourceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD7FA510E18083ED90B80EA4 /* SourceList.swift */; };
@@ -197,6 +198,7 @@
 		8FDA9C29C0E9DE6EF66B7FB6 /* LocationFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationFinder.swift; sourceTree = "<group>"; };
 		905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlotsOverlay.swift; sourceTree = "<group>"; };
 		91AE0AA8AD3489E3DA8F4EAB /* PhoneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBridge.swift; sourceTree = "<group>"; };
+		91C67455107D83DABBC7CBC3 /* RealtimeCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeCall.swift; sourceTree = "<group>"; };
 		9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallIdentity.swift; sourceTree = "<group>"; };
 		A2C800795F9E1FDED674E0BA /* VoiceIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIO.swift; sourceTree = "<group>"; };
 		A4FB1FC4E706E276C2CB578C /* ScreenShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenShare.swift; sourceTree = "<group>"; };
@@ -289,6 +291,7 @@
 				91AE0AA8AD3489E3DA8F4EAB /* PhoneBridge.swift */,
 				035A88551DF1B9B922C2C22E /* PhoneTools.swift */,
 				3D8F9A50CF9F459A93E0C0D3 /* PushCenter.swift */,
+				91C67455107D83DABBC7CBC3 /* RealtimeCall.swift */,
 				234DCC39CA8DD61043137117 /* RoutineCenter.swift */,
 				A4FB1FC4E706E276C2CB578C /* ScreenShare.swift */,
 				65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */,
@@ -672,6 +675,7 @@
 				20D6017C24095B72F0D0EEB6 /* PhoneTools.swift in Sources */,
 				7A86CF6A652F59D80E91595F /* PickedPhoto.swift in Sources */,
 				CF6895086479C7EFEE4B3E6F /* PushCenter.swift in Sources */,
+				7DB04E66FD9CC4ADD8E8689D /* RealtimeCall.swift in Sources */,
 				36699FF252ABBC4955C216C1 /* RoutineCenter.swift in Sources */,
 				535CC8EC1D794754F1DEDCAD /* SafeModeView.swift in Sources */,
 				BA52759107FE0AD5B0DC063A /* ScreenShare.swift in Sources */,

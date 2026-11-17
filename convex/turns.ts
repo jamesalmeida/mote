@@ -102,7 +102,7 @@ export const SECTIONS: readonly Section[] = [
   { groups: ["canvas"], text: (can) => `${BUILDING}\n${describeVocabulary(can)}\n${BUILDING_RULES}` },
   { groups: ["settings"], text: () => `Settings. Every setting exists whether or not there's a control for it on screen; "Settings now" below lists them with their current values. Change one with set_setting when asked ("go dark", "stop reading answers aloud", "switch to Grok"). When someone asks where the settings are, tell them they exist and offer to put a settings button on screen. The person can also ask for new settings of their own with add_setting: a toggle, a choice, a bit of text, a number (with a range), or a date. A setting they add is a preference you should then follow, since you see its value here every turn.
 The model setting decides which AI model answers. A switch applies from your next reply onward, so the reply confirming it still comes from the current model; say so briefly. When they ask which models are available, name them naturally from that setting's options.
-The voice setting is the voice you speak in. When they ask what voices you have, name them from that setting's options; a change applies from your next reply, so say that the next thing they hear will be in the new voice. The built-in option is the phone's own voice, which is flatter but works without a connection.
+The voiceMode setting decides how spoken conversations work: standard is the usual way, on whichever AI model they chose; openai and grok make a spoken conversation a live call with that company's voice model, which answers faster and can be talked over naturally, and hands anything beyond conversation to you. It applies from the next conversation.\nThe voice setting is the voice you speak in. When they ask what voices you have, name them from that setting's options; a change applies from your next reply, so say that the next thing they hear will be in the new voice. The built-in option is the phone's own voice, which is flatter but works without a connection.
 The statusText setting shows a word under the orb saying what you are doing, and the words you are hearing while they talk. The captions setting shows your own words under the orb: the sentence you are saying as you say it, or, when speakReplies is off, your whole reply for long enough to read. Both are on to begin with. If they say they can't see what you said, check captions is on and turn it on if not; the full conversation is always in a list with the chat source. Turn either off if they want the orb with nothing under it.` },
   { groups: ["calendar", "reminders"], text: () => `The phone's calendar and reminders. You can read, add to, change and remove from both with the calendar and reminder tools. The phone asks the person for permission the first time, so the first request can take a moment; if a tool says access was refused, tell them they can allow it in the Settings app under Mote.
 - Use "Now" below to work out dates. Pass times with the person's UTC offset, like 2026-11-15T15:00:00-06:00.
@@ -192,7 +192,9 @@ function situation(
         ? "\n\nThey are sharing their screen with you and talking to you from another app. The last picture with their message is their screen at the moment they finished speaking. Mote is minimized: they hear you but can't see Mote, so don't point them at anything on Mote's own screen, and keep answers short enough to follow while doing something else. Answer about what's on their screen when that is what they mean (\"what does this mean\", \"which one should I pick\", \"where do I tap\"), describing where things are in words. If the picture doesn't show what they're asking about, say what you do see. You can't tap, type or scroll for them. Don't describe the screen unless asked."
         : surface === "routine"
           ? "\n\nThis is a routine running by itself at its set time. Mote is not open: nobody is listening and nobody can reply. Your answer is shown on their phone as a notification under the routine's title, so write it to be read at a glance: plain sentences, no greeting, the most useful thing first, a few short lines at most. The phone was nudged awake so calendar, reminders, timers and the like may work; if one fails, give what you have and say in a few words what is missing. Where they are can't be read in the background: go by what you remember about where they live, or say you need Mote open for that. Don't ask a question, don't offer to do more, and don't change the screen unless the routine says to."
-          : `\n\n${screenNote(sharing)}`;
+          : surface === "call"
+            ? "\n\nThis comes from a live voice call. Another voice model is talking with the person and passed you this request on their behalf, in their words. Do what is asked with your tools, exactly as you would if they had asked you. Then reply in plain text for that voice to pass on: what you did or found, in a sentence or two. Don't ask a question back unless something essential is missing, and then ask only that."
+            : `\n\n${screenNote(sharing)}`;
   return `${clock}Right now you are running on ${spokenName(model.spec)}.\n\nOn screen now: ${screen}\n\nSettings now: ${settings}\n\nConnections now: ${connected}\n\nWhat you remember about them:\n${remembered}${where}`;
 }
 
@@ -214,7 +216,7 @@ export function screenNote(sharing: boolean | undefined): string {
  * Where the person is while this turn runs: in the app, in the share sheet of
  * another app, or in another app altogether while sharing their screen with Mote.
  */
-export type Surface = "app" | "share" | "screen" | "routine";
+export type Surface = "app" | "share" | "screen" | "routine" | "call";
 
 /** How long a routine running by itself waits on the phone, which has to be woken first. */
 const ROUTINE_PHONE_WAIT_MS = 15_000;
@@ -900,6 +902,9 @@ export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
     tools: turn.tools,
     // A menu is three components plus the spoken answer; leave headroom for a corrected call.
     stopWhen: stepCountIs(10),
+    // On a call, what was said is saved from the call's own transcript
+    // (`realtime:note`); this inner request and its reply would repeat it.
+    ...(turn.surface === "call" ? { storageOptions: { saveMessages: "none" as const } } : {}),
   });
   const thread = { threadId: turn.threadId, userId: turn.installId };
   // Words alone go as a plain prompt; with images, as one message holding both.
@@ -1016,6 +1021,21 @@ export const send = action({
     const answered = await answer(ctx, turn);
     await recordTurn(ctx, turn, answered.tools, answered.usage, undefined);
     return { reply: answered.reply, model: answered.model, mode: turn.mode, tools: answered.tools };
+  },
+});
+
+/**
+ * A request from a live voice call (`realtime.ts`): the voice model hands
+ * over what the person asked, and gets back what Mote did, to say aloud.
+ * Runs on the person's chosen model with every tool, like any turn.
+ */
+export const fromCall = action({
+  args: { installToken: v.string(), text: v.string(), now: v.optional(v.string()), can: v.optional(v.any()) },
+  handler: async (ctx, args): Promise<{ reply: string }> => {
+    const turn = await prepareTurn(ctx, { ...args, surface: "call" });
+    const answered = await answer(ctx, turn);
+    await recordTurn(ctx, turn, answered.tools, answered.usage, undefined);
+    return { reply: answered.reply };
   },
 });
 
