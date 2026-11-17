@@ -46,6 +46,8 @@ export const componentFields = {
   parent: v.optional(v.string()),
   /** Inside a panel: in the top bar instead of the body. */
   placement: v.optional(v.literal("toolbar")),
+  /** How it changes when the screen is wider than tall (landscape, an open Duo): another slot, another look, or hidden. */
+  wide: v.optional(v.object({ slot: v.optional(slotValidator), look: v.optional(v.string()), hidden: v.optional(v.boolean()) })),
   /** Position among siblings in the same slot or container. */
   order: v.number(),
   label: v.optional(v.string()),

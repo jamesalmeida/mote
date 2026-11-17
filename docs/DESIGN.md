@@ -70,7 +70,7 @@ A component is one row: a `key` the model chose, a `type` (a part), where it sit
 | Data | `list`: a `source`, a `look`, a `row` template, and `tap` and `swipe` actions |
 | Conversation | `composer` (type a message; `attach` adds photos) |
 | Slots | `topLeading`, `top`, `topTrailing`, `leading`, `trailing`, `bottomLeading`, `bottom`, `bottomTrailing` (the center is the orb's) |
-| Placement | `placement: "toolbar"` puts a button or menu in its panel's top bar. Parts nest at most 4 deep. |
+| Placement | `placement: "toolbar"` puts a button or menu in its panel's top bar. Parts nest at most 4 deep. `wide: { slot, look, hidden }` is a part's form on a screen wider than tall. |
 
 **Values.** Controls read and write settings, which are already per person, shared across devices and covered by undo. A control must bind a setting of its kind; settings come as toggle, choice, text, number (min, max, step) and date (ISO 8601 with offset). For a control over something new the model adds the setting first.
 

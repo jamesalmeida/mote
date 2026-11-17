@@ -63,6 +63,7 @@ export type ComponentInput = {
   slot?: string;
   parent?: string;
   placement?: string;
+  wide?: { slot?: string; look?: string; hidden?: boolean };
   order?: number;
   label?: string;
   icon?: string;
@@ -248,6 +249,12 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
       break;
   }
 
+  if (input.wide && typeof input.wide === "object") {
+    const wide = buildWide(input.wide, type, component);
+    if (!wide.ok) return wide;
+    component.wide = wide.value;
+  }
+
   const siblings = existing.filter((c) => c.key !== key && c.slot === slot && c.parent === parent && c.type !== "panel");
   component.order =
     typeof input.order === "number" && Number.isFinite(input.order)
@@ -298,6 +305,22 @@ function place(
     }
   }
   return { ok: true, value: { slot, parent, placement } };
+}
+
+/** How a part changes on a screen wider than tall. Pure. */
+function buildWide(input: NonNullable<ComponentInput["wide"]>, type: PartName, component: Component): Outcome<Component["wide"]> {
+  const spec = partSpec(type);
+  const wantedSlot = clean(input.slot, 40);
+  const slot = oneOf(SLOTS, wantedSlot);
+  if (wantedSlot && !slot) return fail(`wide.slot must be one of: ${SLOTS.join(", ")}.`);
+  if (slot && !component.slot) return fail("wide.slot moves a part that sits in a slot; this one sits in a container.");
+  const wantedLook = clean(input.look, 40);
+  const looks = spec.looks ?? [];
+  const look = oneOf(looks, wantedLook);
+  if (wantedLook && !look) return fail(looks.length ? `A ${type}'s wide.look is one of: ${looks.join(", ")}.` : `A ${type} has no looks to change.`);
+  const hidden = input.hidden === true ? true : undefined;
+  if (!slot && !look && !hidden) return { ok: true, value: undefined };
+  return { ok: true, value: stripUndefined({ slot, look, hidden }) };
 }
 
 /** The keys of the containers `key` sits inside, nearest first. */

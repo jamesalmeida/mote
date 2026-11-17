@@ -140,6 +140,17 @@ import Testing
         #expect(OrbView.captionRoom(orbBottom: nil, floor: 900) == .infinity)
     }
 
+    @Test func aPartTakesItsWideFormOnAWideScreen() {
+        let gear = Component(key: "settings", type: "button", slot: "topTrailing", wide: .init(slot: "trailing"))
+        #expect(gear.shaped(wide: false)?.slot == "topTrailing")
+        #expect(gear.shaped(wide: true)?.slot == "trailing")
+        let bar = Component(key: "bar", type: "stack", slot: "top", wide: .init(look: "column"), look: "row")
+        #expect(bar.shaped(wide: true)?.look == "column")
+        let camera = Component(key: "cam", type: "button", slot: "bottomTrailing", wide: .init(hidden: true))
+        #expect(camera.shaped(wide: true) == nil)
+        #expect(camera.shaped(wide: false) != nil)
+    }
+
     @Test func talkingOverMoteNeedsToBeThePerson() {
         let saying = "The tides come from the moon pulling on the oceans."
         #expect(BargeIn.counts("wait", saying: saying, settled: true), "a cue word on its own")

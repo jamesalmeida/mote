@@ -32,6 +32,8 @@ struct Component: Codable, Equatable, Identifiable {
     var parent: String?
     /// Inside a panel: "toolbar" puts it in the panel's top bar.
     var placement: String?
+    /// How it changes when the screen is wider than tall.
+    var wide: Wide?
     var order: Double = 0
     var label: String?
     var icon: String?
@@ -77,6 +79,24 @@ struct Component: Codable, Equatable, Identifiable {
         case list, composer
 
         var isContainer: Bool { self == .panel || self == .section || self == .stack }
+    }
+
+    /// Another slot, another look, or hidden, on a wide screen.
+    struct Wide: Codable, Equatable {
+        var slot: String?
+        var look: String?
+        var hidden: Bool?
+    }
+
+    /// This component as drawn on a screen of this shape: on a wide one, its
+    /// `wide` slot and look in place of its own. Pure.
+    func shaped(wide isWide: Bool) -> Component? {
+        guard isWide, let wide else { return self }
+        if wide.hidden == true { return nil }
+        var shaped = self
+        if let slot = wide.slot { shaped.slot = slot }
+        if let look = wide.look { shaped.look = look }
+        return shaped
     }
 
     /// What a button, menu item or row does. In a list, strings may hold

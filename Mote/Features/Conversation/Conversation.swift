@@ -86,6 +86,23 @@ final class Conversation {
             self.phase = .speaking
         }
         listener.onLevel = { [level] in level.set($0) }
+        settings.whenSettingChanges { [weak self] key, value in
+            guard key == "speakReplies", value == .bool(false) else { return }
+            self?.silence()
+        }
+    }
+
+    /// True while an answer is being received or spoken.
+    @ObservationIgnored private var answering = false
+    /// The answer received so far, for showing it when speech is turned off part way.
+    @ObservationIgnored private var replySoFar = ""
+
+    /// Speech was turned off: stop talking now, and show the answer instead.
+    private func silence() {
+        guard answering, !companion else { return }
+        voice.stop()
+        saying = replySoFar.trimmingCharacters(in: .whitespacesAndNewlines)
+        if phase == .speaking { phase = .thinking }
     }
 
     /// The one gesture. What a tap means depends on what Mote is doing.
@@ -382,9 +399,15 @@ final class Conversation {
         log.debug("heard: \(text, privacy: .public)")
 
         // Alongside another app the answer can only be heard, whatever the setting says.
-        let aloud = companion || settings.flag("speakReplies", default: true)
+        // Read each time, not once: muting part way through stops the voice at
+        // once and the rest appears as a caption (issue #8), and unmuting
+        // speaks from the next sentence.
+        var aloud: Bool { companion || settings.flag("speakReplies", default: true) }
+        answering = true
+        defer { answering = false }
         let asked = ContinuousClock.now
         var reply = ""
+        replySoFar = ""
         var sentences = SentenceSplitter()
         var firstWords: Duration?
 
@@ -431,6 +454,7 @@ final class Conversation {
                     lastReply = reply
                     // With speech off, the caption is the only place the answer appears.
                     if !aloud { saying = reply.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    replySoFar = reply
                     // Start talking at the first whole sentence instead of waiting for the end.
                     sentences.push(piece).forEach(say)
                 case .done(let model):

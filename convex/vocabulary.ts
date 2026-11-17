@@ -437,6 +437,7 @@ export function describeVocabulary(can: Capability = EVERYTHING): string {
     ...parts,
     `Slots, the fixed places around the orb: ${listOf(SLOTS)}. "Leading" is the left side in English. The center belongs to the orb. top and bottom are always centred under the orb, wherever it is (the app does this, on every device and fold), and the corners sit at the screen's edges; you can't move anything off that line, and don't need to. Several parts can share a slot or a container; they line up by order.`,
     `Inside a panel, a button or menu with placement toolbar sits in the panel's top bar instead of its body. Parts nest at most ${MAX_DEPTH} deep, counting the panel.`,
+    "Any part can change when the screen is wider than tall (an iPad or phone held sideways, an open Duo) with wide: wide.slot moves a part on the canvas to another slot (top-right buttons into the trailing column), wide.look draws it another way (a stack's row becomes a column), wide.hidden hides it. The app switches by itself as the device turns; set wide on each part that should change.",
     "Sources for a list:",
     ...sources,
     "List looks:",

@@ -166,6 +166,12 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Muting mid-reply, and layouts for wide screens (not yet on TestFlight; issues #8, #9)
+
+- [x] #8: a reply decided once, at its start, whether to speak. Now `CanvasStore.whenSettingChanges` tells the conversation whenever a setting changes (a control here, or another device through the live canvas), and turning `speakReplies` off stops the voice at once and shows the answer as text; whether to speak is read per sentence. Verified on the simulator by muting from the server mid-answer
+- [x] #9: any part can have a `wide` form (another slot, another look, or hidden) used when the canvas is wider than tall. `CanvasStore.isWide` is set in one place from the canvas's own size; every placement lookup goes through `Component.shaped(wide:)`. The model built "top-right buttons into a column down the right in landscape" from James's words; checked on the simulator with `-moteDebugWide YES`
+- [x] 153 server tests, 100 app tests
+
 ## Talking over Mote (not yet on TestFlight; issue #10, part A)
 
 - [x] `VoiceIO`: one audio engine for the microphone and everything Mote says, with voice processing (echo cancellation) on the input. Echo cancellation only works when the played audio goes through the same voice-processing unit, so the three separate paths (listener's engine, the neural voice's engine, `AVSpeechSynthesizer` playing on its own) are now one. The phone's voice renders to buffers (`AVSpeechSynthesizer.write`) and plays through the same player. The engine is rebuilt on a route change and tells its users (`whenRebuilt`). The voice ramps up for 200 ms while echo cancellation settles

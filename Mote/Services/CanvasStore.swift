@@ -42,23 +42,47 @@ final class CanvasStore {
         }
     }
 
+    /// Told whenever a setting's value changes, whether by a control here or
+    /// on another of the person's devices, so behaviour can follow at once.
+    func whenSettingChanges(_ action: @escaping @MainActor (_ key: String, _ value: SettingValue) -> Void) {
+        settingWatchers.append(action)
+    }
+    @ObservationIgnored private var settingWatchers: [@MainActor (String, SettingValue) -> Void] = []
+
+    private func announceChanges(from old: [Setting], to new: [Setting]) {
+        for setting in new where old.first(where: { $0.key == setting.key })?.value != setting.value {
+            settingWatchers.forEach { $0(setting.key, setting.value) }
+        }
+    }
+
     private func apply(_ fresh: CanvasState) {
         isLive = true
         guard fresh != state else { return }
+        let before = state.settings
         withAnimation(.snappy(duration: 0.3)) { state = fresh }
+        announceChanges(from: before, to: fresh.settings)
         Self.saveCache(fresh)
     }
 
     // MARK: Reading
 
+    /// Whether the canvas is wider than tall (landscape, an open Duo). Set by
+    /// the canvas from its own size; every part's `wide` form follows it.
+    var isWide = false
+
+    /// The components as drawn on this screen's shape.
+    private var shaped: [Component] {
+        state.components.compactMap { $0.shaped(wide: isWide) }
+    }
+
     /// Components sitting directly on the canvas in `slot`, in order.
     func components(in slot: Slot) -> [Component] {
-        state.components.filter { $0.canvasSlot == slot && $0.kind != nil && $0.kind != .panel && $0.kind != .section && $0.kind != .list }
+        shaped.filter { $0.canvasSlot == slot && $0.kind != nil && $0.kind != .panel && $0.kind != .section && $0.kind != .list }
     }
 
     /// What's inside a panel, section or stack, in order.
     func children(of containerKey: String) -> [Component] {
-        state.components.filter { $0.parent == containerKey && $0.kind != nil && $0.kind != .panel }
+        shaped.filter { $0.parent == containerKey && $0.kind != nil && $0.kind != .panel }
     }
 
     func panel(_ key: String) -> Component? {
@@ -113,6 +137,7 @@ final class CanvasStore {
         let previous = state.settings[index].value
         guard previous != value else { return }
         state.settings[index].value = value
+        settingWatchers.forEach { $0(key, value) }
         Task {
             do {
                 try await backend.setSetting(key, to: value)

@@ -348,3 +348,22 @@ describe("permissions with switches", () => {
     expectError(build({ key: "m", type: "list", parent: "history_panel", source: "models", row: { title: "{label}", toggle: "{nope}" } }), "isn't a field");
   });
 });
+
+describe("parts that change on a wide screen (issue #9)", () => {
+  test("a corner button can move into the side column, a row can become a column, and a part can hide", () => {
+    const moved = build({ key: "s", type: "button", slot: "topTrailing", icon: "gearshape", action: { kind: "close" }, wide: { slot: "trailing" } }, []);
+    expect(moved.ok && moved.component.wide).toEqual({ slot: "trailing" });
+    const stack = build({ key: "bar", type: "stack", slot: "topTrailing", wide: { slot: "trailing", look: "column" } }, []);
+    expect(stack.ok && stack.component.wide).toEqual({ slot: "trailing", look: "column" });
+    const hidden = build({ key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "close" }, wide: { hidden: true } }, []);
+    expect(hidden.ok && hidden.component.wide).toEqual({ hidden: true });
+    const nothing = build({ key: "t", type: "text", slot: "top", text: "x", wide: {} }, []);
+    expect(nothing.ok && nothing.component.wide).toBeUndefined();
+  });
+
+  test("what doesn't fit is explained", () => {
+    expectError(build({ key: "s", type: "button", slot: "top", label: "x", action: { kind: "close" }, wide: { slot: "middle" } }, []), "wide.slot must be one of");
+    expectError(build({ key: "s", type: "stack", slot: "top", wide: { look: "grid" } }, []), "wide.look is one of");
+    expectError(build({ key: "t", type: "text", parent: "history_panel", text: "x", wide: { slot: "top" } }), "sits in a container");
+  });
+});

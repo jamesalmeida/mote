@@ -35,6 +35,14 @@ struct CanvasView: View {
         ZStack {
             Color(.systemBackground)
                 .ignoresSafeArea()
+                // The one place the canvas's shape is decided (issue #9).
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { wide in
+                    #if DEBUG
+                    // `-moteDebugWide YES`: the simulator's screenshots don't turn, so this shows the wide layout upright.
+                    if UserDefaults.standard.bool(forKey: "moteDebugWide") { store.isWide = true; return }
+                    #endif
+                    store.isWide = wide
+                }
                 // Tapping an empty part of the canvas puts the keyboard away.
                 .onTapGesture(perform: Self.dismissKeyboard)
 

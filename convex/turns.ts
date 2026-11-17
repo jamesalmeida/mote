@@ -248,6 +248,10 @@ export function componentSchema(can: Capability = EVERYTHING) {
     slot: z.enum(SLOTS).optional().describe("Where on the canvas. Omit for panels and for anything inside a container."),
     parent: text.describe("Key of the panel, section or stack this sits inside, instead of a slot."),
     placement: z.enum(["toolbar"]).optional().describe("A button or menu directly in a panel: toolbar puts it in the panel's top bar."),
+    wide: z
+      .object({ slot: z.enum(SLOTS).optional(), look: text, hidden: z.boolean().optional() })
+      .optional()
+      .describe("How it changes when the screen is wider than tall (landscape, an open Duo): another slot, another look, or hidden."),
     order: z.number().optional().describe("Position among parts in the same slot or container; lower comes first. Omit to add at the end."),
     label: text.describe("Visible words: a button's or menu's, a control's (defaults to its setting's), an image's spoken description."),
     icon: text.describe("SF Symbol name, e.g. line.3.horizontal. For a toggle drawn as a button, the symbol while it is on."),

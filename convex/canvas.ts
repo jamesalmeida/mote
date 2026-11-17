@@ -72,6 +72,7 @@ const componentInput = v.object({
   slot: v.optional(v.string()),
   parent: v.optional(v.string()),
   placement: v.optional(v.string()),
+  wide: v.optional(v.object({ slot: v.optional(v.string()), look: v.optional(v.string()), hidden: v.optional(v.boolean()) })),
   order: v.optional(v.number()),
   label: v.optional(v.string()),
   icon: v.optional(v.string()),
