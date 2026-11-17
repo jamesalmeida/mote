@@ -101,9 +101,9 @@ describe("filing a request", () => {
   test("one device can only pass on so many in a day", async () => {
     const { file } = await setup();
     const outcomes = [];
-    for (let i = 0; i < 8; i++) outcomes.push((await file(`Ability number ${"abcdefgh"[i]}`)).ok);
-    expect(outcomes).toEqual([true, true, true, true, true, true, false, false]);
-    expect(calls).toHaveLength(6);
+    for (let i = 0; i < 12; i++) outcomes.push((await file(`Ability number ${"abcdefghijkl"[i]}`)).ok);
+    expect(outcomes).toEqual([...Array(10).fill(true), false, false]);
+    expect(calls).toHaveLength(10);
   });
 
   test("with nowhere to send them, nothing is sent and the tool isn't offered", async () => {
