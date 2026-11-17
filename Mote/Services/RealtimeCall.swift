@@ -7,12 +7,12 @@ import os
 ///
 /// Both speak the same event protocol over a WebSocket; the server says which
 /// one, mints a short-lived key for it, and writes the session (instructions,
-/// voice, the `ask_mote` tool) in `realtime.ts`. This only moves audio and
+/// voice, the `act` tool) in `realtime.ts`. This only moves audio and
 /// events. Audio goes through `VoiceIO`, so the person can talk over the
 /// voice exactly as in a standard conversation; the provider's turn
 /// detection does the rest.
 ///
-/// When the voice model calls `ask_mote`, the request runs as a normal turn
+/// When the voice model calls its tool (`act`), the request runs as a normal turn
 /// on the person's chosen model, with every tool (`turns:fromCall`), and the
 /// result goes back to the voice to say.
 @MainActor
@@ -168,7 +168,8 @@ final class RealtimeCall {
             }
             heard = [:]
         case "response.function_call_arguments.done":
-            guard event["name"] as? String == "ask_mote", let callID = event["call_id"] as? String else { return }
+            // The session defines one tool; whatever it is called, it hands the request on.
+            guard let callID = event["call_id"] as? String else { return }
             let arguments = (event["arguments"] as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
             let request = arguments?["request"] as? String ?? ""
             onState?(.thinking)
@@ -181,13 +182,13 @@ final class RealtimeCall {
         }
     }
 
-    /// Runs `ask_mote` and hands the result back to the voice.
+    /// Runs the voice's request as a normal turn and hands the result back to it.
     private func ask(_ request: String, callID: String) async {
         let reply: String
         do {
             reply = try await backend.askFromCall(request, can: Vocabulary.capability)
         } catch {
-            reply = "Mote couldn't do that just now: \((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)"
+            reply = "I couldn't do that just now: \((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)"
         }
         guard isLive else { return }
         let output = (try? JSONSerialization.data(withJSONObject: ["reply": reply])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"

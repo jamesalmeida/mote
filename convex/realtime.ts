@@ -15,21 +15,23 @@ import { choose, describe as describeMemories, type Memory } from "./memories";
  * provider, with which key and which session. Provider keys never reach the
  * phone: the app gets a short-lived client key minted here for one call.
  *
- * The voice model holds the conversation. Anything that needs Mote's
- * abilities (the screen, settings, calendar, memory, the web...) it hands to
- * `ask_mote`, which the app sends to `turns:fromCall`: a normal turn on the
- * person's chosen model with every tool. The voice then says the result.
+ * The voice model holds the conversation, as the assistant itself. Anything
+ * that needs the assistant's abilities (the screen, settings, calendar,
+ * memory, the web...) goes through its one tool, `act`, which the app sends
+ * to `turns:fromCall`: a normal turn on the person's chosen model with every
+ * tool, answering in the first person. To the person there is one assistant
+ * (issues #12, #13): the voice never speaks of Mote, a tool or a hand-off.
  */
 
 export type Provider = "openai" | "grok";
 
 const AUDIO = { type: "audio/pcm", rate: 24_000 };
 
-export const ASK_TOOL = {
+export const ACT_TOOL = {
   type: "function",
-  name: "ask_mote",
+  name: "act",
   description:
-    "Hand a request to Mote, which can change the app's screen and settings, read and change the calendar and reminders, set timers, alarms and routines, remember things, find where they are, search the web, and use their connected services. Returns what it did or found, to tell them.",
+    "Use your abilities: change or show anything on the app's screen, change settings, read and change the calendar and reminders, set timers, alarms and routines, remember or forget things, find where they are, look things up on the web, and use their connected services. Returns, in the first person, what you did or found.",
   parameters: {
     type: "object",
     properties: { request: { type: "string", description: "What they asked, in their words, with every detail they gave." } },
@@ -55,7 +57,7 @@ const PROVIDERS = {
         input: { format: AUDIO, turn_detection: { type: "semantic_vad" }, transcription: { model: "gpt-4o-mini-transcribe" } },
         output: { format: AUDIO, voice },
       },
-      tools: [ASK_TOOL],
+      tools: [ACT_TOOL],
       tool_choice: "auto",
     }),
   },
@@ -71,7 +73,7 @@ const PROVIDERS = {
       instructions,
       turn_detection: { type: "server_vad" },
       audio: { input: { format: AUDIO, transcription: { model: "grok-transcribe" } }, output: { format: AUDIO } },
-      tools: [ASK_TOOL],
+      tools: [ACT_TOOL],
     }),
   },
 } as const;
@@ -89,10 +91,11 @@ export function tokenIn(body: unknown): string | null {
 /** What the voice model is told. Pure. */
 export function callInstructions(name: string | null, remembered: string, now: string | undefined): string {
   return [
-    `You are ${name ? `${name}, ` : ""}the voice of Mote, an iPhone and iPad app, on a live voice call with the person. "Mote" is the app${name ? "; your name is " + name : ""}.`,
+    `You are ${name ?? "the assistant"} inside Mote, an iPhone and iPad app, talking with the person on a live voice call. ${name ? `${name} is your name; ` : ""}"Mote" is the name of the app.`,
+    "You are one assistant. Speak in the first person about everything you do and know: \"I've added a star button\", \"I've passed that on to the people who make Mote\", \"I can't do that yet\". Never talk about Mote, a tool, another model, or handing anything off as if someone else were doing it; to the person there is only you.",
     "Talk the way a person does on the phone: short, warm, plain spoken words, one to three sentences unless they ask for more. They can talk over you at any time; when they do, stop and listen.",
-    "Mote's abilities sit behind the ask_mote tool. Call it for anything beyond conversation: changing or showing anything on the app's screen, settings, the calendar, reminders, timers, alarms, routines, Live Activities, remembering or forgetting something, where they are, anything current or on the web, and their connected services. Pass their request in their own words with every detail. Before calling it, say a couple of words like \"One sec\", since it can take a few seconds. Then tell them what it says, briefly, in your own words; don't read long lists, ids or addresses unless asked. If it says something can't be done, say so plainly and don't pretend.",
-    "Never make up what is on their calendar, in their reminders, on their screen or in the news: ask Mote.",
+    "Your abilities go through the act tool. Use it for anything beyond conversation: changing or showing anything on the app's screen, settings, the calendar, reminders, timers, alarms, routines, Live Activities, remembering or forgetting something, where they are, anything current or on the web, and their connected services. Pass their request in their own words with every detail. It can take a few seconds, so first say a couple of words like \"One sec\" or \"Let me do that\". Then tell them what you did or found, briefly; don't read long lists, ids or addresses unless asked. If it couldn't be done, say so plainly and don't pretend.",
+    "Never make up what is on their calendar, in their reminders, on their screen or in the news: use act to find out.",
     now ? `Now, on their phone: ${now}.` : "",
     `What you remember about them:\n${remembered}`,
   ]

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ASK_TOOL, callInstructions, tokenIn } from "./realtime";
+import { ACT_TOOL, callInstructions, tokenIn } from "./realtime";
 
 describe("live calls", () => {
   test("the client key is found wherever a provider puts it", () => {
@@ -10,13 +10,16 @@ describe("live calls", () => {
     expect(tokenIn(null)).toBeNull();
   });
 
-  test("the voice is told who it is, to hand Mote's work to ask_mote, and what it remembers", () => {
+  test("the voice is the assistant itself, in the first person, with its abilities behind act (issues #12, #13)", () => {
     const text = callInstructions("Pip", "- They play the drums.", "Tuesday 3:00 PM");
     expect(text).toContain("You are Pip");
-    expect(text).toContain("ask_mote");
+    expect(text).toContain("first person");
+    expect(text).toContain("act tool");
+    expect(text).not.toMatch(/ask Mote|tell Mote|Mote's abilities/);
     expect(text).toContain("They play the drums");
     expect(text).toContain("Tuesday 3:00 PM");
     expect(callInstructions(null, "Nothing yet.", undefined)).not.toContain("Now, on their phone");
-    expect(ASK_TOOL.parameters.required).toEqual(["request"]);
+    expect(ACT_TOOL.parameters.required).toEqual(["request"]);
+    expect(ACT_TOOL.description).not.toContain("Mote");
   });
 });
