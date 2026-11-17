@@ -158,6 +158,6 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 ## Open design work
 
 - Which parts to add next. Real requests the vocabulary couldn't express (issues labelled `from-mote`) say which general parts are missing, not which features to add.
-- Whether Jev should pick each turn's tools and instructions (the `toolRouting` setting; compare with `npx convex run route:report`). Prompt caching is not on yet, and every step of a turn resends the whole prompt.
+- Whether Jev should pick each turn's tools and instructions (the `toolRouting` setting; compare with `npx convex run route:report`). With every tool on, the instructions are the same from message to message and are cached; with Jev picking they vary, which costs cache hits.
 - The current layout and settings are sent in full each turn, after the stable part of the prompt. Fine at 40 components; revisit with prompt caching once turns are streamed.
 - Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate).

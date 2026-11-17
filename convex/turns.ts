@@ -870,12 +870,17 @@ async function prepareFor(
   };
 }
 
+/**
+ * Anthropic's prompt cache. OpenAI, Google and xAI cache a repeated prompt
+ * opening by themselves; Anthropic needs to be asked.
+ */
+const CACHED = { type: "ephemeral" as const };
+
 /** The agent for one turn on one model, and the arguments every generation shares. */
 export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
   const mote = new Agent(components.agent, {
     name: "Mote",
     languageModel: model.model,
-    instructions: `${instructionsFor(turn.groups, turn.can)}\n\n${situation(turn.canvas, model, turn.now, turn.connections, turn.surface, turn.sharing, turn.remembered)}`,
     tools: turn.tools,
     // A menu is three components plus the spoken answer; leave headroom for a corrected call.
     stopWhen: stepCountIs(10),
@@ -898,12 +903,21 @@ export function agentFor(turn: PreparedTurn, model: ResolvedModel) {
   const groups = turn.groups;
   const request = {
     ...said,
+    // Two parts, so providers can cache the first: the instructions are the
+    // same from one message to the next (with every tool on), while the
+    // situation (the time, the screen, the settings) changes every turn.
+    instructions: [
+      { role: "system" as const, content: instructionsFor(groups, turn.can), providerOptions: { anthropic: { cacheControl: CACHED } } },
+      { role: "system" as const, content: situation(turn.canvas, model, turn.now, turn.connections, turn.surface, turn.sharing, turn.remembered) },
+    ],
     // With Jev picking, only the started and loaded groups' tools are on, step by step.
     ...(groups ? { prepareStep: async () => ({ activeTools: activeToolNames(turn.tools, groups, turn.loaded) as never }) } : {}),
     // A spoken reply should start fast, so every provider is asked to think
     // lightly. Each provider reads only its own block.
     providerOptions: {
-      anthropic: { effort: "low" },
+      // Caching the whole request as well means each step of a reply that
+      // calls tools reads the steps before it from the cache.
+      anthropic: { effort: "low", cacheControl: CACHED },
       openai: { reasoningEffort: "low" },
       google: { thinkingConfig: { thinkingLevel: "low" } },
     },
