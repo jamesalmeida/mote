@@ -166,18 +166,18 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
-## Middle of a row centred under the orb (not yet on TestFlight; issue #5)
+## Middle of a row centred under the orb (shipped in `2026.11.17.2`; issue #5)
 
 - [x] A row's middle slot was centred in the space the corners left, so three buttons on the left and two on the right pushed it right, and a button in one bottom corner pushed the message field the other way. `CenteredRow` now centres it on the screen and gives it equal room either side of the wider corner; on a book-folded Duo it still sits against the trailing corner, on the orb's page
 - [x] Verified on the iPad simulator: the top-centre button moved from 23 pt right of centre to centre; the message field stays centred alone and with a camera button in the bottom-right corner
 - [ ] Not reproduced: the field "left of centre when alone" in #5. Alone in its row it measured centred in portrait and landscape; on an iPhone the trade-off is a narrower field when a corner holds a button
 
-## Filing issues on request (server only, on dev)
+## Filing issues on request (shipped in `2026.11.17.2`)
 
 - [x] Mote told James a request it had filed (#5) was "not a GitHub issue" because it had no GitHub connection. Its instructions never said where requests go. Now the tool's result (`filedAs`) and the prompt say it is an issue in Mote's GitHub repository, needing no connection on the person's side. Mote still just says it passed it on to the people who make Mote, mentions GitHub only if asked, and never denies it (James, 2026-11-17). It is also for "file an issue", bug reports and feedback, not only things Mote can't do
 - [x] Verified on dev in both routing modes: "Make a GitHub issue that…" filed one and said so; asked again, it said it was already filed
 
-## Permissions list (not yet on TestFlight)
+## Permissions list (shipped in `2026.11.17.2`)
 
 James asked Mote for "all of the things it has permission to access as well as things it can ask for permission but hasn't yet, with toggles" and it couldn't.
 
@@ -188,7 +188,7 @@ James asked Mote for "all of the things it has permission to access as well as t
 - [x] Verified in the iPad simulator against dev: Mote built a Permissions section in the settings drawer from James's words; flipping Calendar showed the system prompt and the row turned to Allowed; flipping an answered one opened Settings (the simulator landed on the Apps list rather than Mote's page); asked "what do you have permission to access", Mote called the tool and listed them correctly
 - [x] 151 server tests, 96 app tests
 
-## Icon toggle (not yet on TestFlight; issue #2)
+## Icon toggle (shipped in `2026.11.17.2`; issue #2)
 
 - [x] `toggle` gains look `button` and an `iconOff` field: a round glass icon button that flips its setting, showing `icon` when on and `iconOff` (or the slashed form of `icon`) when off. General: any toggle setting, not just speech
 - [x] Verified: the model built it from "a single round button that mutes and unmutes your spoken answers"; in the iPad simulator a tap (by James) muted it on the server and the icon became a crossed-out speaker, and "turn your spoken answers back on" brought the speaker back

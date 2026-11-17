@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.17.2 — 2026-11-17
 
 - Whatever is in the middle of the top or bottom row now sits centred under the orb, even when the corners hold different numbers of buttons
 - See what Mote can use. Ask for "a list of your permissions in my settings": calendar, reminders, location, notifications, alarms, microphone, speech recognition, camera and Live Activities, each with a switch. Flipping one that hasn't been asked shows the phone's prompt; anything else opens the Settings app, the only place iOS lets you change it. Mote can also tell you out loud what it is allowed to use
