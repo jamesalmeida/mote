@@ -14,6 +14,8 @@ struct CanvasView: View {
     private let phone = PhoneBridge.shared
     @State private var showsSafeMode = false
     @State private var fold: FoldDivision?
+    /// Where the bottom row of the canvas starts; see `SlotsOverlay.onFloorChange`.
+    @State private var floor: CGFloat?
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var wordsForPhoto = ""
@@ -37,8 +39,9 @@ struct CanvasView: View {
             FoldAwareCenter(onFoldChange: { fold = $0 }) { side in
                 orb(size: Self.orbSize(for: side))
             }
+            .environment(\.canvasFloor, floor)
 
-            SlotsOverlay()
+            SlotsOverlay(onFloorChange: { floor = $0 })
                 .environment(\.foldDivision, fold)
         }
         .overlay {

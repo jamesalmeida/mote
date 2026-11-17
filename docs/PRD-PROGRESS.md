@@ -166,6 +166,13 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Rows centred on the orb, and captions above the bottom row (not yet on TestFlight)
+
+- [x] Still off centre on James's iPhone Duo in landscape after `2026.11.17.2`: the orb is centred on the physical screen, but the slots are laid out in the safe area, which on a Duo in landscape has the status bar down one side. `CenteredRow` now takes the screen's middle (`centerOffset`, from the safe-area insets) and centres there, with equal room either side of it
+- [x] A long caption ran behind the bottom row. `SlotsOverlay` reports where the bottom row starts (`canvasFloor`); the caption gets the room between the orb and it, shows whole when it fits, and otherwise scrolls, anchored at the newest words, with the top faded
+- [x] Verified on the Duo simulator (portrait; the simulator's screenshots don't rotate, so the lopsided landscape case is covered by a unit test): a 200-word answer stops above the message field and scrolls
+- [x] 98 app tests
+
 ## Middle of a row centred under the orb (shipped in `2026.11.17.2`; issue #5)
 
 - [x] A row's middle slot was centred in the space the corners left, so three buttons on the left and two on the right pushed it right, and a button in one bottom corner pushed the message field the other way. `CenteredRow` now centres it on the screen and gives it equal room either side of the wider corner; on a book-folded Duo it still sits against the trailing corner, on the orb's page

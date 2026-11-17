@@ -47,6 +47,9 @@ struct FoldDivision: Equatable {
 extension EnvironmentValues {
     /// The active fold across the canvas, for views that center things.
     @Entry var foldDivision: FoldDivision?
+    /// Where the canvas's bottom row starts, in screen coordinates. The orb's
+    /// captions stay above it.
+    @Entry var canvasFloor: CGFloat?
 }
 
 /// Centers its content on the physical screen, or on the usable side of an

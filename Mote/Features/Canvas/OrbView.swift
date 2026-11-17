@@ -11,6 +11,9 @@ struct OrbView: View {
     @Environment(Conversation.self) private var conversation
     @Environment(CanvasStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.canvasFloor) private var floor
+    /// The bottom of the orb on screen, to know how much room its caption has.
+    @State private var orbBottom: CGFloat?
 
     var body: some View {
         let phase = conversation.phase
@@ -26,6 +29,7 @@ struct OrbView: View {
         .animation(.easeInOut(duration: 0.25), value: phase)
         .animation(.easeOut(duration: 0.12), value: conversation.level.value)
         .frame(width: size, height: size)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { orbBottom = $0 }
         .overlay(alignment: .bottom) {
             ZStack { caption(for: phase) }
                 .animation(.easeInOut(duration: 0.2), value: phase)
@@ -43,16 +47,27 @@ struct OrbView: View {
     private func caption(for phase: OrbPhase) -> some View {
         if store.flag("captions", default: true), !conversation.saying.isEmpty {
             // Mote's own words: what it is saying now, or its answer when it isn't speaking aloud.
-            Text(conversation.saying)
+            let words = Text(conversation.saying)
                 .font(.callout)
                 .foregroundStyle(.primary.opacity(0.85))
                 .multilineTextAlignment(.center)
-                .lineLimit(8)
                 .frame(width: Self.captionWidth(orb: size))
-                .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.2), value: conversation.saying)
-                .transition(.opacity)
-                .accessibilityLabel("Mote said: \(conversation.saying)")
+            // Whole when it fits above the bottom row; otherwise it scrolls,
+            // following the newest words, instead of running under the field.
+            ViewThatFits(in: .vertical) {
+                words
+                ScrollView(.vertical) { words.padding(.top, 24) }
+                    .defaultScrollAnchor(.bottom)
+                    .scrollIndicators(.visible)
+                    // The top fades out, so it reads as more above rather than cut off.
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)], startPoint: .top, endPoint: .bottom))
+            }
+            .frame(maxHeight: Self.captionRoom(orbBottom: orbBottom, floor: floor))
+            .contentTransition(.opacity)
+            .animation(.easeInOut(duration: 0.2), value: conversation.saying)
+            .transition(.opacity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Mote said: \(conversation.saying)")
         } else if store.flag("statusText", default: true) {
             if let words = Self.captionText(phase: phase, heard: conversation.heardSoFar) {
                 Text(words)
@@ -82,6 +97,13 @@ struct OrbView: View {
                 .accessibilityLabel("\(timer.title) running")
             }
         }
+    }
+
+    /// How tall the caption may be: from just under the orb to just above the
+    /// bottom row. Unlimited until both are known. Pure.
+    static func captionRoom(orbBottom: CGFloat?, floor: CGFloat?, gap: CGFloat = 14, margin: CGFloat = 12) -> CGFloat {
+        guard let orbBottom, let floor else { return .infinity }
+        return max(44, floor - orbBottom - gap - margin)
     }
 
     /// Wide enough for a sentence to sit on two or three lines, narrow enough

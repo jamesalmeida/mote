@@ -2,6 +2,11 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- The message field and anything else in the middle of the top or bottom row now line up with the orb on an iPhone Duo in landscape, where the status bar runs down one side
+- A long answer under the orb no longer runs behind the message field: it stops above it and scrolls, showing the newest words
+
 ## 2026.11.17.2 — 2026-11-17
 
 - Whatever is in the middle of the top or bottom row now sits centred under the orb, even when the corners hold different numbers of buttons
