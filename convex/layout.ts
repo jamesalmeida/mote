@@ -66,6 +66,7 @@ export type ComponentInput = {
   order?: number;
   label?: string;
   icon?: string;
+  iconOff?: string;
   text?: string;
   footer?: string;
   look?: string;
@@ -137,6 +138,12 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
     const icon = clean(input.icon, 60);
     if (icon && !ICON_PATTERN.test(icon)) return fail(`"${icon}" is not an SF Symbol name (they look like "line.3.horizontal" or "gearshape").`);
     component.icon = icon;
+  }
+
+  if (uses("iconOff")) {
+    const iconOff = clean(input.iconOff, 60);
+    if (iconOff && !ICON_PATTERN.test(iconOff)) return fail(`"${iconOff}" is not an SF Symbol name.`);
+    component.iconOff = iconOff;
   }
 
   if (uses("look")) {
@@ -214,6 +221,14 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
       const bound = bindTo(input.bind, kind, settings, `A ${type} needs bind: the key of a ${kind} setting`);
       if (!bound.ok) return bound;
       component.bind = bound.value;
+      if (type === "toggle" && component.look === "button" && !component.icon) {
+        return fail("A toggle drawn as a button needs an icon (shown while on), and usually an iconOff (shown while off).");
+      }
+      // Symbols only mean something on a button.
+      if (type === "toggle" && component.look !== "button") {
+        component.icon = undefined;
+        component.iconOff = undefined;
+      }
       break;
     }
     case "list": {

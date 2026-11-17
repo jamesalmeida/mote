@@ -75,6 +75,7 @@ const componentInput = v.object({
   order: v.optional(v.number()),
   label: v.optional(v.string()),
   icon: v.optional(v.string()),
+  iconOff: v.optional(v.string()),
   text: v.optional(v.string()),
   footer: v.optional(v.string()),
   look: v.optional(v.string()),

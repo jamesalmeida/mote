@@ -166,6 +166,12 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Icon toggle (not yet on TestFlight; issue #2)
+
+- [x] `toggle` gains look `button` and an `iconOff` field: a round glass icon button that flips its setting, showing `icon` when on and `iconOff` (or the slashed form of `icon`) when off. General: any toggle setting, not just speech
+- [x] Verified: the model built it from "a single round button that mutes and unmutes your spoken answers"; in the iPad simulator a tap (by James) muted it on the server and the icon became a crossed-out speaker, and "turn your spoken answers back on" brought the speaker back
+- [x] 149 server tests, 96 app tests
+
 ## Component vocabulary as general parts (shipped in `2026.11.17.1`; issue #3)
 
 - [x] One registry, `convex/vocabulary.ts`: 18 parts, 8 sources, 3 list looks, 5 formats, 6 actions, 6 commands. The rules, the `set_component` schema and the prompt's vocabulary text are generated from it

@@ -30,6 +30,7 @@ export type SlotName = (typeof SLOTS)[number];
 export type Field =
   | "label"
   | "icon"
+  | "iconOff"
   | "text"
   | "footer"
   | "look"
@@ -114,7 +115,13 @@ export const PARTS = {
     where: ANYWHERE,
     fields: ["label", "icon", "items"],
   },
-  toggle: { doc: "an on/off switch", where: ANYWHERE, fields: ["label", "bind"], binds: "toggle" },
+  toggle: {
+    doc: "on or off: a switch, or with look button a round icon button that flips it, showing icon when on and iconOff when off (for mute, dark mode and the like)",
+    where: ANYWHERE,
+    fields: ["label", "bind", "look", "icon", "iconOff"],
+    looks: ["switch", "button"],
+    binds: "toggle",
+  },
   picker: {
     doc: "a choice among a setting's options",
     where: ANYWHERE,

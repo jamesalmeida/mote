@@ -45,6 +45,10 @@ struct ComponentView: View {
             } else {
                 VStack(alignment: placement == .canvas ? .center : .leading, spacing: 12) { parts(children) }
             }
+        case .toggle where component.look == "button":
+            if let key = component.bind, let setting = store.setting(key) {
+                IconToggle(component: component, setting: setting, placement: placement)
+            }
         case .toggle, .picker, .slider, .stepper, .textField, .datePicker:
             if let key = component.bind, let setting = store.setting(key) {
                 SettingControl(setting: setting, part: component.kind, look: component.look, label: component.label, placement: placement)
@@ -69,6 +73,52 @@ struct ComponentView: View {
         case "caption": .caption
         default: placement == .canvas ? .callout : .body
         }
+    }
+}
+
+/// An on/off setting as one round button: tapping it flips the setting, and
+/// its symbol says which way it is (issue #2).
+struct IconToggle: View {
+    let component: Component
+    let setting: Setting
+    let placement: ComponentView.Placement
+
+    @Environment(CanvasStore.self) private var store
+
+    private var isOn: Bool { setting.value.boolValue ?? false }
+
+    var body: some View {
+        let symbol = Self.symbol(isOn: isOn, icon: component.icon, iconOff: component.iconOff)
+        Button {
+            store.set(setting.key, to: .bool(!isOn))
+        } label: {
+            switch placement {
+            case .canvas:
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .medium))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.interactive(), in: Circle())
+            case .panel:
+                Label(component.label ?? setting.label, systemImage: symbol)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityLabel(component.label ?? setting.label)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
+    }
+
+    /// The symbol for the current state: `iconOff` while off, or the "on"
+    /// symbol with a slash through it when that exists, or the same symbol. Pure.
+    static func symbol(isOn: Bool, icon: String?, iconOff: String?, exists: (String) -> Bool = { UIImage(systemName: $0) != nil }) -> String {
+        let on = icon.flatMap { exists($0) ? $0 : nil } ?? "circle"
+        if isOn { return on }
+        if let off = iconOff, exists(off) { return off }
+        let slashed = on.hasSuffix(".fill") ? on.replacingOccurrences(of: ".fill", with: ".slash.fill") : "\(on).slash"
+        return exists(slashed) ? slashed : on
     }
 }
 

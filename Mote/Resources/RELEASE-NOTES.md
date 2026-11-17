@@ -2,6 +2,10 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- An on/off setting can be one round icon button instead of a switch: "a single button that mutes and unmutes you" shows a speaker, or a crossed-out speaker when muted, and flips it when tapped. Works for any on/off setting
+
 ## 2026.11.17.1 — 2026-11-17
 
 - Mote can build much more. Besides buttons, panels and lists it now has sections, rows and columns of parts, pictures and symbols, progress bars and rings, menus, sliders, steppers, segmented pickers, date and time pickers, and a top bar in any panel. Ask for "a slider for pages read in my settings panel" or "a row of three buttons at the bottom"

@@ -66,7 +66,7 @@ A component is one row: a `key` the model chose, a `type` (a part), where it sit
 |-------|-------------|
 | Containers | `panel` (looks: sheet, drawerLeading, drawerTrailing), `section` (titled group in a panel), `stack` (row or column, on the canvas or in a container) |
 | Display | `text` (looks: body, title, headline, caption), `image` (SF Symbol or https address), `progress` (bar or ring, fixed or bound), `divider`, `spacer` |
-| Controls | `button`, `menu` (items, each with an action), and controls bound to a setting with `bind`: `toggle`, `picker` (menu, segmented, inline), `slider`, `stepper`, `textField`, `datePicker` (date, time, dateAndTime) |
+| Controls | `button`, `menu` (items, each with an action), and controls bound to a setting with `bind`: `toggle` (a switch, or look `button`: a round icon button showing `icon` when on and `iconOff` when off), `picker` (menu, segmented, inline), `slider`, `stepper`, `textField`, `datePicker` (date, time, dateAndTime) |
 | Data | `list`: a `source`, a `look`, a `row` template, and `tap` and `swipe` actions |
 | Conversation | `composer` (type a message; `attach` adds photos) |
 | Slots | `topLeading`, `top`, `topTrailing`, `leading`, `trailing`, `bottomLeading`, `bottom`, `bottomTrailing` (the center is the orb's) |

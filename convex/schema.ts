@@ -51,6 +51,8 @@ export const componentFields = {
   label: v.optional(v.string()),
   /** SF Symbol name. */
   icon: v.optional(v.string()),
+  /** A toggle drawn as a button: its symbol while off (`icon` is while on). */
+  iconOff: v.optional(v.string()),
   /** Body of a text; title of a panel or section; placeholder of a composer. */
   text: v.optional(v.string()),
   /** A section's note under it. */

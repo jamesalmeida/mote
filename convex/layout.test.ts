@@ -309,3 +309,26 @@ describe("removal", () => {
     expect(removalSet("ghost", [panel])).toEqual([]);
   });
 });
+
+describe("a toggle drawn as an icon button (issue #2)", () => {
+  test("it flips a toggle setting and shows one symbol for on and another for off", () => {
+    const mute = build({ key: "sound", type: "toggle", slot: "topTrailing", bind: "handsFree", look: "button", icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill" }, []);
+    expect(mute.ok && mute.component).toEqual({
+      key: "sound",
+      type: "toggle",
+      slot: "topTrailing",
+      order: 0,
+      bind: "handsFree",
+      look: "button",
+      icon: "speaker.wave.2.fill",
+      iconOff: "speaker.slash.fill",
+    });
+  });
+
+  test("it needs a symbol; a plain switch ignores them", () => {
+    expectError(build({ key: "sound", type: "toggle", slot: "top", bind: "handsFree", look: "button" }, []), "needs an icon");
+    const plain = build({ key: "sound", type: "toggle", slot: "top", bind: "handsFree", icon: "star" }, []);
+    expect(plain.ok && plain.component).toEqual({ key: "sound", type: "toggle", slot: "top", order: 0, bind: "handsFree" });
+    expectError(build({ key: "sound", type: "toggle", slot: "top", bind: "handsFree", look: "button", icon: "star", iconOff: "Not A Symbol" }, []), "not an SF Symbol");
+  });
+});

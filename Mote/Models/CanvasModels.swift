@@ -35,6 +35,8 @@ struct Component: Codable, Equatable, Identifiable {
     var order: Double = 0
     var label: String?
     var icon: String?
+    /// A toggle drawn as a button: its symbol while off (`icon` is while on).
+    var iconOff: String?
     /// A text's words, a panel's or section's title, a composer's placeholder.
     var text: String?
     /// A section's note under it.

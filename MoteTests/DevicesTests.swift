@@ -121,6 +121,13 @@ import Testing
         #expect(SettingControl.date(from: .string(text)) == date)
     }
 
+    @Test func anIconToggleShowsWhichWayItIs() {
+        #expect(IconToggle.symbol(isOn: true, icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill") == "speaker.wave.2.fill")
+        #expect(IconToggle.symbol(isOn: false, icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill") == "speaker.slash.fill")
+        #expect(IconToggle.symbol(isOn: false, icon: "bell.fill", iconOff: nil) == "bell.slash.fill", "the slashed symbol when there is one")
+        #expect(IconToggle.symbol(isOn: false, icon: "moon", iconOff: "not.a.symbol.at.all") == "moon", "a symbol this OS lacks falls back")
+    }
+
     @MainActor @Test func theServerIsToldEverythingThisBuildCanDraw() {
         let can = Vocabulary.capability
         #expect(can["parts"]?.contains("slider") == true)
