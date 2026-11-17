@@ -74,8 +74,11 @@ enum Template {
             while result.hasPrefix(separator + " ") { result = String(result.dropFirst(separator.count + 1)) }
             while result.hasSuffix(" " + separator) { result = String(result.dropLast(separator.count + 1)) }
         }
-        let halves = result.components(separatedBy: " – ")
-        if halves.count == 2, halves[0] == halves[1] { result = halves[0] }
+        // Each " · " part on its own: a range whose ends read the same reads once.
+        result = result.components(separatedBy: " · ").map { part in
+            let ends = part.components(separatedBy: " – ")
+            return ends.count == 2 && ends[0] == ends[1] ? ends[0] : part
+        }.joined(separator: " · ")
         return result.trimmingCharacters(in: .whitespaces)
     }
 }

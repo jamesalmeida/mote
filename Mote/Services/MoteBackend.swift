@@ -298,6 +298,11 @@ struct MoteBackend {
         _ = try await call(.mutation, "settings:setFromApp", ["key": key, "value": value.jsonValue])
     }
 
+    /// A temporary panel was closed; it is removed.
+    func dismissPanel(_ key: String) async throws {
+        _ = try await call(.mutation, "canvas:dismissFromApp", ["key": key])
+    }
+
     /// Safe Mode: revert the last change. Returns how many things changed back.
     func undoLastChange() async throws -> Int {
         let value = try await call(.mutation, "canvas:undoFromApp", [:])

@@ -43,7 +43,9 @@ export type Field =
   | "source"
   | "row"
   | "tap"
-  | "swipe";
+  | "swipe"
+  | "range"
+  | "temporary";
 
 type PartSpec = {
   /** One line for the prompt. */
@@ -67,10 +69,10 @@ const IN_PANELS = { slot: false, in: ["panel", "section"] } as const;
 
 export const PARTS = {
   panel: {
-    doc: "a surface that opens over the canvas, with its title in text. Reached only through an open action. sheet slides up from the bottom; drawerLeading and drawerTrailing slide in from that side, for a menu or sidebar",
+    doc: "a surface that opens over the canvas, with its title in text. Reached through an open action; or, with temporary true, it opens by itself, needs no button, and is gone once they close it, for showing something just for this answer (their day, a week of their calendar). sheet slides up from the bottom; drawerLeading and drawerTrailing slide in from that side, for a menu or sidebar",
     container: true,
     where: "floating",
-    fields: ["text", "look"],
+    fields: ["text", "look", "temporary"],
     looks: ["sheet", "drawerLeading", "drawerTrailing"],
   },
   section: {
@@ -142,8 +144,8 @@ export const PARTS = {
   list: {
     doc: "live rows from a source, drawn in a look; rows can do something when tapped (tap) or swiped (swipe)",
     where: IN_PANELS,
-    fields: ["source", "look", "row", "tap", "swipe"],
-    looks: ["rows", "messages", "controls"],
+    fields: ["source", "look", "row", "tap", "swipe", "range"],
+    looks: ["rows", "messages", "controls", "calendar"],
   },
   composer: {
     doc: "a field for typing a message to you instead of speaking, placeholder in text; attach adds a button for photos",
@@ -177,7 +179,13 @@ export const LIST_LOOKS = {
     needs: ["speaker", "text"],
   },
   controls: { doc: "each row is the working control for one setting", needs: ["key", "kind", "value"] },
-} as const satisfies Record<string, { doc: string; needs: readonly string[] }>;
+  calendar: {
+    doc: "the rows on a calendar by their start: a day or a few as an agenda grouped by day, longer as a month grid where tapping a day shows what is on it",
+    needs: ["start"],
+    // The day is the heading, so a row needn't say it again.
+    row: { title: "{title}", subtitle: "{start|time} – {end|time}" },
+  },
+} as const satisfies Record<string, { doc: string; needs: readonly string[]; row?: RowTemplate }>;
 export type ListLook = keyof typeof LIST_LOOKS;
 
 // ---------------------------------------------------------------------------
@@ -189,6 +197,8 @@ export type RowTemplate = { icon?: string; title?: string; subtitle?: string; de
 
 type SourceSpec = {
   doc: string;
+  /** Takes a `range` of days. */
+  ranged?: boolean;
   /** What the app calls it: a list's heading beside other things, a shared file's name. */
   title: string;
   /** What an empty list says. */
@@ -239,23 +249,15 @@ export const SOURCES = {
     row: { title: "{label}", checked: "{selected}" },
     tap: { kind: "set", key: "model", value: "{value}" },
   },
-  "calendar.today": {
-    title: "Today",
-    empty: "Nothing on your calendar today.",
-    doc: "today's events from the phone's calendar",
+  calendar: {
+    title: "Calendar",
+    empty: "Nothing on your calendar then.",
+    doc: "events from the phone's calendar over a range of days (range: from and days; leave from out for today, so it moves with the date)",
     fields: { id: "text", title: "text", start: "date", end: "date", allDay: "bool", location: "text", calendar: "text" },
     from: "phone",
     look: "rows",
-    row: { title: "{title}", subtitle: "{start|time} – {end|time}" },
-  },
-  "calendar.upcoming": {
-    title: "Next seven days",
-    empty: "Nothing in the next seven days.",
-    doc: "the next seven days of events",
-    fields: { id: "text", title: "text", start: "date", end: "date", allDay: "bool", location: "text", calendar: "text" },
-    from: "phone",
-    look: "rows",
-    row: { title: "{title}", subtitle: "{start|day} · {start|time}" },
+    row: { title: "{title}", subtitle: "{start|day} · {start|time} – {end|time}" },
+    ranged: true,
   },
   reminders: {
     title: "Reminders",
@@ -443,6 +445,7 @@ export function describeVocabulary(can: Capability = EVERYTHING): string {
     "List looks:",
     ...looks,
     `A list's row template (row: icon, title, subtitle, detail, checked) and its tap and swipe actions may use the source's fields as {field}, or {field|format} with a format of: ${formats.join(", ")}. Leave row, tap and swipe out to get the source's own, listed above; a list stored without them still has them.`,
+    "A list of a source that takes a range shows the days in range: from (YYYY-MM-DD; leave it out for today, so it moves with the date) and days (1 to 62). Their day is days 1; this week from today is days 7; a whole month is from its first day with that month's number of days.",
     "Actions, for a button, a menu item, a row's tap, or a swipe (label, optional icon and destructive, and its action). Any action can have confirm: a short question asked before it happens, for anything that can't be taken back.",
     ...actions,
     ...(commands.length ? ["Commands for run:", ...commands] : []),

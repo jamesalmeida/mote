@@ -18,6 +18,8 @@ struct CanvasView: View {
     @State private var floor: CGFloat?
     /// The orb's middle on screen: the line centred slots line up on.
     @State private var orbAxis: CGFloat?
+    /// Temporary panels already opened (or found left over) this launch.
+    @State private var seenTemporary: Set<String> = []
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var wordsForPhoto = ""
@@ -105,6 +107,24 @@ struct CanvasView: View {
         .environment(conversation)
         .environment(router)
         .preferredColorScheme(store.colorScheme)
+        // Temporary panels (issues #11, #15): shown for one answer. One that
+        // arrives opens by itself; closing it removes it. Any left over from
+        // before this launch belonged to an old answer and are cleared.
+        .onChange(of: store.isLive) { _, live in
+            guard live else { return }
+            for key in store.temporaryPanels { dismissTemporary(key) }
+            seenTemporary = Set(store.temporaryPanels)
+        }
+        .onChange(of: store.temporaryPanels) { _, keys in
+            guard store.isLive else { return }
+            for key in keys where !seenTemporary.contains(key) {
+                seenTemporary.insert(key)
+                router.open = .init(key: key)
+            }
+        }
+        .onChange(of: router.open) { old, new in
+            if let old, old != new, store.panel(old.key)?.temporary == true { dismissTemporary(old.key) }
+        }
         .onChange(of: scenePhase, initial: true) { _, newPhase in
             switch newPhase {
             case .active:
@@ -186,6 +206,10 @@ struct CanvasView: View {
             },
             set: { router.open = $0 }
         )
+    }
+
+    private func dismissTemporary(_ key: String) {
+        Task { try? await MoteBackend().dismissPanel(key) }
     }
 
     enum PhotoSource: Equatable {

@@ -25,7 +25,7 @@ struct SourceList: View {
     private var look: String { component.look ?? info?.look ?? "rows" }
 
     var body: some View {
-        let feed = Sources.feed(source, store: store)
+        let feed = Sources.feed(source, range: component.range, store: store)
         let rows: [SourceRow] = if case .observed(let read) = feed { read() } else { streamed }
         let loaded = if case .observed = feed { true } else { hasLoaded }
         Group {
@@ -43,12 +43,16 @@ struct SourceList: View {
                 content(rows, loaded: loaded)
             }
         }
-        .task(id: source) { await follow(feed) }
+        .task(id: "\(source) \(component.range?.from ?? "today") \(component.range?.days ?? 1)") { await follow(feed) }
     }
 
     @ViewBuilder private func content(_ rows: [SourceRow], loaded: Bool) -> some View {
         if let problem {
             AccessProblem(message: problem)
+        } else if look == "calendar" {
+            CalendarLook(rows: rows, range: component.range ?? .init(days: 1), empty: loaded ? info?.empty ?? "Nothing then." : "Loading…") { row in
+                item(row)
+            }
         } else if rows.isEmpty {
             Text(loaded ? info?.empty ?? "Nothing here yet." : "Loading…")
                 .foregroundStyle(.secondary)
@@ -223,5 +227,125 @@ struct AccessProblem: View {
                 Link("Open Settings", destination: settings)
             }
         }
+    }
+}
+
+/// Dated rows on a calendar (the `calendar` look, issues #11 and #15). A day
+/// or a few are an agenda grouped by day; more are a month grid, where
+/// tapping a day shows what is on it. Any source whose rows have a `start`
+/// can be drawn this way; each row is drawn by `row`, so taps and swipes
+/// work as in any list.
+struct CalendarLook<Row: View>: View {
+    let rows: [SourceRow]
+    let range: Component.DayRange
+    let empty: String
+    @ViewBuilder let row: (SourceRow) -> Row
+
+    @State private var picked: Date?
+    private var calendar: Calendar { .current }
+
+    var body: some View {
+        let (start, end) = range.interval()
+        let byDay = Self.byDay(rows, calendar: calendar)
+        if range.days > 7 {
+            MonthGrid(start: start, end: end, counts: byDay.mapValues(\.count), picked: $picked)
+            let day = picked ?? Self.firstDayWithEvents(byDay, from: start, to: end, calendar: calendar) ?? start
+            dayRows(day, byDay[day] ?? [], showsDate: true)
+        } else if range.days == 1 {
+            if rows.isEmpty { Text(empty).foregroundStyle(.secondary) } else { ForEach(rows) { row($0) } }
+        } else {
+            ForEach(Self.days(from: start, to: end, calendar: calendar), id: \.self) { day in
+                dayRows(day, byDay[day] ?? [], showsDate: true)
+            }
+        }
+    }
+
+    @ViewBuilder private func dayRows(_ day: Date, _ events: [SourceRow], showsDate: Bool) -> some View {
+        Text(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(calendar.isDateInToday(day) ? Color.accentColor : .secondary)
+        if events.isEmpty {
+            Text("Nothing on")
+                .foregroundStyle(.tertiary)
+        } else {
+            ForEach(events) { row($0) }
+        }
+    }
+
+    /// Rows by the day they start, in order. Pure.
+    static func byDay(_ rows: [SourceRow], calendar: Calendar) -> [Date: [SourceRow]] {
+        var days: [Date: [SourceRow]] = [:]
+        for row in rows {
+            guard case .date(let start) = row["start"] else { continue }
+            days[calendar.startOfDay(for: start), default: []].append(row)
+        }
+        return days
+    }
+
+    static func days(from start: Date, to end: Date, calendar: Calendar) -> [Date] {
+        var days: [Date] = []
+        var day = start
+        while day < end, days.count < 62 {
+            days.append(day)
+            day = calendar.date(byAdding: .day, value: 1, to: day) ?? end
+        }
+        return days
+    }
+
+    static func firstDayWithEvents(_ byDay: [Date: [SourceRow]], from start: Date, to end: Date, calendar: Calendar) -> Date? {
+        let today = calendar.startOfDay(for: .now)
+        if today >= start, today < end { return today }
+        return byDay.keys.filter { $0 >= start && $0 < end }.min()
+    }
+}
+
+/// A month-style grid of the days in a range: each day's number, with a dot
+/// for each thing on it (up to three). Tapping a day picks it.
+private struct MonthGrid: View {
+    let start: Date
+    let end: Date
+    let counts: [Date: Int]
+    @Binding var picked: Date?
+
+    private var calendar: Calendar { .current }
+
+    var body: some View {
+        let days = CalendarLook<EmptyView>.days(from: start, to: end, calendar: calendar)
+        // Blank cells before the first day, so each day sits under its weekday.
+        let lead = (calendar.component(.weekday, from: start) - calendar.firstWeekday + 7) % 7
+        let symbols = Array(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1)...] + calendar.veryShortStandaloneWeekdaySymbols[..<(calendar.firstWeekday - 1)])
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+        LazyVGrid(columns: columns, spacing: 6) {
+            ForEach(Array(symbols.enumerated()), id: \.offset) { _, symbol in
+                Text(symbol).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 36) }
+            ForEach(days, id: \.self) { day in
+                let isPicked = picked.map { calendar.isDate($0, inSameDayAs: day) } ?? calendar.isDateInToday(day)
+                Button {
+                    picked = day
+                } label: {
+                    VStack(spacing: 3) {
+                        Text(day.formatted(.dateTime.day()))
+                            .font(.callout.weight(calendar.isDateInToday(day) ? .bold : .regular))
+                            .foregroundStyle(isPicked ? Color.white : calendar.isDateInToday(day) ? Color.accentColor : Color.primary)
+                            .frame(width: 30, height: 30)
+                            .background(isPicked ? Circle().fill(Color.accentColor) : nil)
+                        HStack(spacing: 2) {
+                            ForEach(0..<min(counts[day] ?? 0, 3), id: \.self) { _ in
+                                Circle().fill(Color.accentColor.opacity(0.7)).frame(width: 4, height: 4)
+                            }
+                        }
+                        .frame(height: 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                .accessibilityValue("\(counts[day] ?? 0) events")
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

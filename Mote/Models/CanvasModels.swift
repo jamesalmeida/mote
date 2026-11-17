@@ -62,6 +62,10 @@ struct Component: Codable, Equatable, Identifiable {
     var row: RowTemplate?
     var tap: Action?
     var swipe: [SwipeAction]?
+    /// A ranged source's days.
+    var range: DayRange?
+    /// A panel that opens by itself and is removed once closed.
+    var temporary: Bool?
 
     var id: String { key }
     var kind: Kind? { Kind(rawValue: type) }
@@ -79,6 +83,30 @@ struct Component: Codable, Equatable, Identifiable {
         case list, composer
 
         var isContainer: Bool { self == .panel || self == .section || self == .stack }
+    }
+
+    /// Days for a ranged source: from a date (nil for today, moving with the date), for so many days.
+    struct DayRange: Codable, Equatable {
+        var from: String?
+        var days: Int
+
+        /// The first day and the day after the last, in `calendar`. Pure.
+        func interval(today: Date = .now, calendar: Calendar = .current) -> (start: Date, end: Date) {
+            let first: Date
+            if let from, let parsed = Self.date(from, calendar: calendar) {
+                first = parsed
+            } else {
+                first = calendar.startOfDay(for: today)
+            }
+            let end = calendar.date(byAdding: .day, value: max(days, 1), to: first) ?? first
+            return (first, end)
+        }
+
+        static func date(_ text: String, calendar: Calendar) -> Date? {
+            let parts = text.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { return nil }
+            return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        }
     }
 
     /// Another slot, another look, or hidden, on a wide screen.

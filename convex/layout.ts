@@ -81,6 +81,8 @@ export type ComponentInput = {
   row?: { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string; toggle?: string };
   tap?: ActionInput;
   swipe?: { label?: string; icon?: string; destructive?: boolean; action?: ActionInput }[];
+  range?: { from?: string; days?: number };
+  temporary?: boolean;
 };
 
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -161,6 +163,7 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
     case "panel":
       if (!text && !label) return fail("A panel needs a title; put it in text.");
       component.text = text ?? label;
+      component.temporary = input.temporary === true ? true : undefined;
       break;
     case "section":
       component.text = text ?? label;
@@ -371,6 +374,16 @@ function buildList(
 
   const out: Partial<Component> = { source: name, look: look && look !== source.look ? look : undefined };
 
+  if (input.range && typeof input.range === "object") {
+    if (!source.ranged) return fail(`The ${name} source doesn't take a range.`);
+    const range = buildRange(input.range);
+    if (!range.ok) return range;
+    out.range = range.value;
+  } else if (source.ranged) {
+    // Without one: today, moving with the date.
+    out.range = previous?.source === name ? previous.range : undefined;
+  }
+
   if (input.row && typeof input.row === "object") {
     const row: NonNullable<Component["row"]> = {};
     for (const part of ["icon", "title", "subtitle", "detail", "checked", "toggle"] as const) {
@@ -405,6 +418,16 @@ function buildList(
     out.swipe = swipe;
   }
   return { ok: true, value: out };
+}
+
+/** A ranged source's days. `from` is a calendar date or absent (today). Pure. */
+export function buildRange(input: { from?: string; days?: number }): Outcome<{ from?: string; days: number }> {
+  const days = typeof input.days === "number" && Number.isFinite(input.days) ? Math.round(input.days) : 1;
+  if (days < 1 || days > 62) return fail("range.days is from 1 to 62.");
+  const from = clean(input.from, 20);
+  if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) return fail("range.from is a date written YYYY-MM-DD, or left out for today.");
+  if (from && Number.isNaN(Date.parse(`${from}T00:00:00Z`))) return fail(`${from} isn't a date.`);
+  return { ok: true, value: stripUndefined({ from, days }) };
 }
 
 /** `{field}` and `{field|format}` must name the source's fields and known formats. Pure. */
@@ -544,10 +567,13 @@ export function sortComponents<T extends Component>(components: T[]): T[] {
 export function resolved(component: Component): Component {
   if (component.type !== "list" || !component.source || !isSource(component.source)) return component;
   const source = sourceSpec(component.source);
+  const look = (component.look ?? source.look) as ListLook;
+  const lookRow = (LIST_LOOKS[look] as { row?: Component["row"] } | undefined)?.row;
   return stripUndefined({
     ...component,
-    look: component.look ?? source.look,
-    row: component.row ?? source.row,
+    look,
+    // A look may draw rows its own way (a calendar has the day as its heading).
+    row: component.row ?? lookRow ?? source.row,
     tap: component.tap ?? source.tap,
     swipe: component.swipe ?? (source.swipe as Component["swipe"]),
   });

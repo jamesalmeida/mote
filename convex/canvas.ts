@@ -97,6 +97,8 @@ const componentInput = v.object({
       toggle: v.optional(v.string()),
     }),
   ),
+  range: v.optional(v.object({ from: v.optional(v.string()), days: v.optional(v.number()) })),
+  temporary: v.optional(v.boolean()),
   tap: v.optional(actionInput),
   swipe: v.optional(
     v.array(v.object({ label: v.optional(v.string()), icon: v.optional(v.string()), destructive: v.optional(v.boolean()), action: v.optional(actionInput) })),
@@ -149,6 +151,24 @@ async function clearCanvas(ctx: MutationCtx, installId: Id<"installs">, batch: n
   for (const doc of docs) await writeComponent(ctx, installId, batch, doc.key, null);
   return docs.length;
 }
+
+/**
+ * A temporary panel was closed: it and what is in it go. Not an undoable
+ * change of the person's layout; it was only ever there for one answer.
+ */
+export const dismissFromApp = mutation({
+  args: { installToken: v.string(), key: v.string() },
+  handler: async (ctx, { installToken, key }): Promise<{ removed: number }> => {
+    const install = await findInstall(ctx, installToken);
+    if (!install) return { removed: 0 };
+    const docs = await loadDocs(ctx, install._id);
+    const panel = docs.find((doc) => doc.key === key);
+    if (!panel || panel.type !== "panel" || !panel.temporary) return { removed: 0 };
+    const gone = removalSet(key, docs.map(toComponent));
+    for (const doc of docs) if (gone.includes(doc.key)) await ctx.db.delete("components", doc._id);
+    return { removed: gone.length };
+  },
+});
 
 /** Revert the latest batch of changes, to components and settings alike. */
 export const undo = internalMutation({

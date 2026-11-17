@@ -2,6 +2,12 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- Ask what's on your calendar for a day, a week or a month and Mote answers and shows it: a week as a list by day, a month as a calendar where tapping a day shows what's on it. It appears just for that answer and is gone once you close it, so your layout doesn't change. Any list of your calendar can now cover whatever days you like
+- A Microphone setting ("Mote can hear you"): turn it off to stop Mote hearing you without ending a call or conversation. Ask for a mute button and it's a mic you can tap on and off
+- On a live call the voice is Mote itself: it talks about what it does in the first person ("I've added…") and never as if someone else did it
+
 ## 2026.11.17.3 — 2026-11-17
 
 - Live calls. In Settings, "Voice conversations" can be a live call with OpenAI or Grok instead of the standard way: tap the orb and just talk, like a phone call. The voice answers in under a second and you can talk over it any time. Anything it can't do itself (your screen, settings, calendar, reminders, memory, the web) it hands to Mote on your usual AI model, then tells you the result. Tap the orb to hang up. What's said on a call stays in your conversation history

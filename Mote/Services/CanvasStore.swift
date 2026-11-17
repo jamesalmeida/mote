@@ -85,6 +85,11 @@ final class CanvasStore {
         shaped.filter { $0.parent == containerKey && $0.kind != nil && $0.kind != .panel }
     }
 
+    /// Panels shown just for one answer: they open by themselves and are removed once closed.
+    var temporaryPanels: [String] {
+        state.components.filter { $0.kind == .panel && $0.temporary == true }.map(\.key)
+    }
+
     func panel(_ key: String) -> Component? {
         state.components.first { $0.key == key && $0.kind == .panel }
     }

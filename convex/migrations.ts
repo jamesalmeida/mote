@@ -36,8 +36,8 @@ const SOURCES: Record<string, string> = {
   "chat.history": "chat",
   "settings.all": "settings",
   "models.available": "models",
-  "calendar.today": "calendar.today",
-  "calendar.upcoming": "calendar.upcoming",
+  "calendar.today": "calendar",
+  "calendar.upcoming": "calendar",
   "reminders.open": "reminders",
   "alarms.all": "alarms",
   "memories.all": "memories",
@@ -102,7 +102,7 @@ export function convertScreen(rows: Legacy[], settingKinds: Record<string, strin
       case "list": {
         const source = row.source ? SOURCES[row.source] : undefined;
         if (!source) dropped.push(row.key);
-        else components.push({ ...base, type: "list", source });
+        else components.push({ ...base, type: "list", source, ...(row.source === "calendar.upcoming" ? { range: { days: 7 } } : {}) });
         break;
       }
       case "text":
@@ -177,4 +177,25 @@ export const listScreens = internalQuery({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit }) =>
     (await ctx.db.query("components").take(limit ?? 200)).map((row) => `${row.installId} ${row.key} ${row.type}`),
+});
+
+/**
+ * Lists on the two fixed calendar sources become lists of the one ranged
+ * `calendar` source (issues #11, #15): today, or seven days from today.
+ * Run once per deployment: `npx convex run migrations:rangeCalendars`.
+ */
+export const rangeCalendars = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<{ changed: number }> => {
+    let changed = 0;
+    for (const row of await ctx.db.query("components").take(4_000)) {
+      if (row.type !== "list" || (row.source !== "calendar.today" && row.source !== "calendar.upcoming")) continue;
+      await ctx.db.patch("components", row._id, {
+        source: "calendar",
+        ...(row.source === "calendar.upcoming" ? { range: { days: 7 } } : {}),
+      });
+      changed++;
+    }
+    return { changed };
+  },
 });

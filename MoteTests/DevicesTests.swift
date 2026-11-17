@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Mote
 
@@ -92,6 +93,7 @@ import Testing
         var allDay = event
         allDay.fields["allDay"] = .bool(true)
         #expect(Template.render("{start|time} – {end|time}", allDay) == "All day")
+        #expect(Template.tidy("Thursday, November 26 · All day – All day") == "Thursday, November 26 · All day", "within a part of a longer line too")
     }
 
     @Test func aCountdownIsDrawnLive() {
@@ -138,6 +140,33 @@ import Testing
         #expect(OrbView.captionRoom(orbBottom: 600, floor: 900) == CGFloat(900 - 600 - 14 - 12))
         #expect(OrbView.captionRoom(orbBottom: 600, floor: 620) == 44, "always room for a line or two")
         #expect(OrbView.captionRoom(orbBottom: nil, floor: 900) == .infinity)
+    }
+
+    @Test func aRangeIsWhichDaysAListShows() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let today = calendar.date(from: DateComponents(year: 2026, month: 11, day: 17, hour: 15))!
+        let todayOnly = Component.DayRange(days: 1).interval(today: today, calendar: calendar)
+        #expect(todayOnly.start == calendar.date(from: DateComponents(year: 2026, month: 11, day: 17)))
+        #expect(todayOnly.end == calendar.date(from: DateComponents(year: 2026, month: 11, day: 18)))
+        let march = Component.DayRange(from: "2027-03-01", days: 31).interval(today: today, calendar: calendar)
+        #expect(march.start == calendar.date(from: DateComponents(year: 2027, month: 3, day: 1)))
+        #expect(march.end == calendar.date(from: DateComponents(year: 2027, month: 4, day: 1)))
+    }
+
+    @Test func dayGroupsAndDaysOfARange() {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: .now)
+        let rows = [
+            SourceRow(id: "a", fields: ["start": .date(start.addingTimeInterval(3_600)), "title": .text("A")]),
+            SourceRow(id: "b", fields: ["start": .date(start.addingTimeInterval(86_400 + 3_600)), "title": .text("B")]),
+            SourceRow(id: "c", fields: ["title": .text("No date")]),
+        ]
+        let byDay = CalendarLook<EmptyView>.byDay(rows, calendar: calendar)
+        #expect(byDay[start]?.map(\.id) == ["a"])
+        #expect(byDay.values.flatMap { $0 }.count == 2, "a row with no start isn't placed")
+        let end = calendar.date(byAdding: .day, value: 7, to: start)!
+        #expect(CalendarLook<EmptyView>.days(from: start, to: end, calendar: calendar).count == 7)
     }
 
     @Test func aPartTakesItsWideFormOnAWideScreen() {

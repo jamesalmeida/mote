@@ -84,6 +84,10 @@ export const componentFields = {
       toggle: v.optional(v.string()),
     }),
   ),
+  /** A ranged source's days: from (YYYY-MM-DD, absent for today) and how many. */
+  range: v.optional(v.object({ from: v.optional(v.string()), days: v.number() })),
+  /** A panel that opens by itself and is removed once closed. */
+  temporary: v.optional(v.boolean()),
   tap: v.optional(actionValidator),
   swipe: v.optional(
     v.array(v.object({ label: v.string(), icon: v.optional(v.string()), destructive: v.optional(v.boolean()), action: actionValidator })),

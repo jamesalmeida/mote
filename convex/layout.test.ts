@@ -242,14 +242,15 @@ describe("lists", () => {
       key: "agenda",
       type: "list",
       parent: "history_panel",
-      source: "calendar.upcoming",
+      source: "calendar",
+      range: { days: 7 },
       row: { title: "{title}", subtitle: "{start|when} at {location}" },
       tap: { kind: "say", text: "Tell me about {title}" },
       swipe: [{ label: "Ask", action: { kind: "say", text: "What should I bring to {title}?" } }],
     });
     expect(list.ok && list.component.row).toEqual({ title: "{title}", subtitle: "{start|when} at {location}" });
     expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", row: { title: "{title}" } }), "isn't a field");
-    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "calendar.today", row: { title: "{start|yesterday}" } }), "format");
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "calendar", row: { title: "{start|yesterday}" } }), "format");
     expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", row: { subtitle: "{at|date}" } }), "needs a title");
   });
 
@@ -365,5 +366,35 @@ describe("parts that change on a wide screen (issue #9)", () => {
     expectError(build({ key: "s", type: "button", slot: "top", label: "x", action: { kind: "close" }, wide: { slot: "middle" } }, []), "wide.slot must be one of");
     expectError(build({ key: "s", type: "stack", slot: "top", wide: { look: "grid" } }, []), "wide.look is one of");
     expectError(build({ key: "t", type: "text", parent: "history_panel", text: "x", wide: { slot: "top" } }), "sits in a container");
+  });
+});
+
+describe("calendars and temporary panels (issues #11, #15)", () => {
+  test("a calendar list takes a range of days, and a calendar look", () => {
+    const week = build({ key: "week", type: "list", parent: "history_panel", source: "calendar", look: "calendar", range: { from: "2026-11-16", days: 7 } });
+    expect(week.ok && week.component).toMatchObject({ source: "calendar", look: "calendar", range: { from: "2026-11-16", days: 7 } });
+    const today = build({ key: "today", type: "list", parent: "history_panel", source: "calendar" });
+    expect(today.ok && today.component.range).toBeUndefined();
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "calendar", range: { days: 90 } }), "1 to 62");
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "calendar", range: { from: "next friday", days: 1 } }), "YYYY-MM-DD");
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", range: { days: 3 } }), "doesn't take a range");
+  });
+
+  test("a calendar's rows leave the day to its headings", () => {
+    const week = build({ key: "week", type: "list", parent: "history_panel", source: "calendar", look: "calendar", range: { days: 7 } });
+    expect(week.ok && resolved(week.component).row).toEqual({ title: "{title}", subtitle: "{start|time} – {end|time}" });
+    const plain = build({ key: "today", type: "list", parent: "history_panel", source: "calendar" });
+    expect(plain.ok && resolved(plain.component).row?.subtitle).toContain("{start|day}");
+  });
+
+  test("the calendar look needs dated rows", () => {
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", look: "calendar" }), "needs start");
+  });
+
+  test("a panel can be temporary", () => {
+    const shown = build({ key: "friday", type: "panel", text: "Friday", temporary: true }, []);
+    expect(shown.ok && shown.component.temporary).toBe(true);
+    const lasting = build({ key: "friday", type: "panel", text: "Friday" }, []);
+    expect(lasting.ok && lasting.component.temporary).toBeUndefined();
   });
 });

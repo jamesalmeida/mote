@@ -25,7 +25,7 @@ enum FieldValue: Equatable {
 @MainActor
 enum Sources {
     /// The sources this build can show. Sent to the server with every turn.
-    static let names = ["chat", "memories", "settings", "models", "calendar.today", "calendar.upcoming", "reminders", "alarms", "permissions"]
+    static let names = ["chat", "memories", "settings", "models", "calendar", "reminders", "alarms", "permissions"]
 
     enum Feed {
         /// Read in the view's body, so it redraws when what it reads changes.
@@ -34,7 +34,8 @@ enum Sources {
         case streamed(() -> AsyncThrowingStream<[SourceRow], Error>)
     }
 
-    static func feed(_ name: String, store: CanvasStore) -> Feed? {
+    /// `range` is a ranged source's days (the calendar); nil means today.
+    static func feed(_ name: String, range: Component.DayRange? = nil, store: CanvasStore) -> Feed? {
         switch name {
         case "chat":
             return .streamed { mapped(MoteConvex.live("history:list", as: [HistoryMessage].self)) { $0.map { row(for: $0, store: store) } } }
@@ -57,10 +58,9 @@ enum Sources {
                     ])
                 }
             }
-        case "calendar.today":
-            return .streamed { phone { try await events(days: 1) } }
-        case "calendar.upcoming":
-            return .streamed { phone { try await events(days: 7) } }
+        case "calendar":
+            let days = range ?? .init(days: 1)
+            return .streamed { phone { try await events(in: days) } }
         case "reminders":
             return .streamed { phone { try await PhoneTools.shared.openReminders().map(row(for:)) } }
         case "alarms":
@@ -137,9 +137,8 @@ enum Sources {
 
     // MARK: Plumbing
 
-    private static func events(days: Int) async throws -> [SourceRow] {
-        let start = Calendar.current.startOfDay(for: .now)
-        let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? .now
+    private static func events(in range: Component.DayRange) async throws -> [SourceRow] {
+        let (start, end) = range.interval()
         return try await PhoneTools.shared.events(from: start, to: end).map(row(for:))
     }
 

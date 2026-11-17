@@ -166,6 +166,13 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Calendar views, temporary panels, the microphone setting, and one voice on calls (not yet on TestFlight; issues #11–#15)
+
+- [x] #12/#13: the call instructions described Mote as a separate helper behind `ask_mote`. Now the voice is the assistant (by its name), speaks of everything in the first person, and never mentions a tool, another model or a hand-off; its one tool is `act`, described as its own abilities; `turns:fromCall` replies in the first person. The app forwards whichever function the session defines. Probed against both providers and through Claude on dev: "One sec, I'm adding that now", "I added a star button…", "I've filed that as an issue…"
+- [x] #14: a built-in `microphone` setting ("Mote can hear you"). Off, `MicrophoneTap` hands sound to nobody, for every way Mote listens (conversation or call), without ending either; the orb says "Microphone off" while listening. The model built a mic / mic.slash icon toggle bound to it from James's words
+- [x] #11/#15, as general parts: ranged list sources (`range: { from, days }`; one `calendar` source replaces `calendar.today` and `calendar.upcoming`, converted by `migrations:rangeCalendars`); a `calendar` list look for any source with a `start` (an agenda grouped by day up to a week, a month grid beyond, tapping a day shows its rows), with its own default row; and temporary panels (`temporary: true`) that open by themselves, need no button, and are removed when closed (`canvas:dismissFromApp`); left-over ones are cleared at launch. Verified on the simulator: "this month" opened a month grid, tapping the 26th showed Thanksgiving, closing removed the panel from the server; "November 24 to 30" opened a week by day; a panel left open across a relaunch was cleared
+- [x] 159 server tests, 102 app tests
+
 ## Live calls with OpenAI or Grok (shipped in `2026.11.17.3`; issue #10, part C)
 
 - [x] `voiceMode` setting: standard, openai, grok. Tapping the orb in openai or grok starts a `RealtimeCall`; tapping again hangs up
