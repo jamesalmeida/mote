@@ -361,7 +361,7 @@ final class Conversation {
                 )
             }
             broadcastGone = companion && !sharing
-            for try await event in backend.turn(text, attachments: attachments, showsScreen: showsScreen, sharing: sharing) {
+            for try await event in backend.turn(text, attachments: attachments, showsScreen: showsScreen, sharing: sharing, can: Vocabulary.capability) {
                 switch event {
                 case .text(let piece):
                     if firstWords == nil { firstWords = ContinuousClock.now - asked }

@@ -71,46 +71,40 @@ describe("attaching photos in the app", () => {
   const settings = [] as Awaited<ReturnType<typeof loadSettings>>;
 
   test("a text field gets a photo button only when asked, and keeps it when retitled", () => {
-    const plain = buildComponent({ key: "input", type: "textInput" }, [], settings);
+    const plain = buildComponent({ key: "input", type: "composer" }, [], settings);
     expect(plain.ok && plain.component.attach).toBeUndefined();
-    const withPhotos = buildComponent({ key: "input", type: "textInput", attach: true }, [], settings);
+    const withPhotos = buildComponent({ key: "input", type: "composer", attach: true }, [], settings);
     expect(withPhotos.ok && withPhotos.component.attach).toBe(true);
     const existing = withPhotos.ok ? [withPhotos.component] : [];
-    const retitled = buildComponent({ key: "input", type: "textInput", text: "Ask me" }, existing, settings);
+    const retitled = buildComponent({ key: "input", type: "composer", text: "Ask me" }, existing, settings);
     expect(retitled.ok && retitled.component).toMatchObject({ text: "Ask me", attach: true });
-    const off = buildComponent({ key: "input", type: "textInput", attach: false }, existing, settings);
+    const off = buildComponent({ key: "input", type: "composer", attach: false }, existing, settings);
     expect(off.ok && off.component.attach).toBeUndefined();
   });
 
   test("a button can send a photo, with or without words", () => {
-    const bare = buildComponent({ key: "cam", type: "button", slot: "bottomTrailing", icon: "photo", action: { kind: "sendImage" } }, [], settings);
-    expect(bare.ok && bare.component.action).toEqual({ kind: "sendImage" });
+    const bare = buildComponent({ key: "cam", type: "button", slot: "bottomTrailing", icon: "photo", action: { kind: "run", command: "photo.send" } }, [], settings);
+    expect(bare.ok && bare.component.action).toEqual({ kind: "run", command: "photo.send" });
     const asking = buildComponent(
-      { key: "cam", type: "button", slot: "bottomTrailing", icon: "photo", action: { kind: "sendImage", text: " What is this? " } },
+      { key: "cam", type: "button", slot: "bottomTrailing", icon: "photo", action: { kind: "run", command: "photo.send", args: { text: " What is this? " } } },
       [],
       settings,
     );
-    expect(asking.ok && asking.component.action).toEqual({ kind: "sendImage", text: "What is this?" });
+    expect(asking.ok && asking.component.action).toEqual({ kind: "run", command: "photo.send", args: { text: "What is this?" } });
     const camera = buildComponent(
-      { key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "sendImage", from: "camera" } },
+      { key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "run", command: "photo.send", args: { from: "camera" } } },
       [],
       settings,
     );
-    expect(camera.ok && camera.component.action).toEqual({ kind: "sendImage", from: "camera" });
-    const odd = buildComponent(
-      { key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "sendImage", from: "telescope" } },
-      [],
-      settings,
-    );
-    expect(odd.ok && odd.component.action).toEqual({ kind: "sendImage" });
+    expect(camera.ok && camera.component.action).toEqual({ kind: "run", command: "photo.send", args: { from: "camera" } });
   });
 
   test("a button can start and stop screen sharing", () => {
     const share = buildComponent(
-      { key: "see", type: "button", slot: "top", label: "Share Screen", action: { kind: "shareScreen" } },
+      { key: "see", type: "button", slot: "top", label: "Share Screen", action: { kind: "run", command: "screen.share" } },
       [],
       settings,
     );
-    expect(share.ok && share.component.action).toEqual({ kind: "shareScreen" });
+    expect(share.ok && share.component.action).toEqual({ kind: "run", command: "screen.share" });
   });
 });

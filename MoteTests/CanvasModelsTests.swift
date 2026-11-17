@@ -11,27 +11,33 @@ import Testing
         let state = try decode("""
         {"components":[
           {"key":"history_panel","type":"panel","order":0,"text":"Chat History"},
-          {"key":"history_list","type":"list","order":0,"parent":"history_panel","source":"chat.history"},
+          {"key":"history_list","type":"list","order":0,"parent":"history_panel","source":"chat","look":"messages"},
           {"key":"menu_button","type":"button","order":0,"slot":"topLeading","icon":"line.3.horizontal",
-           "action":{"kind":"openPanel","panel":"history_panel"}},
+           "action":{"kind":"open","panel":"history_panel"}},
           {"key":"dark","type":"button","order":1,"slot":"trailing","icon":"moon",
-           "action":{"kind":"setSetting","key":"appearance","value":"dark"}},
+           "action":{"kind":"set","key":"appearance","value":"dark"}},
           {"key":"quiet","type":"button","order":2,"slot":"trailing","label":"Quiet",
-           "action":{"kind":"setSetting","key":"speakReplies","value":false}}
+           "action":{"kind":"set","key":"speakReplies","value":false}},
+          {"key":"pages","type":"slider","order":3,"slot":"bottom","bind":"pages"},
+          {"key":"memories","type":"list","order":1,"parent":"history_panel","source":"memories","look":"rows",
+           "row":{"title":"{text}"},"swipe":[{"label":"Forget","destructive":true,
+           "action":{"kind":"run","command":"memory.forget","args":{"id":"{id}"}}}]}
         ],
         "settings":[
           {"key":"appearance","label":"Appearance","kind":"choice","value":"system","custom":false,
            "options":[{"value":"system","label":"Match the device"},{"value":"dark","label":"Dark"}]},
           {"key":"handsFree","label":"Keep listening","kind":"toggle","value":true,"custom":false},
-          {"key":"pirateTalk","label":"Talk like a pirate","kind":"toggle","value":false,"custom":true}
-        ]}
+          {"key":"pirateTalk","label":"Talk like a pirate","kind":"toggle","value":false,"custom":true},
+          {"key":"pages","label":"Pages","kind":"number","value":120,"min":0,"max":400,"step":10,"custom":true}
+        ],
+        "sources":{"chat":{"title":"Conversation","empty":"Nothing said yet.","look":"messages"}}}
         """)
 
-        #expect(state.components.count == 5)
+        #expect(state.components.count == 7)
         let button = try #require(state.components.first { $0.key == "menu_button" })
         #expect(button.kind == .button)
         #expect(button.canvasSlot == .topLeading)
-        #expect(button.action?.kind == "openPanel")
+        #expect(button.action?.kind == "open")
         #expect(button.action?.panel == "history_panel")
         #expect(state.components.first { $0.key == "dark" }?.action?.value == .string("dark"))
         #expect(state.components.first { $0.key == "quiet" }?.action?.value == .bool(false))
@@ -39,6 +45,13 @@ import Testing
         #expect(state.settings.first { $0.key == "handsFree" }?.value == .bool(true))
         #expect(state.settings.first { $0.key == "appearance" }?.options?.count == 2)
         #expect(state.settings.first { $0.key == "pirateTalk" }?.custom == true)
+        #expect(state.settings.first { $0.key == "pages" }?.value == .number(120))
+        #expect(state.settings.first { $0.key == "pages" }?.max == 400)
+        #expect(state.components.first { $0.key == "pages" }?.kind == .slider)
+        let memories = try #require(state.components.first { $0.key == "memories" })
+        #expect(memories.row?.title == "{text}")
+        #expect(memories.swipe?.first?.action.args?["id"] == "{id}")
+        #expect(state.sources?["chat"]?.look == "messages")
     }
 
     @Test func aNewerServerDoesNotBreakAnOlderApp() throws {
@@ -63,7 +76,7 @@ import Testing
     @Test func survivesItsOwnDiskCache() throws {
         let original = try decode("""
         {"components":[{"key":"b","type":"button","order":0,"slot":"top","label":"Hi",
-          "action":{"kind":"setSetting","key":"handsFree","value":true}}],
+          "action":{"kind":"set","key":"handsFree","value":true}}],
          "settings":[{"key":"handsFree","label":"Keep listening","kind":"toggle","value":true,"custom":false}]}
         """)
         let restored = try JSONDecoder().decode(CanvasState.self, from: JSONEncoder().encode(original))

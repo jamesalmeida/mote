@@ -3,19 +3,20 @@ import { ConvexError } from "convex/values";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { receive } from "./attachments";
-import { compare } from "./route";
 import { SAMPLE_RATE, synthesize } from "./speech";
-import { agentFor, fallbackFor, prepareTurn } from "./turns";
+import { agentFor, fallbackFor, prepareTurn, recordTurn, usageOf, type TurnUsage } from "./turns";
 
 /**
  * `POST /turn` — one conversational turn, streamed.
  *
  * The app speaks Mote's answer sentence by sentence as it arrives, so the
  * first words start before the model has finished. The body is
- * `{ installToken, text, model?, now?, attachments?, surface?, sharing? }` (`attachments`
+ * `{ installToken, text, model?, now?, attachments?, surface?, sharing?, can?, routing? }` (`attachments`
  * are ids from `POST /upload`; `surface` is `"share"` when the message comes
  * from the share sheet and `"screen"` when the last attachment is the
- * person's screen while they talk to Mote from another app); the response is
+ * person's screen while they talk to Mote from another app; `can` lists the
+ * parts, sources and commands the app can draw; `routing` overrides the
+ * `toolRouting` setting for one turn); the response is
  * newline-delimited JSON:
  *
  *   {"type":"text","text":"…"}            any number of these, in order
@@ -49,7 +50,7 @@ http.route({
 
     const body: unknown = await request.json().catch(() => null);
     if (typeof body !== "object" || body === null) return refuse(400, "bad_request", "Expected a JSON body.");
-    const { installToken, text, model, now, attachments, surface, sharing } = body as Record<string, unknown>;
+    const { installToken, text, model, now, attachments, surface, sharing, can, routing } = body as Record<string, unknown>;
     if (typeof installToken !== "string" || typeof text !== "string") {
       return refuse(400, "bad_request", "installToken and text are required strings.");
     }
@@ -62,7 +63,17 @@ http.route({
 
     let turn;
     try {
-      turn = await prepareTurn(ctx, { installToken, text, model, now, attachments, surface: surface === "share" || surface === "screen" ? surface : "app", sharing: typeof sharing === "boolean" ? sharing : undefined });
+      turn = await prepareTurn(ctx, {
+        installToken,
+        text,
+        model,
+        now,
+        attachments,
+        surface: surface === "share" || surface === "screen" ? surface : "app",
+        sharing: typeof sharing === "boolean" ? sharing : undefined,
+        can,
+        routing: routing === "all" || routing === "jev" ? routing : undefined,
+      });
     } catch (error) {
       const { code, message } = describe(error);
       return refuse(code === "rate_limited" ? 429 : 400, code, message);
@@ -71,6 +82,8 @@ http.route({
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         let saidAnything = false;
+        let firstTextMs: number | undefined;
+        let usage: TurnUsage = {};
         const toolsCalled: string[] = [];
 
         const answerWith = async (model: typeof turn.model) => {
@@ -96,12 +109,14 @@ http.route({
               controller.enqueue(line({ type: "text", text: part.text }));
               saidSinceBreak = true;
               saidAnything = true;
+              firstTextMs ??= Date.now() - turn.started;
             } else if (part.type === "error") {
               throw part.error;
             }
           }
           // Settles only once every step, tool call and save has finished.
           await result.text;
+          usage = usageOf(await result.totalUsage);
         };
 
         try {
@@ -119,20 +134,8 @@ http.route({
           }
           if (!saidAnything) throw new ConvexError({ code: "empty_reply", message: "The model returned nothing to say." });
           controller.enqueue(line({ type: "done", model: used.spec }));
-          // After the reply is out: what Jev expected this turn to need, beside what it used.
-          try {
-            const routing = await turn.routing;
-            const { picked, used: usedGroups } = compare(routing, toolsCalled);
-            await ctx.runMutation(internal.route.record, {
-              installId: turn.installId,
-              status: routing.status,
-              ms: routing.ms,
-              picked,
-              used: usedGroups,
-            });
-          } catch (error) {
-            console.warn("routing not recorded", error);
-          }
+          // After the reply is out: how the turn was routed, beside what it used and cost.
+          await recordTurn(ctx, turn, toolsCalled, usage, firstTextMs);
         } catch (error) {
           console.error("turn failed", error);
           controller.enqueue(line({ type: "error", ...describe(error) }));

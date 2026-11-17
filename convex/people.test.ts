@@ -110,13 +110,13 @@ describe("a person's devices", () => {
     const put = (installId: Id<"installs">, component: Record<string, unknown> & { key: string; type: string }) =>
       t.mutation(internal.canvas.setComponent, { installId, batch: 1, component });
     await put(phone, { key: "history_panel", type: "panel", text: "History" });
-    await put(phone, { key: "history_button", type: "button", slot: "bottom", icon: "clock", action: { kind: "openPanel", panel: "history_panel" } });
+    await put(phone, { key: "history_button", type: "button", slot: "bottom", icon: "clock", action: { kind: "open", panel: "history_panel" } });
     // The tablet has a panel by the same name, something inside it, and things of its own.
     await put(tablet, { key: "history_panel", type: "panel", text: "Chat" });
-    await put(tablet, { key: "history_list", type: "list", parent: "history_panel", source: "chat.history" });
-    await put(tablet, { key: "sound_toggle", type: "setting", slot: "topTrailing", settingKey: "speakReplies" });
+    await put(tablet, { key: "history_list", type: "list", parent: "history_panel", source: "chat" });
+    await put(tablet, { key: "sound_toggle", type: "toggle", slot: "topTrailing", bind: "speakReplies" });
     await put(tablet, { key: "notes_panel", type: "panel", text: "Notes" });
-    await put(tablet, { key: "notes_button", type: "button", slot: "top", label: "Notes", action: { kind: "openPanel", panel: "notes_panel" } });
+    await put(tablet, { key: "notes_button", type: "button", slot: "top", label: "Notes", action: { kind: "open", panel: "notes_panel" } });
 
     await join(PHONE);
     expect(await join(TABLET)).toMatchObject({ status: "joined", screen: 4 });
@@ -142,7 +142,7 @@ describe("a person's devices", () => {
     // As the earlier server left it: joined, with its screen still under itself.
     await t.run(async (ctx) => {
       await ctx.db.patch("installs", tablet, { homeId: phone });
-      await ctx.db.insert("components", { installId: tablet, key: "message_input", type: "textInput", slot: "bottom", order: 0 });
+      await ctx.db.insert("components", { installId: tablet, key: "message_input", type: "composer", slot: "bottom", order: 0 });
     });
     expect(await screen(TABLET)).toEqual([]);
     expect(await join(TABLET)).toMatchObject({ status: "same", screen: 1 });

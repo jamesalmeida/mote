@@ -6,7 +6,7 @@ import { internalMutation, mutation, type MutationCtx } from "./_generated/serve
 import { nextBatch, writeComponent } from "./changes";
 import { MAX_CONNECTIONS } from "./connectionRules";
 import { hashToken, ownerOf, threadOf } from "./identity";
-import { MAX_COMPONENTS } from "./layout";
+import { actionsOf, MAX_COMPONENTS } from "./layout";
 import { MAX_MEMORIES } from "./memories";
 import { BUILTIN_SETTINGS, MAX_CUSTOM_SETTINGS } from "./settings";
 
@@ -105,18 +105,32 @@ async function moveScreen(ctx: MutationCtx, from: Id<"installs">, home: Id<"inst
     .withIndex("by_installId_and_key", (q) => q.eq("installId", home))
     .take(MAX_COMPONENTS + 10);
   const taken = new Set(theirs.map((row) => row.key));
+  const isContainer = (type: string) => type === "panel" || type === "section" || type === "stack";
+  const containers = new Set(theirs.filter((row) => isContainer(row.type)).map((row) => row.key));
   const panels = new Set(theirs.filter((row) => row.type === "panel").map((row) => row.key));
   let room = MAX_COMPONENTS - theirs.length;
   const batch = await nextBatch(ctx, home);
   let moved = 0;
-  // Panels first, so what sits inside one or opens one can tell whether it is coming.
-  for (const row of [...mine.filter((r) => r.type === "panel"), ...mine.filter((r) => r.type !== "panel")]) {
+  // Outermost first, so what sits inside something or opens a panel can tell whether that is coming.
+  const depth = (row: (typeof mine)[number]) => {
+    let level = 0;
+    for (let at = row; at.parent && level < 8; level++) {
+      const up = mine.find((r) => r.key === at.parent);
+      if (!up) break;
+      at = up;
+    }
+    return level;
+  };
+  // Panels before anything, since a button anywhere may open one.
+  const rank = (row: (typeof mine)[number]) => (row.type === "panel" ? -1 : depth(row));
+  for (const row of [...mine].sort((a, b) => rank(a) - rank(b))) {
     const { _id, _creationTime, installId, ...component } = row;
-    const placed = !component.parent || panels.has(component.parent);
-    const opens = component.action?.kind !== "openPanel" || panels.has(component.action.panel);
+    const placed = !component.parent || containers.has(component.parent);
+    const opens = actionsOf(component).every((action) => action.kind !== "open" || (action.panel !== undefined && panels.has(action.panel)));
     if (!taken.has(component.key) && placed && opens && room > 0) {
       await writeComponent(ctx, home, batch, component.key, component);
       taken.add(component.key);
+      if (isContainer(component.type)) containers.add(component.key);
       if (component.type === "panel") panels.add(component.key);
       room--;
       moved++;

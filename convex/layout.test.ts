@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { buildComponent, danglingButtons, removalSet, type Component } from "./layout";
+import { buildComponent, checkTemplate, danglingButtons, removalSet, resolved, type Component, type ComponentInput } from "./layout";
 import type { SettingView } from "./settings";
+import { EVERYTHING, type Capability } from "./vocabulary";
 
 const settings: SettingView[] = [
   { key: "appearance", label: "Appearance", kind: "choice", value: "system", custom: false, options: [
@@ -8,9 +9,16 @@ const settings: SettingView[] = [
     { value: "dark", label: "Dark" },
   ] },
   { key: "handsFree", label: "Keep listening", kind: "toggle", value: true, custom: false },
+  { key: "assistantName", label: "Name", kind: "text", value: "", custom: false },
+  { key: "pages", label: "Pages read", kind: "number", value: 10, min: 0, max: 400, step: 10, custom: true },
+  { key: "trip", label: "Trip", kind: "date", value: "2026-12-01T09:00:00-06:00", custom: true },
 ];
 
 const panel: Component = { key: "history_panel", type: "panel", order: 0, text: "Chat History" };
+const section: Component = { key: "general", type: "section", parent: "history_panel", order: 0, text: "General" };
+const rowStack: Component = { key: "bar", type: "stack", slot: "bottom", order: 0, look: "row" };
+
+const build = (input: ComponentInput, existing: Component[] = [panel], can?: Capability) => buildComponent(input, existing, settings, can);
 
 function expectError(result: ReturnType<typeof buildComponent>, fragment: string) {
   expect(result.ok).toBe(false);
@@ -19,165 +27,285 @@ function expectError(result: ReturnType<typeof buildComponent>, fragment: string
 
 describe("buildComponent", () => {
   test("a menu button that opens an existing panel", () => {
-    const result = buildComponent(
-      { key: "menu_button", type: "button", slot: "topLeading", icon: "line.3.horizontal", action: { kind: "openPanel", panel: "history_panel" } },
-      [panel],
-      settings,
-    );
-    expect(result).toEqual({
+    expect(build({ key: "menu_button", type: "button", slot: "topLeading", icon: "line.3.horizontal", action: { kind: "open", panel: "history_panel" } })).toEqual({
       ok: true,
-      component: {
-        key: "menu_button",
-        type: "button",
-        slot: "topLeading",
-        order: 0,
-        icon: "line.3.horizontal",
-        action: { kind: "openPanel", panel: "history_panel" },
-      },
+      component: { key: "menu_button", type: "button", slot: "topLeading", order: 0, icon: "line.3.horizontal", action: { kind: "open", panel: "history_panel" } },
     });
   });
 
   test("a button must do something, and its panel must exist first", () => {
-    expectError(buildComponent({ key: "b", type: "button", slot: "top", label: "Go" }, [], settings), "needs an action");
-    expectError(
-      buildComponent({ key: "b", type: "button", slot: "top", label: "Go", action: { kind: "openPanel", panel: "nope" } }, [], settings),
-      "Create the panel first",
-    );
+    expectError(build({ key: "b", type: "button", slot: "top", label: "Go" }), "needs an action");
+    expectError(build({ key: "b", type: "button", slot: "top", label: "Go", action: { kind: "open", panel: "nope" } }), "Create the panel first");
   });
 
-  test("empty strings from the model are treated as absent", () => {
-    const result = buildComponent(
-      { key: "hello", type: "text", slot: "top", text: "Hi", label: "", icon: "", parent: "" },
-      [],
-      settings,
-    );
+  test("empty strings from the model are treated as absent, and unused fields dropped", () => {
+    const result = build({ key: "hello", type: "text", slot: "top", text: "Hi", label: "ignored", icon: "", parent: "" }, []);
     expect(result.ok && result.component).toEqual({ key: "hello", type: "text", slot: "top", order: 0, text: "Hi" });
   });
 
-  test("placement: a slot or a parent, never both, and lists only inside panels", () => {
-    expectError(buildComponent({ key: "t", type: "text", text: "x" }, [], settings), "Say where");
-    expectError(buildComponent({ key: "t", type: "text", text: "x", slot: "top", parent: "history_panel" }, [panel], settings), "not both");
-    expectError(buildComponent({ key: "l", type: "list", slot: "top", source: "chat.history" }, [], settings), "inside a panel");
-    expectError(buildComponent({ key: "l", type: "list", parent: "missing", source: "chat.history" }, [], settings), "no panel called");
-    expectError(buildComponent({ key: "t", type: "text", text: "x", slot: "center" }, [], settings), "slot must be one of");
+  test("placement: a slot or a container, never both, and only where the part may go", () => {
+    expectError(build({ key: "t", type: "text", text: "x" }, []), "Say where");
+    expectError(build({ key: "t", type: "text", text: "x", slot: "top", parent: "history_panel" }), "not both");
+    expectError(build({ key: "l", type: "list", slot: "top", source: "chat" }), "can't sit on the canvas");
+    expectError(build({ key: "l", type: "list", parent: "missing", source: "chat" }), "no container called");
+    expectError(build({ key: "t", type: "text", text: "x", slot: "center" }), "slot must be one of");
+    expectError(build({ key: "s", type: "section", parent: "bar" }, [rowStack]), "goes inside a panel, not a stack");
+    expectError(build({ key: "gap", type: "spacer", parent: "history_panel" }), "inside a stack");
   });
 
-  test("a list can show what Mote remembers, and a button can export the conversation", () => {
-    const list = buildComponent({ key: "memory_list", type: "list", parent: "history_panel", source: "memories.all" }, [panel], settings);
-    expect(list.ok && list.component.source).toBe("memories.all");
-    const button = buildComponent(
-      { key: "export_button", type: "button", parent: "history_panel", icon: "square.and.arrow.up", action: { kind: "exportChat", text: "ignored" } },
-      [panel],
-      settings,
-    );
-    expect(button.ok && button.component.action).toEqual({ kind: "exportChat" });
+  test("parts nest: a stack in a slot holds buttons; a section in a panel holds controls", () => {
+    expect(build({ key: "bar", type: "stack", slot: "bottom", look: "row" }, []).ok).toBe(true);
+    const inBar = build({ key: "go", type: "button", parent: "bar", icon: "clock", action: { kind: "open", panel: "history_panel" } }, [panel, rowStack]);
+    expect(inBar.ok && inBar.component.parent).toBe("bar");
+    const toggle = build({ key: "listen", type: "toggle", parent: "general", bind: "handsFree" }, [panel, section]);
+    expect(toggle.ok && toggle.component).toEqual({ key: "listen", type: "toggle", parent: "general", order: 0, bind: "handsFree" });
   });
 
-  test("a text input defaults to the bottom slot", () => {
-    const result = buildComponent({ key: "input", type: "textInput" }, [], settings);
-    expect(result.ok && result.component.slot).toBe("bottom");
+  test("nesting has a limit, and nothing sits inside itself", () => {
+    const deep: Component[] = [
+      panel,
+      { key: "s1", type: "section", parent: "history_panel", order: 0 },
+      { key: "k1", type: "stack", parent: "s1", order: 0 },
+      { key: "k2", type: "stack", parent: "k1", order: 0 },
+    ];
+    expectError(build({ key: "k3", type: "stack", parent: "k2" }, deep), "nests too deep");
+    expectError(build({ key: "k1", type: "stack", parent: "k2" }, deep), "inside itself");
   });
 
-  test("panels ignore placement and need a title", () => {
-    const result = buildComponent({ key: "p", type: "panel", slot: "top", text: "Settings" }, [], settings);
-    expect(result.ok && result.component).toEqual({ key: "p", type: "panel", order: 0, text: "Settings" });
-    expectError(buildComponent({ key: "p", type: "panel" }, [], settings), "needs a title");
+  test("only a button or menu directly in a panel can go in its top bar", () => {
+    const bar = build({ key: "share", type: "button", parent: "history_panel", placement: "toolbar", icon: "square.and.arrow.up", action: { kind: "share", source: "chat" } });
+    expect(bar.ok && bar.component).toMatchObject({ placement: "toolbar", action: { kind: "share", source: "chat" } });
+    expectError(build({ key: "t", type: "text", parent: "history_panel", placement: "toolbar", text: "x" }), "placement toolbar");
+    expectError(build({ key: "b", type: "button", parent: "general", placement: "toolbar", label: "x", action: { kind: "close" } }, [panel, section]), "placement toolbar");
+  });
+
+  test("a composer defaults to the bottom slot and keeps its photo button when retitled", () => {
+    const made = build({ key: "input", type: "composer", attach: true }, []);
+    expect(made.ok && made.component).toEqual({ key: "input", type: "composer", slot: "bottom", order: 0, attach: true });
+    const retitled = build({ key: "input", type: "composer", text: "Ask anything" }, [made.ok ? made.component : panel]);
+    expect(retitled.ok && retitled.component.attach).toBe(true);
+  });
+
+  test("panels float and need a title; their look is a sheet unless a drawer is asked for", () => {
+    expect(build({ key: "p", type: "panel", slot: "top", text: "Settings" }, []).ok && build({ key: "p", type: "panel", slot: "top", text: "Settings" }, [])).toEqual({
+      ok: true,
+      component: { key: "p", type: "panel", order: 0, text: "Settings" },
+    });
+    expectError(build({ key: "p", type: "panel" }, []), "needs a title");
+    const drawer = build({ key: "p", type: "panel", text: "Menu", look: "drawerLeading" }, []);
+    expect(drawer.ok && drawer.component.look).toBe("drawerLeading");
+    const sheet = build({ key: "p", type: "panel", text: "Menu", look: "sheet" }, []);
+    expect(sheet.ok && sheet.component.look).toBeUndefined();
+    expectError(build({ key: "p", type: "panel", text: "Menu", look: "popover" }, []), "look is one of");
+  });
+
+  test("retitling a drawer keeps it a drawer", () => {
+    const drawer: Component = { key: "menu", type: "panel", order: 0, text: "Menu", look: "drawerTrailing" };
+    const retitled = build({ key: "menu", type: "panel", text: "Everything" }, [drawer]);
+    expect(retitled.ok && retitled.component).toMatchObject({ text: "Everything", look: "drawerTrailing" });
   });
 
   test("new components go after their siblings; replacing one keeps its place", () => {
     const first: Component = { key: "a", type: "text", slot: "top", order: 0, text: "A" };
     const second: Component = { key: "b", type: "text", slot: "top", order: 1, text: "B" };
-    const added = buildComponent({ key: "c", type: "text", slot: "top", text: "C" }, [first, second], settings);
+    const added = build({ key: "c", type: "text", slot: "top", text: "C" }, [first, second]);
     expect(added.ok && added.component.order).toBe(2);
-    const replaced = buildComponent({ key: "a", type: "text", slot: "top", text: "A2" }, [first, second], settings);
+    const replaced = build({ key: "a", type: "text", slot: "top", text: "A2" }, [first, second]);
     expect(replaced.ok && replaced.component.order).toBe(0);
-    const moved = buildComponent({ key: "a", type: "text", slot: "bottom", text: "A" }, [first, second], settings);
-    expect(moved.ok && moved.component.order).toBe(0);
   });
 
   test("a key can't change type, and bad keys or icons are refused", () => {
-    expectError(buildComponent({ key: "history_panel", type: "button", slot: "top", label: "x", action: { kind: "closePanel" } }, [panel], settings), "already exists as a panel");
-    expectError(buildComponent({ key: "Menu Button", type: "text", slot: "top", text: "x" }, [], settings), "key must start");
-    expectError(buildComponent({ key: "b", type: "button", slot: "top", icon: "Hamburger Menu!", action: { kind: "closePanel" } }, [], settings), "not an SF Symbol name");
-  });
-
-  test("setSetting actions are checked against the setting", () => {
-    const ok = buildComponent(
-      { key: "dark", type: "button", slot: "top", icon: "moon", action: { kind: "setSetting", key: "appearance", value: "Dark" } },
-      [],
-      settings,
-    );
-    expect(ok.ok && ok.component.action).toEqual({ kind: "setSetting", key: "appearance", value: "dark" });
-    const toggle = buildComponent(
-      { key: "hf", type: "button", slot: "top", label: "Quiet", action: { kind: "setSetting", key: "handsFree", value: "false" } },
-      [],
-      settings,
-    );
-    expect(toggle.ok && toggle.component.action).toEqual({ kind: "setSetting", key: "handsFree", value: false });
-    expectError(
-      buildComponent({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "setSetting", key: "appearance", value: "purple" } }, [], settings),
-      "not an option",
-    );
-  });
-
-  test("a setting component must name a real setting", () => {
-    expectError(buildComponent({ key: "s", type: "setting", slot: "top", settingKey: "volume" }, [], settings), "existing setting");
-    const ok = buildComponent({ key: "s", type: "setting", slot: "top", settingKey: "handsFree" }, [], settings);
-    expect(ok.ok && ok.component.settingKey).toBe("handsFree");
+    expectError(build({ key: "history_panel", type: "button", slot: "top", label: "x", action: { kind: "close" } }), "already exists as a panel");
+    expectError(build({ key: "Menu Button", type: "text", slot: "top", text: "x" }, []), "key must start");
+    expectError(build({ key: "b", type: "button", slot: "top", icon: "Hamburger Menu!", action: { kind: "close" } }, []), "not an SF Symbol name");
+    expectError(build({ key: "b", type: "widget", slot: "top" }, []), "type must be one of");
   });
 
   test("the screen has a ceiling", () => {
-    const full: Component[] = Array.from({ length: 40 }, (_, i) => ({ key: `t${i}`, type: "text", slot: "top", order: i, text: "x" }));
-    expectError(buildComponent({ key: "one_more", type: "text", slot: "top", text: "x" }, full, settings), "remove something first");
-    // Replacing an existing one is still allowed at the ceiling.
-    expect(buildComponent({ key: "t0", type: "text", slot: "top", text: "y" }, full, settings).ok).toBe(true);
+    const full: Component[] = Array.from({ length: 40 }, (_, i) => ({ key: `t${i}`, type: "text" as const, slot: "top" as const, order: i, text: "x" }));
+    expectError(build({ key: "one_more", type: "text", slot: "top", text: "x" }, full), "remove something first");
+    expect(build({ key: "t0", type: "text", slot: "top", text: "y" }, full).ok).toBe(true);
+  });
+});
+
+describe("controls bind to settings of their kind", () => {
+  test("each control needs a setting of the right kind", () => {
+    expect(build({ key: "s", type: "slider", slot: "top", bind: "pages" }, []).ok).toBe(true);
+    expect(build({ key: "s", type: "stepper", slot: "top", bind: "pages" }, []).ok).toBe(true);
+    expect(build({ key: "d", type: "datePicker", slot: "top", bind: "trip", look: "dateAndTime" }, []).ok).toBe(true);
+    expect(build({ key: "n", type: "textField", slot: "top", bind: "assistantName" }, []).ok).toBe(true);
+    expect(build({ key: "p", type: "picker", slot: "top", bind: "appearance", look: "segmented" }, []).ok).toBe(true);
+    expectError(build({ key: "s", type: "slider", slot: "top", bind: "handsFree" }, []), "is a toggle setting; this needs a number one");
+    expectError(build({ key: "s", type: "toggle", slot: "top", bind: "volume" }, []), "no setting called");
+    expectError(build({ key: "s", type: "toggle", slot: "top" }, []), "needs bind");
+  });
+
+  test("progress is a fixed value or bound to a number", () => {
+    const fixed = build({ key: "p", type: "progress", slot: "top", value: 140 }, []);
+    expect(fixed.ok && fixed.component.value).toBe(100);
+    const bound = build({ key: "p", type: "progress", slot: "top", bind: "pages", look: "ring" }, []);
+    expect(bound.ok && bound.component).toMatchObject({ bind: "pages", look: "ring" });
+    expectError(build({ key: "p", type: "progress", slot: "top" }, []), "needs a value");
+  });
+});
+
+describe("images, menus and text", () => {
+  test("an image is a symbol or an https picture", () => {
+    expect(build({ key: "i", type: "image", slot: "top", icon: "star" }, []).ok).toBe(true);
+    expect(build({ key: "i", type: "image", slot: "top", url: "https://example.com/a.png", label: "A cat" }, []).ok).toBe(true);
+    expectError(build({ key: "i", type: "image", slot: "top", url: "http://example.com/a.png" }, []), "https");
+    expectError(build({ key: "i", type: "image", slot: "top" }, []), "needs an icon");
+  });
+
+  test("a menu needs items, each with a label and an action", () => {
+    const menu = build({
+      key: "more",
+      type: "menu",
+      slot: "topTrailing",
+      icon: "ellipsis.circle",
+      items: [
+        { label: "History", icon: "clock", action: { kind: "open", panel: "history_panel" } },
+        { label: "Listen", action: { kind: "run", command: "listen" } },
+      ],
+    });
+    expect(menu.ok && menu.component.items).toEqual([
+      { label: "History", icon: "clock", action: { kind: "open", panel: "history_panel" } },
+      { label: "Listen", action: { kind: "run", command: "listen" } },
+    ]);
+    expectError(build({ key: "more", type: "menu", slot: "top", icon: "ellipsis" }), "needs items");
+    expectError(build({ key: "more", type: "menu", slot: "top", icon: "ellipsis", items: [{ label: "x" }] }), "Menu item \"x\"");
+  });
+
+  test("text has a style", () => {
+    const title = build({ key: "t", type: "text", slot: "top", text: "Hello", look: "title" }, []);
+    expect(title.ok && title.component.look).toBe("title");
+    const body = build({ key: "t", type: "text", slot: "top", text: "Hello", look: "body" }, []);
+    expect(body.ok && body.component.look).toBeUndefined();
+  });
+});
+
+describe("actions", () => {
+  test("set is checked against the setting", () => {
+    const ok = build({ key: "dark", type: "button", slot: "top", icon: "moon", action: { kind: "set", key: "appearance", value: "Dark" } }, []);
+    expect(ok.ok && ok.component.action).toEqual({ kind: "set", key: "appearance", value: "dark" });
+    const toggle = build({ key: "hf", type: "button", slot: "top", label: "Quiet", action: { kind: "set", key: "handsFree", value: "false" } }, []);
+    expect(toggle.ok && toggle.component.action).toEqual({ kind: "set", key: "handsFree", value: false });
+    const number = build({ key: "n", type: "button", slot: "top", label: "Ten", action: { kind: "set", key: "pages", value: "10" } }, []);
+    expect(number.ok && number.component.action).toEqual({ kind: "set", key: "pages", value: 10 });
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "set", key: "appearance", value: "purple" } }, []), "not an option");
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "set", key: "pages", value: "900" } }, []), "goes from 0 to 400");
+  });
+
+  test("share takes a source or words", () => {
+    const chat = build({ key: "x", type: "button", slot: "top", icon: "square.and.arrow.up", action: { kind: "share", source: "chat" } }, []);
+    expect(chat.ok && chat.component.action).toEqual({ kind: "share", source: "chat" });
+    const words = build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "share", text: " Hello " } }, []);
+    expect(words.ok && words.component.action).toEqual({ kind: "share", text: "Hello" });
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "share" } }, []), "share needs");
+  });
+
+  test("run names a command and its args", () => {
+    const camera = build({ key: "cam", type: "button", slot: "bottomTrailing", icon: "camera", action: { kind: "run", command: "photo.send", args: { from: "camera", text: " What is this? " } } }, []);
+    expect(camera.ok && camera.component.action).toEqual({ kind: "run", command: "photo.send", args: { from: "camera", text: "What is this?" } });
+    const bare = build({ key: "see", type: "button", slot: "top", label: "Share Screen", action: { kind: "run", command: "screen.share" } }, []);
+    expect(bare.ok && bare.component.action).toEqual({ kind: "run", command: "screen.share" });
+    expectError(build({ key: "cam", type: "button", slot: "top", icon: "camera", action: { kind: "run", command: "photo.send", args: { from: "telescope" } } }, []), "camera or library");
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "run", command: "listen", args: { loud: "yes" } } }, []), "takes no args");
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "run", command: "memory.forget" } }, []), "needs args.id");
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "run", command: "launch.rocket" } }, []), "run needs action.command");
+  });
+
+  test("any action can ask first", () => {
+    const clear = build({ key: "x", type: "button", slot: "top", label: "Stop", action: { kind: "run", command: "screen.share", confirm: "Stop sharing?" } }, []);
+    expect(clear.ok && clear.component.action).toEqual({ kind: "run", command: "screen.share", confirm: "Stop sharing?" });
+  });
+
+  test("{field} references only work in a list's rows", () => {
+    expectError(build({ key: "x", type: "button", slot: "top", label: "x", action: { kind: "say", text: "Tell me about {title}" } }, []), "only a list's rows");
+  });
+});
+
+describe("lists", () => {
+  test("a list takes its source's look and rows unless told otherwise", () => {
+    const list = build({ key: "memory_list", type: "list", parent: "history_panel", source: "memories" });
+    expect(list.ok && list.component).toEqual({ key: "memory_list", type: "list", parent: "history_panel", order: 0, source: "memories" });
+    expect(list.ok && resolved(list.component)).toMatchObject({
+      look: "rows",
+      row: { title: "{text}" },
+      swipe: [{ label: "Forget", destructive: true, action: { kind: "run", command: "memory.forget", args: { id: "{id}" } } }],
+    });
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "photos" }), "needs a source");
+  });
+
+  test("a row template and its actions may use the source's fields", () => {
+    const list = build({
+      key: "agenda",
+      type: "list",
+      parent: "history_panel",
+      source: "calendar.upcoming",
+      row: { title: "{title}", subtitle: "{start|when} at {location}" },
+      tap: { kind: "say", text: "Tell me about {title}" },
+      swipe: [{ label: "Ask", action: { kind: "say", text: "What should I bring to {title}?" } }],
+    });
+    expect(list.ok && list.component.row).toEqual({ title: "{title}", subtitle: "{start|when} at {location}" });
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", row: { title: "{title}" } }), "isn't a field");
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "calendar.today", row: { title: "{start|yesterday}" } }), "format");
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", row: { subtitle: "{at|date}" } }), "needs a title");
+  });
+
+  test("a look needs the fields it draws", () => {
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories", look: "messages" }), "needs speaker");
+    const rows = build({ key: "l", type: "list", parent: "history_panel", source: "chat", look: "rows", row: { title: "{text}", subtitle: "{speaker}" } });
+    expect(rows.ok && rows.component.look).toBe("rows");
+  });
+
+  test("a list can sit in a section", () => {
+    expect(build({ key: "l", type: "list", parent: "general", source: "settings" }, [panel, section]).ok).toBe(true);
+  });
+});
+
+describe("what the app can draw", () => {
+  const old: Capability = { parts: ["panel", "button", "list", "text", "composer", "toggle", "picker", "textField"], sources: ["chat", "settings"], commands: ["listen"] };
+
+  test("a part, source or command the app lacks is refused with a reason to give", () => {
+    expectError(build({ key: "s", type: "slider", slot: "top", bind: "pages" }, [], old), "needs an app update");
+    expectError(build({ key: "l", type: "list", parent: "history_panel", source: "memories" }, [panel], old), "needs an app update");
+    expectError(build({ key: "b", type: "button", slot: "top", icon: "camera", action: { kind: "run", command: "photo.send" } }, [], old), "needs an app update");
+    expect(build({ key: "b", type: "button", slot: "top", icon: "mic", action: { kind: "run", command: "listen" } }, [], old).ok).toBe(true);
+    expect(build({ key: "s", type: "slider", slot: "top", bind: "pages" }, [], EVERYTHING).ok).toBe(true);
+  });
+});
+
+describe("templates", () => {
+  test("references are checked against the fields and formats", () => {
+    const fields = { title: "text", start: "date" } as const;
+    expect(checkTemplate("{title} at {start|time}", fields, "row.title").ok).toBe(true);
+    expect(checkTemplate("plain words", undefined, "x").ok).toBe(true);
+    expect(checkTemplate("{nope}", fields, "x").ok).toBe(false);
   });
 });
 
 describe("removal", () => {
-  const list: Component = { key: "history_list", type: "list", parent: "history_panel", order: 0, source: "chat.history" };
-  const button: Component = { key: "menu_button", type: "button", slot: "topLeading", order: 0, icon: "line.3.horizontal", action: { kind: "openPanel", panel: "history_panel" } };
+  const list: Component = { key: "history_list", type: "list", parent: "history_panel", order: 0, source: "chat" };
+  const button: Component = { key: "menu_button", type: "button", slot: "topLeading", order: 0, icon: "line.3.horizontal", action: { kind: "open", panel: "history_panel" } };
+  const menu: Component = {
+    key: "more",
+    type: "menu",
+    slot: "top",
+    order: 0,
+    icon: "ellipsis",
+    items: [{ label: "History", action: { kind: "open", panel: "history_panel" } }],
+  };
+  const inner: Component = { key: "inner", type: "toggle", parent: "general", order: 0, bind: "handsFree" };
 
-  test("removing a panel takes its contents and reports buttons left pointing at it", () => {
-    const removed = removalSet("history_panel", [panel, list, button]);
-    expect(removed).toEqual(["history_panel", "history_list"]);
-    expect(danglingButtons(removed, [panel, list, button])).toEqual(["menu_button"]);
+  test("removing a panel takes everything inside it, at any depth, and names what pointed at it", () => {
+    const all = [panel, section, inner, list, button, menu];
+    const removed = removalSet("history_panel", all);
+    expect(removed.sort()).toEqual(["general", "history_list", "history_panel", "inner"]);
+    expect(danglingButtons(removed, all).sort()).toEqual(["menu_button", "more"]);
   });
 
   test("removing something that isn't there removes nothing", () => {
     expect(removalSet("ghost", [panel])).toEqual([]);
-  });
-});
-
-describe("panel styles", () => {
-  const build = (input: Record<string, unknown>, existing: Component[] = []) =>
-    buildComponent({ key: "menu", type: "panel", text: "Menu", ...input }, existing, settings);
-
-  test("a panel is a sheet unless a drawer is asked for", () => {
-    const sheet = build({});
-    expect(sheet.ok && sheet.component.style).toBeUndefined();
-    const explicit = build({ style: "sheet" });
-    expect(explicit.ok && explicit.component.style).toBeUndefined();
-    const drawer = build({ style: "drawerLeading" });
-    expect(drawer.ok && drawer.component.style).toBe("drawerLeading");
-  });
-
-  test("retitling a drawer keeps it a drawer; asking for a sheet turns it back", () => {
-    const drawer: Component = { key: "menu", type: "panel", order: 0, text: "Menu", style: "drawerTrailing" };
-    const retitled = build({ text: "Everything" }, [drawer]);
-    expect(retitled.ok && retitled.component).toMatchObject({ text: "Everything", style: "drawerTrailing" });
-    const sheet = build({ style: "sheet" }, [drawer]);
-    expect(sheet.ok && sheet.component.style).toBeUndefined();
-  });
-
-  test("an unknown style is explained, and only panels carry one", () => {
-    const bad = build({ style: "popover" });
-    expect(!bad.ok && bad.error).toContain("style must be one of");
-    const button = buildComponent(
-      { key: "b", type: "button", slot: "top", label: "Go", style: "drawerLeading", action: { kind: "startListening" } },
-      [],
-      settings,
-    );
-    expect(button.ok && button.component.style).toBeUndefined();
   });
 });

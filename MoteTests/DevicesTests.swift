@@ -20,42 +20,112 @@ import Testing
         #expect(PersonLink.note(for: .init(status: "same", screen: 2))?.contains("2 parts of the screen") == true)
     }
 
-    @Test func buttonsBesideTheConversationGoInThePanelsTopBar() {
-        let history = Component(key: "history_list", type: "list", parent: "p", source: "chat.history")
-        let export = Component(key: "export_button", type: "button", parent: "p", icon: "square.and.arrow.up", action: .init(kind: "exportChat"))
+    @Test func aConversationOnItsOwnGetsTheWholePanel() {
+        let sources = ["chat": SourceInfo(title: "Conversation", empty: "", look: "messages"), "memories": SourceInfo(title: "Memories", empty: "", look: "rows")]
+        let chat = Component(key: "history_list", type: "list", parent: "p", source: "chat")
+        let memories = Component(key: "memory_list", type: "list", parent: "p", source: "memories")
         let note = Component(key: "note", type: "text", parent: "p", text: "Hello")
-        let memories = Component(key: "memory_list", type: "list", parent: "p", source: "memories.all")
-        #expect(PanelView.barButtons(among: [history]) == [])
-        #expect(PanelView.barButtons(among: [history, export]) == [export])
-        #expect(PanelView.barButtons(among: [history, export, note]) == nil, "anything else and it is an ordinary list of sections")
-        #expect(PanelView.barButtons(among: [memories, export]) == nil)
-        #expect(PanelView.barButtons(among: [export]) == nil)
+        #expect(PanelView.standaloneList(in: [chat], sources: sources) == chat)
+        #expect(PanelView.standaloneList(in: [chat, note], sources: sources) == nil, "beside anything else it is one section of a list")
+        #expect(PanelView.standaloneList(in: [memories], sources: sources) == nil)
+        var asRows = chat
+        asRows.look = "rows"
+        #expect(PanelView.standaloneList(in: [asRows], sources: sources) == nil, "the look decides, not the source")
     }
 
-    @Test func anExportReadsAsATranscript() {
+    @Test func aSharedConversationReadsAsATranscript() {
         let zone = TimeZone(identifier: "America/Chicago")!
-        let messages = [
-            HistoryMessage(id: "1", role: "user", text: "What's this?", at: 1_794_800_000_000, model: nil, images: ["https://example.com/a.jpg"]),
-            HistoryMessage(id: "2", role: "assistant", text: "A heron.", at: 1_794_800_005_000, model: "claude-opus-5-5", images: nil),
+        let rows = [
+            SourceRow(id: "1", fields: ["speaker": .text("You"), "text": .text("What's this?"), "at": .date(Date(timeIntervalSince1970: 1_794_800_000)), "images": .pictures(["https://example.com/a.jpg"])]),
+            SourceRow(id: "2", fields: ["speaker": .text("Pip · Claude Opus 5.5"), "text": .text("A heron."), "at": .date(Date(timeIntervalSince1970: 1_794_800_005))]),
         ]
-        let text = ChatExport.text(
-            messages,
-            name: "Pip",
-            exported: Date(timeIntervalSince1970: 1_794_800_100),
-            zone: zone,
-            locale: Locale(identifier: "en_US")
-        ) { $0.isFromPerson ? "You" : "Pip · Claude Opus 5.5" }
+        let text = ShareExport.text(
+            rows, title: "Conversation with Pip", look: "messages", row: nil,
+            exported: Date(timeIntervalSince1970: 1_794_800_100), zone: zone, locale: Locale(identifier: "en_US")
+        )
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         #expect(lines[0] == "Conversation with Pip")
         #expect(lines[1].hasSuffix("· 2 messages"))
-        #expect(lines[2] == "")
         #expect(lines[3].hasPrefix("You · Nov 15, 2026"))
         #expect(lines[4] == "What's this?")
         #expect(lines[5] == "(1 picture)")
         #expect(lines[7].hasPrefix("Pip · Claude Opus 5.5 · "))
-        #expect(lines[8] == "A heron.")
         #expect(!text.contains("example.com"), "picture addresses expire and are left out")
-        #expect(ChatExport.fileName(Date(timeIntervalSince1970: 1_794_800_100), zone: zone) == "Mote conversation 2026-11-15.txt")
+        #expect(ShareExport.fileName("conversation", Date(timeIntervalSince1970: 1_794_800_100), zone: zone) == "Mote conversation 2026-11-15.txt")
+    }
+
+    @Test func anyOtherListSharesARowALine() {
+        let rows = [
+            SourceRow(id: "r1", fields: ["title": .text("Floss"), "list": .text("Home")]),
+            SourceRow(id: "r2", fields: ["title": .text("Call Sam"), "list": .text("Work")]),
+        ]
+        let text = ShareExport.text(rows, title: "Reminders", look: "rows", row: .init(title: "{title}", subtitle: "{list}"))
+        #expect(text.contains("• Floss · Home"))
+        #expect(text.contains("• Call Sam · Work"))
+        #expect(text.contains("2 items"))
+    }
+}
+
+@Suite struct TemplateTests {
+    private let zone = TimeZone(identifier: "America/Chicago")!
+    private let locale = Locale(identifier: "en_US")
+    private var event: SourceRow {
+        SourceRow(id: "e", fields: [
+            "title": .text("Dentist"),
+            "start": .date(Date(timeIntervalSince1970: 1_794_844_800)), // 10:00 AM in Chicago
+            "end": .date(Date(timeIntervalSince1970: 1_794_848_400)),
+            "allDay": .bool(false),
+        ])
+    }
+
+    @Test func fieldsAndFormatsAreFilledIn() {
+        #expect(Template.render("{title}", event) == "Dentist")
+        // iOS puts a narrow no-break space before AM.
+        let range = Template.render("{start|time} – {end|time}", event, locale: locale, zone: zone)?.replacingOccurrences(of: "\u{202F}", with: " ")
+        #expect(range == "10:00 AM – 11:00 AM")
+        #expect(Template.render("plain words", event) == "plain words")
+    }
+
+    @Test func emptyFieldsLeaveNoTraces() {
+        #expect(Template.render("{location}", event) == nil, "nothing to show, so no line at all")
+        #expect(Template.render("{title} at {location}", event) == "Dentist")
+        var allDay = event
+        allDay.fields["allDay"] = .bool(true)
+        #expect(Template.render("{start|time} – {end|time}", allDay) == "All day")
+    }
+
+    @Test func aCountdownIsDrawnLive() {
+        #expect(Template.countdown("{firesAt|countdown}") == "firesAt")
+        #expect(Template.countdown("rings {firesAt|countdown}") == nil)
+    }
+
+    @Test func anActionTakesTheRowsValues() {
+        let action = Component.Action(kind: "run", command: "memory.forget", args: ["id": "{id}"])
+        let row = SourceRow(id: "m1", fields: ["id": .text("m1")])
+        #expect(Template.fill(action, row).args == ["id": "m1"])
+        let pick = Component.Action(kind: "set", key: "model", value: .string("{value}"))
+        #expect(Template.fill(pick, SourceRow(id: "x", fields: ["value": .text("xai:grok")])).value == .string("xai:grok"))
+    }
+
+    @MainActor @Test func aRowValueTakesTheSettingsKind() {
+        let pages = Setting(key: "pages", label: "Pages", kind: "number", value: .number(1))
+        #expect(CanvasActions.value(.string("40"), for: pages) == .number(40))
+        let quiet = Setting(key: "q", label: "Q", kind: "toggle", value: .bool(false))
+        #expect(CanvasActions.value(.string("true"), for: quiet) == .bool(true))
+    }
+
+    @Test func datesKeepTheirOffset() {
+        let date = Date(timeIntervalSince1970: 1_794_844_800)
+        let text = SettingControl.text(from: date, zone: zone)
+        #expect(text == "2026-11-16T10:00:00-06:00")
+        #expect(SettingControl.date(from: .string(text)) == date)
+    }
+
+    @MainActor @Test func theServerIsToldEverythingThisBuildCanDraw() {
+        let can = Vocabulary.capability
+        #expect(can["parts"]?.contains("slider") == true)
+        #expect(can["sources"]?.contains("memories") == true)
+        #expect(can["commands"]?.contains("photo.send") == true)
     }
 }
 

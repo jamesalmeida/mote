@@ -55,3 +55,15 @@ describe("asking Jev", () => {
     }
   });
 });
+
+describe("comparing the two routing modes", () => {
+  test("each mode's turns are summed up in medians", async () => {
+    const { summary } = await import("./route");
+    const figures = summary([
+      { inputTokens: 9_000, outputTokens: 40, firstTextMs: 900, totalMs: 1_500 },
+      { inputTokens: 3_000, outputTokens: 60, firstTextMs: 700, totalMs: 1_100, started: ["canvas"], loaded: [] },
+      { inputTokens: 4_000, outputTokens: 50, firstTextMs: 800, totalMs: 2_000, started: ["web", "memory"], loaded: ["calendar"] },
+    ]);
+    expect(figures).toMatchObject({ turns: 3, inputTokensMedian: 4_000, firstTextMsMedian: 800, groupsStartedPerTurn: 1.5, turnsThatLoadedMore: 1 });
+  });
+});

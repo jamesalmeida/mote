@@ -79,7 +79,7 @@ export const forInstall = internalQuery({
   handler: async (ctx, args): Promise<Memory[]> => all(ctx, args.installId),
 });
 
-/** The same list for a `memories.all` list in the app, as a JSON string (see `canvas.get`). */
+/** The same list for a list of the `memories` source in the app, as a JSON string (see `canvas.get`). */
 export const list = query({
   args: { installToken: v.string() },
   handler: async (ctx, { installToken }): Promise<string> => {
@@ -129,7 +129,7 @@ export const remove = internalMutation({
   handler: async (ctx, { installId, id }): Promise<Forgotten> => forget(ctx, installId, id),
 });
 
-/** The person swiped a memory away in a `memories.all` list. */
+/** The person swiped a memory away in a list of the `memories` source (the `memory.forget` command). */
 export const forgetFromApp = mutation({
   args: { installToken: v.string(), id: v.string() },
   handler: async (ctx, { installToken, id }): Promise<null> => {

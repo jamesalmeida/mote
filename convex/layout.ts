@@ -2,172 +2,235 @@ import type { Infer } from "convex/values";
 import { v } from "convex/values";
 import { componentFields } from "./schema";
 import { coerceValue, type SettingView } from "./settings";
+import {
+  ACTION_KINDS,
+  COMMANDS,
+  EVERYTHING,
+  FORMATS,
+  LIST_LOOKS,
+  MAX_DEPTH,
+  PARTS,
+  SLOTS,
+  SOURCES,
+  TOOLBAR_PARTS,
+  commandSpec,
+  partSpec,
+  sourceSpec,
+  type ActionShape,
+  type Capability,
+  type CommandName,
+  type FieldType,
+  type ListLook,
+  type PartName,
+  type SourceName,
+} from "./vocabulary";
 
 /**
  * The rules of the component vocabulary, kept free of database access so they
- * can be tested directly. The model proposes a component; `buildComponent`
- * either returns the exact row to store or a sentence explaining what is
- * wrong, which goes back to the model so it can fix its request.
+ * can be tested directly. What each part may hold comes from the registry in
+ * `vocabulary.ts`. The model proposes a component; `buildComponent` either
+ * returns the exact row to store or a sentence explaining what is wrong,
+ * which goes back to the model so it can fix its request.
  */
 
 const componentObject = v.object(componentFields);
 export type Component = Infer<typeof componentObject>;
-
-export const SLOTS = [
-  "topLeading",
-  "top",
-  "topTrailing",
-  "leading",
-  "trailing",
-  "bottomLeading",
-  "bottom",
-  "bottomTrailing",
-] as const;
-export const TYPES = ["button", "panel", "list", "text", "textInput", "setting"] as const;
-export const SOURCES = [
-  "chat.history",
-  "settings.all",
-  "models.available",
-  "calendar.today",
-  "calendar.upcoming",
-  "reminders.open",
-  "alarms.all",
-  "memories.all",
-] as const;
-/** How a panel appears: up from the bottom, or in from the left or right edge like a menu. */
-export const PANEL_STYLES = ["sheet", "drawerLeading", "drawerTrailing"] as const;
-export const ACTION_KINDS = [
-  "openPanel",
-  "closePanel",
-  "sendMessage",
-  "sendImage",
-  "setSetting",
-  "startListening",
-  "shareScreen",
-  "exportChat",
-] as const;
+export type Action = NonNullable<Component["action"]>;
 
 export const MAX_COMPONENTS = 40;
+const MAX_ITEMS = 12;
+const MAX_SWIPES = 3;
 const KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 const ICON_PATTERN = /^[a-z0-9]+(\.[a-z0-9]+)*$/;
+const REFERENCE = /\{([a-zA-Z][a-zA-Z0-9]*)(?:\|([a-z]+))?\}/g;
 
 /** What a tool call supplies: everything optional and loosely typed, because models send "" and omit freely. */
+export type ActionInput = {
+  kind?: string;
+  panel?: string;
+  text?: string;
+  key?: string;
+  value?: string | boolean | number;
+  source?: string;
+  command?: string;
+  args?: Record<string, string | undefined>;
+  confirm?: string;
+};
+
 export type ComponentInput = {
   key: string;
   type: string;
   slot?: string;
   parent?: string;
+  placement?: string;
   order?: number;
   label?: string;
   icon?: string;
   text?: string;
-  source?: string;
-  style?: string;
-  settingKey?: string;
+  footer?: string;
+  look?: string;
+  url?: string;
+  bind?: string;
+  value?: number;
   attach?: boolean;
-  action?: { kind: string; panel?: string; text?: string; key?: string; value?: string | boolean; from?: string };
+  action?: ActionInput;
+  items?: { label?: string; icon?: string; action?: ActionInput }[];
+  source?: string;
+  row?: { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string };
+  tap?: ActionInput;
+  swipe?: { label?: string; icon?: string; destructive?: boolean; action?: ActionInput }[];
 };
 
+type Outcome<T> = { ok: true; value: T } | { ok: false; error: string };
 type Built = { ok: true; component: Component } | { ok: false; error: string };
 
+const fail = (error: string) => ({ ok: false as const, error });
+
 const clean = (value: string | undefined, max: number): string | undefined => {
-  const trimmed = value?.trim();
+  const trimmed = typeof value === "string" ? value.trim() : undefined;
   return trimmed ? trimmed.slice(0, max) : undefined;
 };
 
 const oneOf = <T extends string>(allowed: readonly T[], value: string | undefined): T | undefined =>
   allowed.find((candidate) => candidate === value);
 
-export function buildComponent(input: ComponentInput, existing: Component[], settings: SettingView[]): Built {
+const isPart = (name: string): name is PartName => name in PARTS;
+const isSource = (name: string): name is SourceName => name in SOURCES;
+const isCommand = (name: string): name is CommandName => name in COMMANDS;
+
+const needsUpdate = (what: string) =>
+  `The app on their device can't draw ${what} yet; it needs an app update. Say so rather than building something else.`;
+
+/** What the rules need to know besides the proposal itself. */
+export type Context = { existing: Component[]; settings: SettingView[]; can?: Capability };
+
+export function buildComponent(input: ComponentInput, existing: Component[], settings: SettingView[], can: Capability = EVERYTHING): Built {
+  const context: Context = { existing, settings, can };
   const key = input.key?.trim() ?? "";
   if (!KEY_PATTERN.test(key)) {
-    return { ok: false, error: "key must start with a lowercase letter and use only lowercase letters, digits and underscores (40 at most)." };
+    return fail("key must start with a lowercase letter and use only lowercase letters, digits and underscores (40 at most).");
   }
-  const type = oneOf(TYPES, input.type);
-  if (!type) return { ok: false, error: `type must be one of: ${TYPES.join(", ")}.` };
+  const type = input.type?.trim() ?? "";
+  if (!isPart(type)) return fail(`type must be one of: ${Object.keys(PARTS).join(", ")}.`);
+  if (!can.parts.includes(type)) return fail(needsUpdate(`a ${type}`));
+  const spec = partSpec(type);
 
   const previous = existing.find((c) => c.key === key);
   if (previous && previous.type !== type) {
-    return { ok: false, error: `"${key}" already exists as a ${previous.type}. Remove it first, or pick a different key.` };
+    return fail(`"${key}" already exists as a ${previous.type}. Remove it first, or pick a different key.`);
   }
   if (!previous && existing.length >= MAX_COMPONENTS) {
-    return { ok: false, error: `The screen already holds ${MAX_COMPONENTS} components; remove something first.` };
+    return fail(`The screen already holds ${MAX_COMPONENTS} components; remove something first.`);
   }
 
+  const placed = place(type, key, input, existing);
+  if (!placed.ok) return placed;
+  const { slot, parent, placement } = placed.value;
+  const component: Component = { key, type, slot, parent, placement, order: 0 };
+
+  const uses = (field: (typeof spec.fields)[number]) => (spec.fields as readonly string[]).includes(field);
   const label = clean(input.label, 60);
   const text = clean(input.text, 500);
-  const icon = clean(input.icon, 60);
-  if (icon && !ICON_PATTERN.test(icon)) {
-    return { ok: false, error: `"${icon}" is not an SF Symbol name (they look like "line.3.horizontal" or "gearshape").` };
+  if (uses("label")) component.label = label;
+
+  if (uses("icon")) {
+    const icon = clean(input.icon, 60);
+    if (icon && !ICON_PATTERN.test(icon)) return fail(`"${icon}" is not an SF Symbol name (they look like "line.3.horizontal" or "gearshape").`);
+    component.icon = icon;
   }
 
-  // Placement. Panels float above the canvas and are opened by a button.
-  let slot = oneOf(SLOTS, clean(input.slot, 40));
-  let parent = clean(input.parent, 40);
-  if (clean(input.slot, 40) && !slot) return { ok: false, error: `slot must be one of: ${SLOTS.join(", ")}.` };
-  if (type === "panel") {
-    slot = undefined;
-    parent = undefined;
-  } else {
-    if (slot && parent) return { ok: false, error: "Give either slot (on the canvas) or parent (inside a panel), not both." };
-    if (!slot && !parent && type === "textInput") slot = "bottom";
-    if (!slot && !parent) {
-      return { ok: false, error: `Say where "${key}" goes: a slot on the canvas, or the parent panel it sits inside.` };
-    }
-    if (parent) {
-      const panel = existing.find((c) => c.key === parent);
-      if (!panel || panel.type !== "panel") {
-        return { ok: false, error: `There is no panel called "${parent}". Create the panel first, then put things in it.` };
-      }
-    }
-    if (type === "list" && !parent) return { ok: false, error: "A list lives inside a panel. Create a panel and set it as the list's parent." };
+  if (uses("look")) {
+    const looks = spec.looks ?? [];
+    const wanted = clean(input.look, 40);
+    const look = oneOf(looks, wanted);
+    if (wanted && !look) return fail(`A ${type}'s look is one of: ${looks.join(", ")}.`);
+    // Left out, it stays as it was: retitling a drawer shouldn't turn it into a sheet.
+    const chosen = look ?? (wanted === undefined ? previous?.look : undefined);
+    component.look = chosen === looks[0] && type !== "list" ? undefined : chosen;
   }
-
-  const component: Component = { key, type, slot, parent, order: 0, label, icon };
 
   switch (type) {
-    case "button": {
-      if (!label && !icon) return { ok: false, error: "A button needs an icon, a label, or both." };
-      const action = buildAction(input.action, existing, settings);
-      if (!action.ok) return action;
-      component.action = action.action;
+    case "panel":
+      if (!text && !label) return fail("A panel needs a title; put it in text.");
+      component.text = text ?? label;
+      break;
+    case "section":
+      component.text = text ?? label;
+      component.footer = clean(input.footer, 300);
+      break;
+    case "text":
+      if (!text) return fail("A text needs its words in text.");
+      component.text = text;
+      break;
+    case "image": {
+      const url = clean(input.url, 500);
+      if (url && !/^https:\/\/\S+$/.test(url)) return fail("An image's url must be an https address.");
+      if (!url && !component.icon) return fail("An image needs an icon (an SF Symbol name) or a url.");
+      component.url = url;
       break;
     }
-    case "panel": {
-      if (!text && !label) return { ok: false, error: "A panel needs a title; put it in text." };
-      component.text = text ?? label;
-      component.label = undefined;
-      const wanted = clean(input.style, 40);
-      const style = oneOf(PANEL_STYLES, wanted);
-      if (wanted && !style) return { ok: false, error: `style must be one of: ${PANEL_STYLES.join(", ")}.` };
-      // Changing a panel's title shouldn't quietly turn a drawer back into a sheet.
-      const chosen = style ?? previous?.style;
-      component.style = chosen === "sheet" ? undefined : chosen;
+    case "progress": {
+      if (typeof input.value === "number" && Number.isFinite(input.value)) {
+        component.value = Math.min(100, Math.max(0, input.value));
+      } else {
+        const bound = bindTo(input.bind, "number", settings, "A progress part needs a value from 0 to 100, or bind naming a number setting");
+        if (!bound.ok) return bound;
+        component.bind = bound.value;
+      }
+      break;
+    }
+    case "button": {
+      if (!label && !component.icon) return fail("A button needs an icon, a label, or both.");
+      const action = buildAction(input.action, context);
+      if (!action.ok) return fail(`A button needs an action. ${action.error}`);
+      component.action = action.value;
+      break;
+    }
+    case "menu": {
+      if (!label && !component.icon) return fail("A menu needs an icon, a label, or both.");
+      const given = Array.isArray(input.items) ? input.items : [];
+      if (given.length === 0) return fail("A menu needs items: each a label and an action.");
+      if (given.length > MAX_ITEMS) return fail(`A menu holds at most ${MAX_ITEMS} items.`);
+      const items: NonNullable<Component["items"]> = [];
+      for (const item of given) {
+        const itemLabel = clean(item.label, 60);
+        if (!itemLabel) return fail("Every menu item needs a label.");
+        const icon = clean(item.icon, 60);
+        if (icon && !ICON_PATTERN.test(icon)) return fail(`"${icon}" is not an SF Symbol name.`);
+        const action = buildAction(item.action, context);
+        if (!action.ok) return fail(`Menu item "${itemLabel}": ${action.error}`);
+        items.push(stripUndefined({ label: itemLabel, icon, action: action.value }));
+      }
+      component.items = items;
+      break;
+    }
+    case "toggle":
+    case "picker":
+    case "slider":
+    case "stepper":
+    case "textField":
+    case "datePicker": {
+      const kind = (spec as { binds: Parameters<typeof bindTo>[1] }).binds;
+      const bound = bindTo(input.bind, kind, settings, `A ${type} needs bind: the key of a ${kind} setting`);
+      if (!bound.ok) return bound;
+      component.bind = bound.value;
       break;
     }
     case "list": {
-      const source = oneOf(SOURCES, clean(input.source, 40));
-      if (!source) return { ok: false, error: `A list needs a source. One of: ${SOURCES.join(", ")}.` };
-      component.source = source;
+      const built = buildList(input, previous, context, component.look);
+      if (!built.ok) return built;
+      Object.assign(component, built.value);
       break;
     }
-    case "text":
-      if (!text) return { ok: false, error: "A text component needs its words in text." };
-      component.text = text;
-      break;
-    case "textInput":
+    case "composer":
       component.text = text;
       // Left out, it stays as it was: retitling a field shouldn't take its photo button away.
       component.attach = (input.attach ?? previous?.attach) === true ? true : undefined;
       break;
-    case "setting": {
-      const settingKey = clean(input.settingKey, 40);
-      if (!settingKey || !settings.some((s) => s.key === settingKey)) {
-        return { ok: false, error: `settingKey must name an existing setting: ${settings.map((s) => s.key).join(", ")}.` };
-      }
-      component.settingKey = settingKey;
+    case "stack":
+    case "divider":
+    case "spacer":
       break;
-    }
   }
 
   const siblings = existing.filter((c) => c.key !== key && c.slot === slot && c.parent === parent && c.type !== "panel");
@@ -181,47 +244,221 @@ export function buildComponent(input: ComponentInput, existing: Component[], set
   return { ok: true, component: stripUndefined(component) };
 }
 
-function buildAction(
-  input: ComponentInput["action"],
+/** Where a part goes: a slot, a container, or (a panel) floating. */
+function place(
+  type: PartName,
+  key: string,
+  input: ComponentInput,
   existing: Component[],
-  settings: SettingView[],
-): { ok: true; action: NonNullable<Component["action"]> } | { ok: false; error: string } {
-  const kind = oneOf(ACTION_KINDS, input?.kind);
-  if (!input || !kind) {
-    return { ok: false, error: `A button needs an action. action.kind is one of: ${ACTION_KINDS.join(", ")}.` };
+): Outcome<{ slot?: Component["slot"]; parent?: string; placement?: "toolbar" }> {
+  const spec = partSpec(type);
+  if (spec.where === "floating") return { ok: true, value: {} };
+
+  const wantedSlot = clean(input.slot, 40);
+  let slot = oneOf(SLOTS, wantedSlot);
+  if (wantedSlot && !slot) return fail(`slot must be one of: ${SLOTS.join(", ")}.`);
+  const parent = clean(input.parent, 40);
+  if (slot && parent) return fail("Give either slot (on the canvas) or parent (the container it sits in), not both.");
+  if (!slot && !parent && type === "composer") slot = "bottom";
+  const allowedIn = spec.where.in as readonly string[];
+  if (!slot && !parent) {
+    return fail(`Say where "${key}" goes: ${spec.where.slot ? "a slot on the canvas, or " : ""}the ${allowedIn.join(" or ")} it sits inside.`);
   }
-  switch (kind) {
-    case "openPanel": {
-      const panel = clean(input.panel, 40);
-      const target = existing.find((c) => c.key === panel);
-      if (!target || target.type !== "panel") {
-        return { ok: false, error: `openPanel needs action.panel to be an existing panel's key. Create the panel first.` };
+  if (slot && !spec.where.slot) return fail(`A ${type} can't sit on the canvas; it goes inside a ${allowedIn.join(" or ")}.`);
+
+  let placement: "toolbar" | undefined;
+  if (parent) {
+    const container = existing.find((c) => c.key === parent);
+    if (!container || !partSpec(container.type).container) {
+      return fail(`There is no container called "${parent}". Create the panel, section or stack first, then put things in it.`);
+    }
+    if (!allowedIn.includes(container.type)) return fail(`A ${type} goes inside a ${allowedIn.join(" or ")}, not a ${container.type}.`);
+    if (parent === key || ancestors(parent, existing).includes(key)) return fail(`"${key}" can't sit inside itself.`);
+    if (depthOf(parent, existing) + 1 > MAX_DEPTH) return fail(`That nests too deep; parts nest at most ${MAX_DEPTH} levels, counting the panel.`);
+    if (clean(input.placement, 20) === "toolbar") {
+      if (container.type !== "panel" || !TOOLBAR_PARTS.includes(type)) {
+        return fail("Only a button or menu sitting directly in a panel can have placement toolbar.");
       }
-      return { ok: true, action: { kind, panel: target.key } };
+      placement = "toolbar";
     }
-    case "sendMessage": {
-      const text = clean(input.text, 500);
-      if (!text) return { ok: false, error: "sendMessage needs action.text: what the button says to Mote when tapped." };
-      return { ok: true, action: { kind, text } };
+  }
+  return { ok: true, value: { slot, parent, placement } };
+}
+
+/** The keys of the containers `key` sits inside, nearest first. */
+function ancestors(key: string, existing: Component[]): string[] {
+  const chain: string[] = [];
+  let current = existing.find((c) => c.key === key);
+  while (current?.parent && chain.length <= MAX_DEPTH + 1) {
+    chain.push(current.parent);
+    current = existing.find((c) => c.key === current!.parent);
+  }
+  return chain;
+}
+
+/** How deep `key` sits: a panel or something in a slot is 1. */
+function depthOf(key: string, existing: Component[]): number {
+  return ancestors(key, existing).length + 1;
+}
+
+function bindTo(raw: string | undefined, kind: SettingView["kind"], settings: SettingView[], need: string): Outcome<string> {
+  const key = clean(raw, 40);
+  const fitting = settings.filter((s) => s.kind === kind);
+  const choices = fitting.length ? ` Settings of that kind: ${fitting.map((s) => s.key).join(", ")}.` : ` There are none yet; add one with add_setting first.`;
+  if (!key) return fail(`${need}.${choices}`);
+  const setting = settings.find((s) => s.key === key);
+  if (!setting) return fail(`There is no setting called "${key}".${choices}`);
+  if (setting.kind !== kind) return fail(`"${key}" is a ${setting.kind} setting; this needs a ${kind} one.${choices}`);
+  return { ok: true, value: setting.key };
+}
+
+function buildList(
+  input: ComponentInput,
+  previous: Component | undefined,
+  context: Context,
+  chosenLook: string | undefined,
+): Outcome<Partial<Component>> {
+  const can = context.can ?? EVERYTHING;
+  const name = clean(input.source, 40) ?? previous?.source;
+  if (!name || !isSource(name)) return fail(`A list needs a source. One of: ${can.sources.join(", ")}.`);
+  if (!can.sources.includes(name)) return fail(needsUpdate(`the ${name} list`));
+  const source = sourceSpec(name);
+  const fields = source.fields;
+
+  const look = oneOf(Object.keys(LIST_LOOKS) as ListLook[], chosenLook);
+  if (look) {
+    const missing = LIST_LOOKS[look].needs.filter((field) => !(field in fields));
+    if (missing.length) return fail(`The ${look} look needs ${missing.join(" and ")}, which ${name} doesn't have.`);
+  }
+
+  const out: Partial<Component> = { source: name, look: look && look !== source.look ? look : undefined };
+
+  if (input.row && typeof input.row === "object") {
+    const row: NonNullable<Component["row"]> = {};
+    for (const part of ["icon", "title", "subtitle", "detail", "checked"] as const) {
+      const value = clean(input.row[part], 200);
+      if (!value) continue;
+      const checked = checkTemplate(value, fields, `row.${part}`);
+      if (!checked.ok) return checked;
+      row[part] = value;
     }
-    case "sendImage": {
-      const text = clean(input.text, 500);
-      const from = oneOf(["camera", "library"] as const, clean(input.from, 20));
-      return { ok: true, action: { kind, ...(text ? { text } : {}), ...(from ? { from } : {}) } };
+    if (Object.keys(row).length) {
+      if (!row.title) return fail("A row template needs a title, like {title}.");
+      out.row = row;
     }
-    case "setSetting": {
-      const setting = settings.find((s) => s.key === clean(input.key, 40));
-      if (!setting) return { ok: false, error: `setSetting needs action.key to be an existing setting: ${settings.map((s) => s.key).join(", ")}.` };
-      if (input.value === undefined) return { ok: false, error: "setSetting needs action.value." };
+  }
+  if (input.tap) {
+    const tap = buildAction(input.tap, context, fields);
+    if (!tap.ok) return fail(`tap: ${tap.error}`);
+    out.tap = tap.value;
+  }
+  if (Array.isArray(input.swipe) && input.swipe.length) {
+    if (input.swipe.length > MAX_SWIPES) return fail(`A row has at most ${MAX_SWIPES} swipe actions.`);
+    const swipe: NonNullable<Component["swipe"]> = [];
+    for (const item of input.swipe) {
+      const label = clean(item.label, 30);
+      if (!label) return fail("Every swipe action needs a label.");
+      const icon = clean(item.icon, 60);
+      if (icon && !ICON_PATTERN.test(icon)) return fail(`"${icon}" is not an SF Symbol name.`);
+      const action = buildAction(item.action, context, fields);
+      if (!action.ok) return fail(`Swipe "${label}": ${action.error}`);
+      swipe.push(stripUndefined({ label, icon, destructive: item.destructive === true ? true : undefined, action: action.value }));
+    }
+    out.swipe = swipe;
+  }
+  return { ok: true, value: out };
+}
+
+/** `{field}` and `{field|format}` must name the source's fields and known formats. Pure. */
+export function checkTemplate(text: string, fields: Record<string, FieldType> | undefined, where: string): Outcome<string> {
+  for (const [, field, format] of text.matchAll(REFERENCE)) {
+    if (!fields) return fail(`${where} uses {${field}}, but only a list's rows have fields to refer to.`);
+    if (!(field in fields)) return fail(`${where} uses {${field}}, which isn't a field. Fields: ${Object.keys(fields).join(", ")}.`);
+    if (format && !(format in FORMATS)) return fail(`${where} uses the format ${format}. Formats: ${Object.keys(FORMATS).join(", ")}.`);
+  }
+  return { ok: true, value: text };
+}
+
+const hasReference = (text: string) => new RegExp(REFERENCE.source).test(text);
+
+export function buildAction(input: ActionInput | undefined, context: Context, fields?: Record<string, FieldType>): Outcome<Action> {
+  const can = context.can ?? EVERYTHING;
+  const kind = oneOf(ACTION_KINDS, input?.kind?.trim());
+  if (!input || !kind) return fail(`action.kind is one of: ${ACTION_KINDS.join(", ")}.`);
+  const template = (value: string | undefined, max: number, where: string): Outcome<string | undefined> => {
+    const text = clean(value, max);
+    if (!text) return { ok: true, value: undefined };
+    const checked = checkTemplate(text, fields, where);
+    return checked.ok ? { ok: true, value: text } : checked;
+  };
+  const confirm = clean(input.confirm, 160);
+  const done = (action: Action): Outcome<Action> => ({ ok: true, value: stripUndefined({ ...action, confirm }) });
+
+  switch (kind) {
+    case "open": {
+      const panel = clean(input.panel, 40);
+      const target = context.existing.find((c) => c.key === panel);
+      if (!target || target.type !== "panel") return fail("open needs action.panel to be an existing panel's key. Create the panel first.");
+      return done({ kind, panel: target.key });
+    }
+    case "close":
+      return done({ kind });
+    case "say": {
+      const text = template(input.text, 500, "action.text");
+      if (!text.ok) return text;
+      if (!text.value) return fail("say needs action.text: what it says to you when tapped.");
+      return done({ kind, text: text.value });
+    }
+    case "set": {
+      const setting = context.settings.find((s) => s.key === clean(input.key, 40));
+      if (!setting) return fail(`set needs action.key to be an existing setting: ${context.settings.map((s) => s.key).join(", ")}.`);
+      if (input.value === undefined || input.value === "") return fail("set needs action.value.");
+      if (typeof input.value === "string" && hasReference(input.value)) {
+        const checked = checkTemplate(input.value, fields, "action.value");
+        if (!checked.ok) return checked;
+        return done({ kind, key: setting.key, value: input.value });
+      }
       const coerced = coerceValue(setting, input.value);
       if (!coerced.ok) return coerced;
-      return { ok: true, action: { kind, key: setting.key, value: coerced.value } };
+      return done({ kind, key: setting.key, value: coerced.value });
     }
-    case "closePanel":
-    case "startListening":
-    case "shareScreen":
-    case "exportChat":
-      return { ok: true, action: { kind } };
+    case "share": {
+      const source = clean(input.source, 40);
+      if (source) {
+        if (!isSource(source)) return fail(`share's source is one of: ${can.sources.join(", ")}.`);
+        if (!can.sources.includes(source)) return fail(needsUpdate(`the ${source} list`));
+        return done({ kind, source });
+      }
+      const text = template(input.text, 2_000, "action.text");
+      if (!text.ok) return text;
+      if (!text.value) return fail("share needs action.source (a list's source) or action.text.");
+      return done({ kind, text: text.value });
+    }
+    case "run": {
+      const command = clean(input.command, 40);
+      if (!command || !isCommand(command)) return fail(`run needs action.command, one of: ${can.commands.join(", ")}.`);
+      if (!can.commands.includes(command)) return fail(needsUpdate(`the ${command} command`));
+      const spec = commandSpec(command);
+      const given = input.args && typeof input.args === "object" ? input.args : {};
+      const args: Record<string, string> = {};
+      for (const [name, raw] of Object.entries(given)) {
+        const value = clean(raw, 500);
+        if (!value) continue;
+        const about = spec.args[name];
+        if (!about) {
+          const known = Object.keys(spec.args);
+          return fail(`${command} takes ${known.length ? `only ${known.join(", ")}` : "no args"}; "${name}" isn't one.`);
+        }
+        const checked = checkTemplate(value, fields, `args.${name}`);
+        if (!checked.ok) return checked;
+        if (about.oneOf && !hasReference(value) && !about.oneOf.includes(value)) return fail(`${command}'s ${name} is ${about.oneOf.join(" or ")}.`);
+        args[name] = value;
+      }
+      for (const [name, about] of Object.entries(spec.args)) {
+        if (about.required && !args[name]) return fail(`${command} needs args.${name}: ${about.doc}.`);
+      }
+      return done({ kind, command, args: Object.keys(args).length ? args : undefined });
+    }
   }
 }
 
@@ -229,22 +466,51 @@ function stripUndefined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
 
-/** Everything that goes when `key` is removed: the component and, for a panel, what's inside it. */
+/** Everything that goes when `key` is removed: the component and, for a container, everything inside it. */
 export function removalSet(key: string, existing: Component[]): string[] {
-  const target = existing.find((c) => c.key === key);
-  if (!target) return [];
-  const inside = target.type === "panel" ? existing.filter((c) => c.parent === key).map((c) => c.key) : [];
-  return [key, ...inside];
+  if (!existing.some((c) => c.key === key)) return [];
+  const gone = [key];
+  for (let i = 0; i < gone.length; i++) {
+    for (const child of existing) if (child.parent === gone[i] && !gone.includes(child.key)) gone.push(child.key);
+  }
+  return gone;
 }
 
-/** Buttons that would be left pointing at a removed panel. */
+/** Every action a component holds: its own, its menu items', its rows'. */
+export function actionsOf(component: Component): ActionShape[] {
+  return [
+    ...(component.action ? [component.action] : []),
+    ...(component.items ?? []).map((item) => item.action),
+    ...(component.tap ? [component.tap] : []),
+    ...(component.swipe ?? []).map((item) => item.action),
+  ];
+}
+
+/** Parts that would be left with an action opening a removed panel. */
 export function danglingButtons(removed: string[], existing: Component[]): string[] {
   return existing
-    .filter((c) => !removed.includes(c.key) && c.action?.kind === "openPanel" && removed.includes(c.action.panel))
+    .filter((c) => !removed.includes(c.key) && actionsOf(c).some((a) => a.kind === "open" && a.panel && removed.includes(a.panel)))
     .map((c) => c.key);
 }
 
-/** Canvas order: by slot, then by `order`; children follow their panel. */
+/** Canvas order: by `order`, then key. */
 export function sortComponents<T extends Component>(components: T[]): T[] {
   return [...components].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
+}
+
+/**
+ * A component as the app draws it: a list's look, row, tap and swipe filled
+ * in from its source wherever the model left them out, so the app needs no
+ * copy of the defaults. Pure.
+ */
+export function resolved(component: Component): Component {
+  if (component.type !== "list" || !component.source || !isSource(component.source)) return component;
+  const source = sourceSpec(component.source);
+  return stripUndefined({
+    ...component,
+    look: component.look ?? source.look,
+    row: component.row ?? source.row,
+    tap: component.tap ?? source.tap,
+    swipe: component.swipe ?? (source.swipe as Component["swipe"]),
+  });
 }

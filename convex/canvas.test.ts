@@ -24,8 +24,8 @@ async function setup() {
 async function buildMenu(t: Awaited<ReturnType<typeof setup>>["t"], installId: any, batch: number) {
   for (const component of [
     { key: "history_panel", type: "panel", text: "Chat History" },
-    { key: "history_list", type: "list", parent: "history_panel", source: "chat.history" },
-    { key: "menu_button", type: "button", slot: "topLeading", icon: "line.3.horizontal", action: { kind: "openPanel", panel: "history_panel" } },
+    { key: "history_list", type: "list", parent: "history_panel", source: "chat" },
+    { key: "menu_button", type: "button", slot: "topLeading", icon: "line.3.horizontal", action: { kind: "open", panel: "history_panel" } },
   ]) {
     const result = await t.mutation(internal.canvas.setComponent, { installId, batch, component });
     expect(result.ok).toBe(true);
@@ -37,7 +37,7 @@ describe("canvas", () => {
     const t = convexTest(schema, modules);
     const canvas: CanvasState = JSON.parse(await t.query(api.canvas.get, { installToken: "n".repeat(64) }));
     expect(canvas.components).toEqual([]);
-    expect(canvas.settings.map((s) => s.key)).toEqual(["model", "appearance", "handsFree", "speakReplies", "voice", "statusText", "captions", "assistantName"]);
+    expect(canvas.settings.map((s) => s.key)).toEqual(["model", "appearance", "handsFree", "speakReplies", "voice", "statusText", "captions", "assistantName", "toolRouting"]);
     expect(canvas.settings.find((s) => s.key === "model")?.value).toBe("anthropic:claude-opus-5-5");
   });
 
@@ -73,20 +73,43 @@ describe("canvas", () => {
     const drawer = await t.mutation(internal.canvas.setComponent, {
       installId,
       batch: 2,
-      component: { key: "history_panel", type: "panel", text: "Chat History", style: "drawerLeading" },
+      component: { key: "history_panel", type: "panel", text: "Chat History", look: "drawerLeading" },
     });
-    expect(drawer).toMatchObject({ ok: true, component: { style: "drawerLeading" } });
+    expect(drawer).toMatchObject({ ok: true, component: { look: "drawerLeading" } });
 
     const stored = async () => (await t.query(internal.canvas.snapshot, { installId })).components.find((c) => c.key === "history_panel");
-    expect((await stored())?.style).toBe("drawerLeading");
+    expect((await stored())?.look).toBe("drawerLeading");
     await t.mutation(internal.canvas.undo, { installId });
-    expect((await stored())?.style).toBeUndefined();
+    expect((await stored())?.look).toBeUndefined();
+  });
+
+  test("the app gets each list with its source's look and rows filled in; the model sees what was stored", async () => {
+    const { t, installId, canvas } = await setup();
+    await buildMenu(t, installId, 1);
+    await t.mutation(internal.canvas.setComponent, { installId, batch: 2, component: { key: "memory_list", type: "list", parent: "history_panel", source: "memories" } });
+    const drawn = (await canvas()).components.find((c) => c.key === "memory_list");
+    expect(drawn).toMatchObject({ look: "rows", row: { title: "{text}" }, swipe: [{ label: "Forget" }] });
+    const stored = (await t.query(internal.canvas.snapshot, { installId })).components.find((c) => c.key === "memory_list");
+    expect(stored).toEqual({ key: "memory_list", type: "list", parent: "history_panel", order: 1, source: "memories" });
+  });
+
+  test("a part the app can't draw is refused, with a reason", async () => {
+    const { t, installId, keys } = await setup();
+    await t.mutation(internal.settings.addCustom, { installId, batch: 1, key: "pages", label: "Pages", kind: "number", max: 400 });
+    const refused = await t.mutation(internal.canvas.setComponent, {
+      installId,
+      batch: 2,
+      component: { key: "pages_slider", type: "slider", slot: "top", bind: "pages" },
+      can: { parts: ["button", "panel"], sources: [], commands: [] },
+    });
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining("app update") });
+    expect(await keys()).toEqual([]);
   });
 
   test("undo reverts a whole request, then the one before it", async () => {
     const { t, installId, keys } = await setup();
     await buildMenu(t, installId, 1);
-    await t.mutation(internal.canvas.setComponent, { installId, batch: 2, component: { key: "input", type: "textInput" } });
+    await t.mutation(internal.canvas.setComponent, { installId, batch: 2, component: { key: "input", type: "composer" } });
     expect(await keys()).toEqual(["history_list", "history_panel", "input", "menu_button"]);
 
     await t.mutation(internal.canvas.undo, { installId });
@@ -171,7 +194,7 @@ describe("settings", () => {
 
   test("one request that changes the screen and a setting undoes as one", async () => {
     const { t, installId, keys, value } = await setup();
-    await t.mutation(internal.canvas.setComponent, { installId, batch: 5, component: { key: "input", type: "textInput" } });
+    await t.mutation(internal.canvas.setComponent, { installId, batch: 5, component: { key: "input", type: "composer" } });
     await t.mutation(internal.settings.setValue, { installId, batch: 5, key: "speakReplies", value: false });
     await t.mutation(internal.canvas.undo, { installId });
     expect(await keys()).toEqual([]);
@@ -192,8 +215,22 @@ describe("settings", () => {
     ] });
 
     // A control for it can now go on screen, and removing the setting works.
-    expect(await t.mutation(internal.canvas.setComponent, { installId, batch: 3, component: { key: "tone_control", type: "setting", slot: "top", settingKey: "tone" } })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.canvas.setComponent, { installId, batch: 3, component: { key: "tone_control", type: "picker", slot: "top", bind: "tone" } })).toMatchObject({ ok: true });
     expect(await t.mutation(internal.settings.removeCustom, { installId, batch: 4, key: "tone" })).toEqual({ ok: true });
+  });
+
+  test("number and date settings keep to their kind and range", async () => {
+    const { t, installId, canvas, value } = await setup();
+    expect(await t.mutation(internal.settings.addCustom, { installId, batch: 1, key: "pages", label: "Pages", kind: "number", min: 0, max: 400 })).toMatchObject({
+      ok: true,
+      setting: { value: 0, min: 0, max: 400, step: 10 },
+    });
+    expect(await t.mutation(internal.settings.setValue, { installId, batch: 2, key: "pages", value: "120" })).toMatchObject({ ok: true });
+    expect(await value("pages")).toBe(120);
+    expect(await t.mutation(internal.settings.setValue, { installId, batch: 3, key: "pages", value: 500 })).toMatchObject({ ok: false });
+    expect(await t.mutation(internal.settings.addCustom, { installId, batch: 4, key: "trip", label: "Trip", kind: "date", value: "2026-12-01T09:00:00-06:00" })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.settings.setValue, { installId, batch: 5, key: "trip", value: "next tuesday-ish" })).toMatchObject({ ok: false });
+    expect((await canvas()).settings.find((s) => s.key === "pages")).toMatchObject({ kind: "number", min: 0, max: 400 });
   });
 
   test("changing a setting by touch needs an install and a valid value", async () => {

@@ -3,10 +3,15 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { nextBatch, undoLatest, writeComponent, type Undone } from "./changes";
 import { findInstall, ownerOf } from "./identity";
-import { buildComponent, danglingButtons, MAX_COMPONENTS, removalSet, sortComponents, type Component } from "./layout";
+import { buildComponent, danglingButtons, MAX_COMPONENTS, removalSet, resolved, sortComponents, type Component } from "./layout";
+import { capabilityFrom, sourcesForApp } from "./vocabulary";
 import { loadSettings, type SettingView } from "./settings";
 
-/** What the app draws: the person's components plus every setting's current value. */
+/**
+ * The person's components plus every setting's current value. The model is
+ * shown them as stored; the app gets them `resolved`, with each list's
+ * defaults filled in from its source.
+ */
 export type CanvasState = { components: Component[]; settings: SettingView[] };
 
 function toComponent(doc: Doc<"components">): Component {
@@ -37,7 +42,8 @@ export const get = query({
   args: { installToken: v.string() },
   handler: async (ctx, { installToken }): Promise<string> => {
     const install = await findInstall(ctx, installToken);
-    return JSON.stringify(await loadCanvas(ctx, install?._id ?? null));
+    const canvas = await loadCanvas(ctx, install?._id ?? null);
+    return JSON.stringify({ ...canvas, components: canvas.components.map(resolved), sources: sourcesForApp() });
   },
 });
 
@@ -52,41 +58,71 @@ const actionInput = v.object({
   panel: v.optional(v.string()),
   text: v.optional(v.string()),
   key: v.optional(v.string()),
-  value: v.optional(v.union(v.string(), v.boolean())),
-  from: v.optional(v.string()),
+  value: v.optional(v.union(v.string(), v.boolean(), v.number())),
+  source: v.optional(v.string()),
+  command: v.optional(v.string()),
+  args: v.optional(v.record(v.string(), v.string())),
+  confirm: v.optional(v.string()),
 });
+
+/** What a tool call may send: loose on purpose, since the rules explain what's wrong in words. */
+const componentInput = v.object({
+  key: v.string(),
+  type: v.string(),
+  slot: v.optional(v.string()),
+  parent: v.optional(v.string()),
+  placement: v.optional(v.string()),
+  order: v.optional(v.number()),
+  label: v.optional(v.string()),
+  icon: v.optional(v.string()),
+  text: v.optional(v.string()),
+  footer: v.optional(v.string()),
+  look: v.optional(v.string()),
+  url: v.optional(v.string()),
+  bind: v.optional(v.string()),
+  value: v.optional(v.number()),
+  attach: v.optional(v.boolean()),
+  action: v.optional(actionInput),
+  items: v.optional(v.array(v.object({ label: v.optional(v.string()), icon: v.optional(v.string()), action: v.optional(actionInput) }))),
+  source: v.optional(v.string()),
+  row: v.optional(
+    v.object({
+      icon: v.optional(v.string()),
+      title: v.optional(v.string()),
+      subtitle: v.optional(v.string()),
+      detail: v.optional(v.string()),
+      checked: v.optional(v.string()),
+    }),
+  ),
+  tap: v.optional(actionInput),
+  swipe: v.optional(
+    v.array(v.object({ label: v.optional(v.string()), icon: v.optional(v.string()), destructive: v.optional(v.boolean()), action: v.optional(actionInput) })),
+  ),
+});
+
+/** What the app on the person's device can draw; see `vocabulary.Capability`. */
+export const capabilityInput = v.optional(
+  v.object({ parts: v.array(v.string()), sources: v.array(v.string()), commands: v.array(v.string()) }),
+);
 
 /** Create a component, or replace the one with the same key. Explains rather than throws when the request is invalid. */
 export const setComponent = internalMutation({
-  args: {
-    installId: v.id("installs"),
-    batch: v.number(),
-    component: v.object({
-      key: v.string(),
-      type: v.string(),
-      slot: v.optional(v.string()),
-      parent: v.optional(v.string()),
-      order: v.optional(v.number()),
-      label: v.optional(v.string()),
-      icon: v.optional(v.string()),
-      text: v.optional(v.string()),
-      source: v.optional(v.string()),
-      style: v.optional(v.string()),
-      settingKey: v.optional(v.string()),
-      attach: v.optional(v.boolean()),
-      action: v.optional(actionInput),
-    }),
-  },
+  args: { installId: v.id("installs"), batch: v.number(), component: componentInput, can: capabilityInput },
   handler: async (ctx, args): Promise<{ ok: true; component: Component } | { ok: false; error: string }> => {
     const docs = await loadDocs(ctx, args.installId);
-    const built = buildComponent(args.component, docs.map(toComponent), await loadSettings(ctx, args.installId));
+    const built = buildComponent(
+      args.component,
+      docs.map(toComponent),
+      await loadSettings(ctx, args.installId),
+      capabilityFrom(args.can),
+    );
     if (!built.ok) return built;
     await writeComponent(ctx, args.installId, args.batch, built.component.key, built.component);
     return built;
   },
 });
 
-/** Remove a component; removing a panel removes what's inside it too. */
+/** Remove a component; removing a container removes what's inside it too. */
 export const removeComponent = internalMutation({
   args: { installId: v.id("installs"), batch: v.number(), key: v.string() },
   handler: async (

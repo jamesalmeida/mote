@@ -1,6 +1,6 @@
 # Mote Progress Tracker
 
-> **Last updated:** 2026-11-15
+> **Last updated:** 2026-11-17
 
 > Bundle ID: `com.gsv.mote`
 
@@ -165,6 +165,20 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Not verified: iCloud Keychain actually carrying the secret between two real devices. Needs the iPhone and iPad on the same build
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
+
+## Component vocabulary as general parts (not yet on TestFlight; issue #3)
+
+- [x] One registry, `convex/vocabulary.ts`: 18 parts, 8 sources, 3 list looks, 5 formats, 6 actions, 6 commands. The rules, the `set_component` schema and the prompt's vocabulary text are generated from it
+- [x] Nesting (panel, section, stack; 4 deep), toolbar placement, controls bound to settings (number and date settings added), row templates with formats, tap and swipe on rows, `confirm` on any action, `share` for any source
+- [x] App: one renderer per part, `SourceList` for every source and look, `Sources` providers, `Template`; the per-source list views, `ChatExport`, `barButtons`, `exportChat`/`sendImage`/`shareScreen`/`startListening` and the `setting` type are gone
+- [x] Capability: the app sends what it can draw with each turn; the model is offered only that and `set_component` refuses the rest with "needs an app update"
+- [x] Prompt split into a core plus one section per tool group. `toolRouting` setting ("all" or "jev") and `routing` override on `turns:send`; "jev" sends only Jev's groups, with `load_abilities` as the way back. Each turn records mode, tokens, time to first words and total time; `route:report` compares the modes
+- [x] `migrations:convertScreens` converts stored screens (run on dev: 51 components across 7 installs, none dropped; undo log cleared)
+- [x] Verified against dev with a real model: settings panel, slider bound to a new number setting, a row of three buttons, a memories panel with a toolbar share button, a confirming button, and a refusal filed as a request. In the iPad simulator: the converted screen, a built panel with a section, slider, progress ring and reminders list, the slider saving to the server, sharing reminders as a file, and the converted conversation drawer
+- [x] 147 server tests, 95 app tests
+- [ ] Prompt caching is off; a turn of several steps resends the whole prompt each step (about 60k input tokens for a five-step build in "all" mode on dev)
+- [ ] No `screen.clear` command: "a button that clears the screen" is built as a `say` with `confirm`
+- [ ] Production not converted yet: deploy with `schemaValidation: false`, run `npx convex run --prod migrations:convertScreens`, deploy again with validation on
 
 ## One Mote across a person's devices (shipped in `2026.11.15.6`)
 

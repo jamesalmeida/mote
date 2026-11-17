@@ -5,9 +5,11 @@ import { nextBatch, writeSetting } from "./changes";
 import { findInstall, ownerOf } from "./identity";
 import { CATALOG, DEFAULT_MODEL_SPEC } from "./models";
 import { DEFAULT_VOICE, VOICE_OPTIONS } from "./voices";
+import { SETTING_KINDS, type SettingKindName } from "./vocabulary";
 
-export type SettingKind = "toggle" | "choice" | "text";
-export type SettingValue = string | boolean;
+export type SettingKind = SettingKindName;
+/** A switch position, some text (a choice's value, or a date as ISO 8601), or a number. */
+export type SettingValue = string | boolean | number;
 
 /** A setting as the app and the model see it: definition and current value together. */
 export type SettingView = {
@@ -17,6 +19,10 @@ export type SettingView = {
   value: SettingValue;
   /** For `choice`: the allowed values and how to show each. */
   options?: { value: string; label: string }[];
+  /** For `number`: the range and the step a stepper or slider moves by. */
+  min?: number;
+  max?: number;
+  step?: number;
   /** True for settings the person asked Mote to add; false for built-ins. */
   custom: boolean;
 };
@@ -54,6 +60,18 @@ export const BUILTIN_SETTINGS: Definition[] = [
   { key: "statusText", label: "Show what Mote is doing under the orb", kind: "toggle", default: true },
   { key: "captions", label: "Show Mote's words under the orb", kind: "toggle", default: true },
   { key: "assistantName", label: "Name", kind: "text", default: "" },
+  {
+    // Whether Jev chooses which tools and instructions a turn gets. Here to be
+    // compared, not kept: see `route.ts` and `route:report`.
+    key: "toolRouting",
+    label: "How Mote picks its tools",
+    kind: "choice",
+    options: [
+      { value: "all", label: "Every tool, every time" },
+      { value: "jev", label: "Jev picks" },
+    ],
+    default: "all",
+  },
 ];
 
 export const MAX_CUSTOM_SETTINGS = 30;
@@ -84,9 +102,18 @@ export async function loadSettings(ctx: QueryCtx | MutationCtx, installId: Id<"i
       kind: row.custom!.kind,
       value: row.value,
       options: row.custom!.options?.map((option) => ({ value: option, label: option })),
+      ...numberRange(row.custom!),
       custom: true,
     }));
   return [...builtins, ...customs];
+}
+
+/** A number setting's range, filled in where the definition leaves it out. Pure. */
+export function numberRange(definition: { kind: SettingKind; min?: number; max?: number; step?: number }) {
+  if (definition.kind !== "number") return {};
+  const min = definition.min ?? 0;
+  const max = definition.max ?? Math.max(min + 1, 100);
+  return { min, max, step: definition.step ?? (max - min > 100 ? 10 : 1) };
 }
 
 /**
@@ -94,13 +121,28 @@ export async function loadSettings(ctx: QueryCtx | MutationCtx, installId: Id<"i
  * "true"/"on"/"yes" are accepted for toggles and choice labels for choices.
  */
 export function coerceValue(
-  setting: Pick<SettingView, "kind" | "options" | "label">,
+  setting: Pick<SettingView, "kind" | "options" | "label" | "min" | "max">,
   raw: SettingValue,
 ): { ok: true; value: SettingValue } | { ok: false; error: string } {
   switch (setting.kind) {
+    case "number": {
+      const number = typeof raw === "number" ? raw : Number(String(raw).trim());
+      if (typeof raw === "boolean" || !Number.isFinite(number)) return { ok: false, error: `"${setting.label}" is a number; "${raw}" isn't one.` };
+      const low = setting.min ?? -Infinity;
+      const high = setting.max ?? Infinity;
+      if (number < low || number > high) return { ok: false, error: `"${setting.label}" goes from ${low} to ${high}.` };
+      return { ok: true, value: number };
+    }
+    case "date": {
+      const text = String(raw).trim();
+      if (typeof raw === "boolean" || Number.isNaN(Date.parse(text))) {
+        return { ok: false, error: `"${setting.label}" is a date or time, as ISO 8601 with the person's offset; "${raw}" isn't one.` };
+      }
+      return { ok: true, value: text };
+    }
     case "toggle": {
       if (typeof raw === "boolean") return { ok: true, value: raw };
-      const word = raw.trim().toLowerCase();
+      const word = String(raw).trim().toLowerCase();
       if (["true", "on", "yes", "1"].includes(word)) return { ok: true, value: true };
       if (["false", "off", "no", "0"].includes(word)) return { ok: true, value: false };
       return { ok: false, error: `"${setting.label}" is on or off; "${raw}" is neither.` };
@@ -147,7 +189,7 @@ async function writeValue(
 
 /** Change a setting's value (model tool). Returns an explanation instead of throwing, so the model can recover. */
 export const setValue = internalMutation({
-  args: { installId: v.id("installs"), batch: v.number(), key: v.string(), value: v.union(v.string(), v.boolean()) },
+  args: { installId: v.id("installs"), batch: v.number(), key: v.string(), value: v.union(v.string(), v.boolean(), v.number()) },
   handler: async (ctx, args): Promise<Outcome> => writeValue(ctx, args.installId, args.batch, args.key, args.value),
 });
 
@@ -158,9 +200,12 @@ export const addCustom = internalMutation({
     batch: v.number(),
     key: v.string(),
     label: v.string(),
-    kind: v.union(v.literal("toggle"), v.literal("choice"), v.literal("text")),
+    kind: v.union(...SETTING_KINDS.map((kind) => v.literal(kind))),
     options: v.optional(v.array(v.string())),
-    value: v.optional(v.union(v.string(), v.boolean())),
+    min: v.optional(v.number()),
+    max: v.optional(v.number()),
+    step: v.optional(v.number()),
+    value: v.optional(v.union(v.string(), v.boolean(), v.number())),
   },
   handler: async (ctx, args): Promise<Outcome> => {
     if (!KEY_PATTERN.test(args.key)) {
@@ -178,8 +223,13 @@ export const addCustom = internalMutation({
     }
     if (options && options.length > 12) return { ok: false, error: "A choice setting can have at most 12 options." };
 
-    const definition = { label, kind: args.kind, options };
-    const fallback: SettingValue = args.kind === "toggle" ? false : args.kind === "choice" ? options![0] : "";
+    if (args.kind === "number" && args.min !== undefined && args.max !== undefined && args.min >= args.max) {
+      return { ok: false, error: "A number setting's min must be below its max." };
+    }
+    const range = numberRange({ kind: args.kind, min: args.min, max: args.max, step: args.step });
+    const definition = { label, kind: args.kind, options, ...range };
+    const fallback: SettingValue =
+      args.kind === "toggle" ? false : args.kind === "choice" ? options![0] : args.kind === "number" ? range.min! : args.kind === "date" ? new Date().toISOString() : "";
     const coerced = coerceValue(
       { ...definition, options: options?.map((o) => ({ value: o, label: o })) },
       args.value ?? fallback,
@@ -205,6 +255,7 @@ export const addCustom = internalMutation({
         kind: args.kind,
         value: coerced.value,
         options: options?.map((o) => ({ value: o, label: o })),
+        ...range,
         custom: true,
       },
     };
@@ -231,7 +282,7 @@ export const removeCustom = internalMutation({
 
 /** The person changed a setting with a control on screen. */
 export const setFromApp = mutation({
-  args: { installToken: v.string(), key: v.string(), value: v.union(v.string(), v.boolean()) },
+  args: { installToken: v.string(), key: v.string(), value: v.union(v.string(), v.boolean(), v.number()) },
   handler: async (ctx, args): Promise<null> => {
     const install = await findInstall(ctx, args.installToken);
     if (!install) throw new ConvexError({ code: "no_install", message: "Talk to Mote once before changing settings." });

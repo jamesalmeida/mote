@@ -47,12 +47,14 @@ struct MoteBackend {
     /// `showsScreen` says the last attachment is the person's screen as it is now.
     /// `sharing` is whether a screen broadcast is running at all, so the model
     /// doesn't go by what the conversation said earlier; nil where that can't be known.
+    /// `can` lists the parts, sources and commands this build can draw (`Vocabulary`).
     func turn(
         _ text: String,
         attachments: [String] = [],
         fromShareSheet: Bool = false,
         showsScreen: Bool = false,
-        sharing: Bool? = nil
+        sharing: Bool? = nil,
+        can: [String: [String]]? = nil
     ) -> AsyncThrowingStream<TurnEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
@@ -65,6 +67,8 @@ struct MoteBackend {
                         "text": text,
                         "now": Self.now(),
                     ]
+                    // What this build can draw, so the model is offered nothing else.
+                    if let can { body["can"] = can }
                     if !attachments.isEmpty { body["attachments"] = attachments }
                     if fromShareSheet { body["surface"] = "share" }
                     if showsScreen { body["surface"] = "screen" }

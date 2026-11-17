@@ -2,6 +2,15 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- Mote can build much more. Besides buttons, panels and lists it now has sections, rows and columns of parts, pictures and symbols, progress bars and rings, menus, sliders, steppers, segmented pickers, date and time pickers, and a top bar in any panel. Ask for "a slider for pages read in my settings panel" or "a row of three buttons at the bottom"
+- Any list can be shared: "a share button for my reminders" hands them to the share sheet as a text file, like the conversation
+- Any button can ask before it acts: "ask me first"
+- Lists say what they show and what tapping or swiping a row does, and Mote can change that ("tap a calendar event to ask me about it")
+- If you ask for something your installed version can't draw yet, Mote says it needs an app update instead of building something that does nothing
+- Your existing screen was converted to the new parts. Undo history from before the update is gone
+
 ## 2026.11.15.6 — 2026-11-15
 
 - One Mote on all your devices. Your iPhone and iPad now show the same screen and the same conversation, as well as sharing settings, memories and connections. Add a button on one and it appears on the other; "undo" reverts the last change made on either. Nothing to switch on: both need the same Apple Account with iCloud Keychain on, and each has to open Mote once. Timers, alarms, Live Activities and routines stay with the device they were set on

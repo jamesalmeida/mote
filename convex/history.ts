@@ -20,7 +20,7 @@ export function imagesIn(content: unknown): string[] {
 }
 
 /**
- * The conversation so far, oldest first, for a `chat.history` list. Tool
+ * The conversation so far, oldest first, for a list of the `chat` source. Tool
  * traffic is left out: this is what was said, not how it was done.
  * Returned as a JSON string (see `canvas.get`).
  *

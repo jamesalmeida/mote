@@ -22,6 +22,7 @@ import type * as identity from "../identity.js";
 import type * as installs from "../installs.js";
 import type * as layout from "../layout.js";
 import type * as memories from "../memories.js";
+import type * as migrations from "../migrations.js";
 import type * as models from "../models.js";
 import type * as providers from "../providers.js";
 import type * as requests from "../requests.js";
@@ -31,6 +32,7 @@ import type * as search from "../search.js";
 import type * as settings from "../settings.js";
 import type * as speech from "../speech.js";
 import type * as turns from "../turns.js";
+import type * as vocabulary from "../vocabulary.js";
 import type * as voices from "../voices.js";
 
 import type {
@@ -54,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   installs: typeof installs;
   layout: typeof layout;
   memories: typeof memories;
+  migrations: typeof migrations;
   models: typeof models;
   providers: typeof providers;
   requests: typeof requests;
@@ -63,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   settings: typeof settings;
   speech: typeof speech;
   turns: typeof turns;
+  vocabulary: typeof vocabulary;
   voices: typeof voices;
 }>;
 

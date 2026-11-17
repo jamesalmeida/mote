@@ -58,39 +58,42 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/SentenceSplitter.swift` | Cuts streamed text into chunks worth speaking. |
 | `Mote/Services/PhoneTools.swift` | Everything Mote can do on the phone itself: calendar and reminders via EventKit (read, add, change, delete), and the entry points for timers and Live Activities. Access requested on first use. |
 | `Mote/Services/PhoneBridge.swift` | Watches the server's request queue and runs each request once through `PhoneTools`. |
-| `Mote/Features/Panels/PhoneLists.swift` | Calendar and reminder rows, read straight from the phone. |
 | `Mote/Services/MoteBackend.swift` | HTTP to Convex: the streamed turn (`/turn`), and touch changes (setting, undo, clear). |
 | `Mote/Services/InstallIdentity.swift` | Anonymous Keychain secret; the app's only credential. |
 | `Mote/Services/PersonIdentity.swift` | The secret a person's devices share through iCloud Keychain, and `PersonLink`, which presents it to the server so they get one Mote: the same screen, conversation, settings, memories and connections. |
 | `Mote/Services/ConvexConfig.swift` | Debug → dev deployment, Release → prod. |
-| `Mote/Models/CanvasModels.swift` | Swift mirror of the canvas JSON. Lenient on purpose: unknown types/slots/actions decode and are skipped. |
+| `Mote/Models/CanvasModels.swift` | Swift mirror of the canvas JSON: components (any part), settings, and each source's title, empty text and default rows. Lenient on purpose: anything unknown decodes and is skipped. |
 | `Mote/Services/CanvasStore.swift` | The screen as data: live query, disk cache, setting reads, optimistic setting writes. |
 | `Mote/Services/MoteConvex.swift` | WebSocket client; `live(path)` turns a JSON-string query into a decoded stream. |
-| `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one component), `SettingControl`, `CanvasActions` (what buttons do) + `PanelRouter`. |
-| `Mote/Features/Panels/` | `PanelView` (a generated panel's contents), `DrawerOverlay` (panels that slide in from a side), `HistoryList`, `MemoriesList`, the model list. |
-| `Mote/Services/ChatExport.swift` | The conversation as a text file for the share sheet (`exportChat`), and `Presenter`, which shows a system sheet over whatever is in front. |
+| `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one part, recursing into stacks), `SettingControl` (any control bound to a setting), `CanvasActions` (the six actions and the commands) + `PanelRouter`, `Vocabulary` (what this build can draw, sent with each turn). |
+| `Mote/Features/Panels/` | `PanelView` (a panel: top bar, sections, lists, rows), `SourceList` (any source in any look, with tap and swipe), `DrawerOverlay` (panels that slide in from a side). |
+| `Mote/Services/Sources.swift` | One provider per list source: live server queries (chat, memories), the phone (calendar, reminders, alarms) and the canvas (settings, models), all as rows of named fields. |
+| `Mote/Services/Template.swift` | Fills `{field}` and `{field|format}` in row templates and actions. |
+| `Mote/Services/ShareExport.swift` | Any source as a text file for the share sheet (the `share` action), and `Presenter`, which shows a share sheet, alert or confirmation over whatever is in front. |
 | `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, type to Mote, connections, status, `GSVBuildSection`. |
 | `Mote/Features/SafeMode/ConnectionsSection.swift` | List, connect and disconnect outside services. |
 | `Mote/Resources/` | Assets, generated `Info.plist`, entitlements, bundled `RELEASE-NOTES.md`. |
 | `scripts/archive-testflight.sh` | TestFlight upload. |
-| `convex/turns.ts` | The turn's brain: system prompt (voice + vocabulary), per-turn tools, `prepareTurn` (limits, model choice), and `send`, the one-piece action for the CLI and tests. |
+| `convex/turns.ts` | The turn's brain: the prompt as a core plus one section per tool group, per-turn tools, `prepareTurn` (limits, model choice, routing mode, capability), `load_abilities` for held-back groups, `recordTurn`, and `send`, the one-piece action for the CLI and tests (`routing: "all" | "jev"` overrides the setting). |
 | `convex/http.ts` | `POST /turn`: the same turn, streamed as NDJSON. `POST /speak`: one sentence as streamed audio. |
 | `convex/speech.ts`, `convex/voices.ts` | Voice synthesis (limits, the request, the upstream call) and the voice list. The list is its own file because settings and speech import each other. |
 | `convex/attachments.ts` | Pictures: the upload check, ownership, and the addresses a turn hands the model. |
 | `convex/search.ts` | Web search as one tool for every model: a separate small request whose plain-text answer is all that enters the thread. |
 | `convex/memories.ts` | What Mote remembers about a person: storing, forgetting, and choosing which memories go in the prompt. |
-| `convex/route.ts` | Jev in front of a turn: the tool groups, the one call that asks about groups and memories, and the record of its picks against what the turn used. |
+| `convex/route.ts` | Jev in front of a turn: the tool groups, the one call that asks about groups and memories, the record of each turn (picks, used, mode, tokens, timings), and `report`, which compares the two routing modes. |
 | `convex/requests.ts` | Passing on what Mote couldn't do: the `request_feature` tool opens an issue in the repo named in Convex env, or comments on the one already open for the same request. |
 | `convex/routines.ts` | Routines that run by themselves: the server's copy of each device's list, when each next runs (time-zone aware), the run itself (an ordinary turn on the `routine` surface) and the notification that carries the answer. |
 | `convex/apns.ts` | Sending to Apple's push service (Node, HTTP/2, signed with the key in Convex env). |
-| `convex/layout.ts` | The vocabulary's rules as pure functions: `buildComponent` returns the row to store or a sentence saying what's wrong. |
+| `convex/vocabulary.ts` | The registry: every part, look, source, format, action and command, the capability check, and the vocabulary text for the prompt. |
+| `convex/layout.ts` | The vocabulary's rules as pure functions, read from the registry: `buildComponent` returns the row to store or a sentence saying what's wrong; `resolved` fills a list's defaults for the app. |
+| `convex/migrations.ts` | One-time conversion of stored screens from the first vocabulary. Delete once every deployment is converted. |
 | `convex/canvas.ts` | Component storage, the live `get` query, clear, and the Safe Mode mutations. |
 | `convex/settings.ts` | Built-in setting definitions, added settings, value coercion. |
 | `convex/changes.ts` | The undo log. **Every** write to `components` or `settings` goes through `writeComponent` / `writeSetting`. |
 | `convex/connections.ts` | Outside services over MCP: add (lists and caches tools), list, remove, and the call a turn makes. |
 | `convex/connectionRules.ts` | Pure rules: which addresses are allowed, slugs and tool names, what gets cached, how results become text. |
 | `convex/device.ts` | The phone bridge: `askPhone` (queue + wait), the app's `pending` query and `complete` mutation. |
-| `convex/history.ts` | The conversation for a `chat.history` list. |
+| `convex/history.ts` | The conversation for a list of the `chat` source. |
 | `convex/identity.ts` | Token hashing and install lookup for public functions. |
 | `convex/*.test.ts` | `npm test`. |
 | `MoteTests/` | Swift Testing suite. Run: `xcodebuild test -project Mote.xcodeproj -scheme Mote -destination 'platform=iOS Simulator,id=<udid>'`. |
@@ -108,7 +111,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 5. A connection's `authorization` never leaves the server: not in a public query, not in a tool result, not in the prompt.
 6. Never write to `components` or `settings` with `ctx.db` directly; go through `convex/changes.ts`, or the change can't be undone.
 7. Phone data is only ever read by `PhoneTools` (alarms through `AlarmCenter`). A new phone ability is a tool in `convex/turns.ts` that calls `askPhone`, a case in `PhoneTools.run`, and the usage string in `project.yml`.
-8. Adding a component type, slot, source or action is three edits that must agree: `convex/schema.ts` + `convex/layout.ts`, the prompt in `convex/turns.ts`, and the renderer (`CanvasModels.swift`, `ComponentView.swift` / `PanelView.swift`). Old app builds ignore what they don't know. **Before adding one, read `docs/DESIGN.md` → "Build the system, not the feature": add the general part, not a part for one request.**
+8. Adding a part, source, look or command is an entry in `convex/vocabulary.ts` plus its renderer, provider or handler in the app (see `docs/DESIGN.md` → "Build the system, not the feature"). The prompt text, tool schema and rules come from the registry. The app tells the server what it can draw with each turn, so an older build is never offered something it would show as nothing.
 9. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
 ## Traps

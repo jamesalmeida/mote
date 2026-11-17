@@ -1,99 +1,99 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { ACTION_KINDS, PART_NAMES, SETTING_KINDS, SLOTS } from "./vocabulary";
 
-/** Where a component sits on the canvas. The center belongs to the orb. */
-export const slotValidator = v.union(
-  v.literal("topLeading"),
-  v.literal("top"),
-  v.literal("topTrailing"),
-  v.literal("leading"),
-  v.literal("trailing"),
-  v.literal("bottomLeading"),
-  v.literal("bottom"),
-  v.literal("bottomTrailing"),
-);
+/**
+ * Validators for the stored component tree. The names come from the
+ * registry in `vocabulary.ts`; what each part may hold is checked there and
+ * in `layout.ts`, so these only guard the shape.
+ */
+const literals = <T extends string>(names: readonly T[]) => {
+  const [first, second, ...rest] = names.map((name) => v.literal(name));
+  return v.union(first, second, ...rest);
+};
 
-export const componentTypeValidator = v.union(
-  v.literal("button"),
-  v.literal("panel"),
-  v.literal("list"),
-  v.literal("text"),
-  v.literal("textInput"),
-  v.literal("setting"),
-);
+export const slotValidator = literals(SLOTS);
+export const partValidator = literals(PART_NAMES);
 
-/** Data a list can show. Grows as connectors arrive. */
-export const sourceValidator = v.union(
-  v.literal("chat.history"),
-  v.literal("settings.all"),
-  v.literal("models.available"),
-  // Read by the app straight from the phone; the data never passes through the server.
-  v.literal("calendar.today"),
-  v.literal("calendar.upcoming"),
-  v.literal("reminders.open"),
-  v.literal("alarms.all"),
-  /** What Mote remembers about the person; they can swipe one away to forget it. */
-  v.literal("memories.all"),
-);
+export const settingValueValidator = v.union(v.string(), v.boolean(), v.number());
 
-/** How a panel appears. A missing style is a sheet. */
-export const panelStyleValidator = v.union(v.literal("sheet"), v.literal("drawerLeading"), v.literal("drawerTrailing"));
+/** What a button, menu item or row does. Strings may hold `{field}` references in a list. */
+export const actionValidator = v.object({
+  kind: literals(ACTION_KINDS),
+  panel: v.optional(v.string()),
+  text: v.optional(v.string()),
+  key: v.optional(v.string()),
+  value: v.optional(settingValueValidator),
+  source: v.optional(v.string()),
+  command: v.optional(v.string()),
+  args: v.optional(v.record(v.string(), v.string())),
+  confirm: v.optional(v.string()),
+});
 
-export const actionValidator = v.union(
-  v.object({ kind: v.literal("openPanel"), panel: v.string() }),
-  v.object({ kind: v.literal("closePanel") }),
-  v.object({ kind: v.literal("sendMessage"), text: v.string() }),
-  /** Pick a photo and send it, with these words if any. */
-  v.object({
-    kind: v.literal("sendImage"),
-    text: v.optional(v.string()),
-    /** Always the camera, or always the library; absent asks each time. */
-    from: v.optional(v.union(v.literal("camera"), v.literal("library"))),
-  }),
-  v.object({ kind: v.literal("setSetting"), key: v.string(), value: v.union(v.string(), v.boolean()) }),
-  v.object({ kind: v.literal("startListening") }),
-  /** Start sharing the screen with Mote, or stop if already sharing. */
-  v.object({ kind: v.literal("shareScreen") }),
-  /** Hand the conversation to the phone's share sheet as a text file. */
-  v.object({ kind: v.literal("exportChat") }),
-);
+const choiceValidator = v.object({ label: v.string(), icon: v.optional(v.string()), action: actionValidator });
 
 /**
  * One piece of UI the person asked for. This is the whole description: the
  * app has a native renderer per `type` and never receives code.
  */
 export const componentFields = {
-  /** Stable name chosen by the model, unique per install, e.g. `history_button`. */
+  /** Stable name chosen by the model, unique per person, e.g. `history_button`. */
   key: v.string(),
-  type: componentTypeValidator,
+  type: partValidator,
   /** Canvas position. Exactly one of `slot` / `parent` is set, except panels (neither). */
   slot: v.optional(slotValidator),
-  /** Key of the panel this component lives inside. */
+  /** Key of the container (panel, section or stack) this sits inside. */
   parent: v.optional(v.string()),
-  /** Position among siblings in the same slot or panel. */
+  /** Inside a panel: in the top bar instead of the body. */
+  placement: v.optional(v.literal("toolbar")),
+  /** Position among siblings in the same slot or container. */
   order: v.number(),
   label: v.optional(v.string()),
   /** SF Symbol name. */
   icon: v.optional(v.string()),
-  /** Body of a `text`; title of a `panel`; placeholder of a `textInput`. */
+  /** Body of a text; title of a panel or section; placeholder of a composer. */
   text: v.optional(v.string()),
-  source: v.optional(sourceValidator),
-  /** Panels only: a sheet from the bottom, or a drawer from one side. */
-  style: v.optional(panelStyleValidator),
-  /** `textInput` only: photos can be attached to a message. */
+  /** A section's note under it. */
+  footer: v.optional(v.string()),
+  /** How it is drawn; the allowed looks are per part (`vocabulary.ts`). */
+  look: v.optional(v.string()),
+  /** An image's https address. */
+  url: v.optional(v.string()),
+  /** A control's setting key. */
+  bind: v.optional(v.string()),
+  /** A progress part's fixed value, 0 to 100. */
+  value: v.optional(v.number()),
+  /** A composer that can also send photos. */
   attach: v.optional(v.boolean()),
-  /** Which setting a `setting` component controls. */
-  settingKey: v.optional(v.string()),
   action: v.optional(actionValidator),
+  /** A menu's choices. */
+  items: v.optional(v.array(choiceValidator)),
+  /** A list's source, row template, and what tapping or swiping a row does. */
+  source: v.optional(v.string()),
+  row: v.optional(
+    v.object({
+      icon: v.optional(v.string()),
+      title: v.optional(v.string()),
+      subtitle: v.optional(v.string()),
+      detail: v.optional(v.string()),
+      checked: v.optional(v.string()),
+    }),
+  ),
+  tap: v.optional(actionValidator),
+  swipe: v.optional(
+    v.array(v.object({ label: v.string(), icon: v.optional(v.string()), destructive: v.optional(v.boolean()), action: actionValidator })),
+  ),
 };
-
-export const settingValueValidator = v.union(v.string(), v.boolean());
 
 /** The definition of a setting the person added (built-ins are defined in code). */
 export const customSettingValidator = v.object({
   label: v.string(),
-  kind: v.union(v.literal("toggle"), v.literal("choice"), v.literal("text")),
+  kind: literals(SETTING_KINDS),
   options: v.optional(v.array(v.string())),
+  /** For a number. */
+  min: v.optional(v.number()),
+  max: v.optional(v.number()),
+  step: v.optional(v.number()),
 });
 
 export default defineSchema({
@@ -122,7 +122,7 @@ export default defineSchema({
     homeId: v.id("installs"),
   }).index("by_secretHash", ["secretHash"]),
 
-  /** The person's UI tree, one row per component. */
+  /** The person's UI tree, one row per component. Parts nest by `parent`. */
   components: defineTable({ installId: v.id("installs"), ...componentFields }).index("by_installId_and_key", [
     "installId",
     "key",
@@ -253,6 +253,17 @@ export default defineSchema({
     ms: v.number(),
     picked: v.array(v.string()),
     used: v.array(v.string()),
+    /** "all" (every tool) or "jev" (Jev's groups); absent on rows from before the switch existed. */
+    mode: v.optional(v.string()),
+    /** In "jev" mode: the groups the turn started with, and any loaded mid-turn. */
+    started: v.optional(v.array(v.string())),
+    loaded: v.optional(v.array(v.string())),
+    /** What the turn cost and how long it took, from the person sending to the last word. */
+    inputTokens: v.optional(v.number()),
+    cachedInputTokens: v.optional(v.number()),
+    outputTokens: v.optional(v.number()),
+    firstTextMs: v.optional(v.number()),
+    totalMs: v.optional(v.number()),
   }),
 
   /**

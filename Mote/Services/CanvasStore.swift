@@ -53,12 +53,12 @@ final class CanvasStore {
 
     /// Components sitting directly on the canvas in `slot`, in order.
     func components(in slot: Slot) -> [Component] {
-        state.components.filter { $0.canvasSlot == slot && $0.kind != nil && $0.kind != .panel && $0.kind != .list }
+        state.components.filter { $0.canvasSlot == slot && $0.kind != nil && $0.kind != .panel && $0.kind != .section && $0.kind != .list }
     }
 
-    /// What's inside a panel, in order.
-    func children(of panelKey: String) -> [Component] {
-        state.components.filter { $0.parent == panelKey && $0.kind != nil && $0.kind != .panel }
+    /// What's inside a panel, section or stack, in order.
+    func children(of containerKey: String) -> [Component] {
+        state.components.filter { $0.parent == containerKey && $0.kind != nil && $0.kind != .panel }
     }
 
     func panel(_ key: String) -> Component? {

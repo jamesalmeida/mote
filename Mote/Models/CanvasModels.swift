@@ -3,50 +3,116 @@ import Foundation
 /// What the server says is on screen: the person's components and every
 /// setting's current value. Mirrors `CanvasState` in `convex/canvas.ts`.
 ///
-/// Decoding is deliberately forgiving. A newer server may send a component
-/// type, slot or action this build doesn't know; those are kept as raw strings
-/// and simply not drawn, so an older app never fails to load its canvas.
+/// Decoding is deliberately forgiving. Types, looks and actions are kept as
+/// raw strings, and anything this build doesn't know is simply not drawn, so
+/// the canvas always loads. (The server is told what this build can draw, so
+/// that should not happen; see `Vocabulary`.)
 struct CanvasState: Codable, Equatable {
     var components: [Component] = []
     var settings: [Setting] = []
+    /// What each list source is called, says when empty, and how its rows read.
+    var sources: [String: SourceInfo]?
 
     static let empty = CanvasState()
+}
+
+/// A list source as the server's registry describes it (`vocabulary.ts`).
+struct SourceInfo: Codable, Equatable {
+    var title: String
+    var empty: String
+    var look: String
+    var row: Component.RowTemplate?
 }
 
 struct Component: Codable, Equatable, Identifiable {
     var key: String
     var type: String
     var slot: String?
+    /// The container (panel, section or stack) this sits inside.
     var parent: String?
+    /// Inside a panel: "toolbar" puts it in the panel's top bar.
+    var placement: String?
     var order: Double = 0
     var label: String?
     var icon: String?
+    /// A text's words, a panel's or section's title, a composer's placeholder.
     var text: String?
-    var source: String?
-    var style: String?
-    /// A text field that can also send photos.
+    /// A section's note under it.
+    var footer: String?
+    /// How it is drawn; which looks a part has is up to the server's registry.
+    var look: String?
+    /// An image's https address.
+    var url: String?
+    /// The setting a control reads and writes.
+    var bind: String?
+    /// A progress part's fixed value, 0 to 100.
+    var value: Double?
+    /// A composer that can also send photos.
     var attach: Bool?
-    var settingKey: String?
     var action: Action?
+    /// A menu's choices.
+    var items: [MenuItem]?
+    /// A list's source, and (filled in by the server when the model left them
+    /// out) its row template and what tapping or swiping a row does.
+    var source: String?
+    var row: RowTemplate?
+    var tap: Action?
+    var swipe: [SwipeAction]?
 
     var id: String { key }
-    /// How a panel appears. Anything this build doesn't know is a sheet.
-    var panelStyle: PanelStyle { style.flatMap(PanelStyle.init(rawValue:)) ?? .sheet }
     var kind: Kind? { Kind(rawValue: type) }
     var canvasSlot: Slot? { slot.flatMap(Slot.init(rawValue:)) }
+    /// How a panel appears. Anything this build doesn't know is a sheet.
+    var panelStyle: PanelStyle { look.flatMap(PanelStyle.init(rawValue:)) ?? .sheet }
+    var isInToolbar: Bool { placement == "toolbar" }
 
-    enum Kind: String {
-        case button, panel, list, text, textInput, setting
+    /// The parts this build can draw. Sent to the server with every turn
+    /// (`Vocabulary.capability`), so the model is never offered one it can't.
+    enum Kind: String, CaseIterable {
+        case panel, section, stack
+        case text, image, progress, divider, spacer
+        case button, menu, toggle, picker, slider, stepper, textField, datePicker
+        case list, composer
+
+        var isContainer: Bool { self == .panel || self == .section || self == .stack }
     }
 
+    /// What a button, menu item or row does. In a list, strings may hold
+    /// `{field}` references, filled from the row.
     struct Action: Codable, Equatable {
         var kind: String
         var panel: String?
         var text: String?
         var key: String?
         var value: SettingValue?
-        /// `sendImage`: "camera" or "library"; nil asks each time.
-        var from: String?
+        var source: String?
+        var command: String?
+        var args: [String: String]?
+        /// Ask first, with these words.
+        var confirm: String?
+    }
+
+    struct MenuItem: Codable, Equatable {
+        var label: String
+        var icon: String?
+        var action: Action
+    }
+
+    /// How one row of a list reads. Each is a template over the row's fields.
+    struct RowTemplate: Codable, Equatable {
+        var icon: String?
+        var title: String?
+        var subtitle: String?
+        var detail: String?
+        /// A field that, when true, puts a checkmark on the row.
+        var checked: String?
+    }
+
+    struct SwipeAction: Codable, Equatable {
+        var label: String
+        var icon: String?
+        var destructive: Bool?
+        var action: Action
     }
 }
 
@@ -68,6 +134,10 @@ struct Setting: Codable, Equatable, Identifiable {
     var kind: String
     var value: SettingValue
     var options: [Option]?
+    /// For a number: its range, and how far a stepper or slider moves.
+    var min: Double?
+    var max: Double?
+    var step: Double?
     var custom: Bool = false
 
     var id: String { key }
@@ -78,15 +148,19 @@ struct Setting: Codable, Equatable, Identifiable {
     }
 }
 
-/// A setting holds either a switch position or a piece of text.
+/// A setting holds a switch position, a number, or a piece of text (a
+/// choice's value, or a date as ISO 8601).
 enum SettingValue: Codable, Equatable {
     case bool(Bool)
+    case number(Double)
     case string(String)
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let flag = try? container.decode(Bool.self) {
             self = .bool(flag)
+        } else if let number = try? container.decode(Double.self) {
+            self = .number(number)
         } else {
             self = .string(try container.decode(String.self))
         }
@@ -96,7 +170,22 @@ enum SettingValue: Codable, Equatable {
         var container = encoder.singleValueContainer()
         switch self {
         case .bool(let flag): try container.encode(flag)
+        case .number(let number): try container.encode(number)
         case .string(let text): try container.encode(text)
+        }
+    }
+
+    var numberValue: Double? {
+        if case .number(let number) = self { return number }
+        return nil
+    }
+
+    /// The value as words, for a row or a shared list.
+    var description: String {
+        switch self {
+        case .bool(let flag): flag ? "On" : "Off"
+        case .number(let number): number.formatted()
+        case .string(let text): text
         }
     }
 
@@ -114,6 +203,7 @@ enum SettingValue: Codable, Equatable {
     var jsonValue: Any {
         switch self {
         case .bool(let flag): flag
+        case .number(let number): number
         case .string(let text): text
         }
     }

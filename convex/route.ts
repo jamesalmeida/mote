@@ -199,6 +199,14 @@ export const record = internalMutation({
     ms: v.number(),
     picked: v.array(v.string()),
     used: v.array(v.string()),
+    mode: v.optional(v.string()),
+    started: v.optional(v.array(v.string())),
+    loaded: v.optional(v.array(v.string())),
+    inputTokens: v.optional(v.number()),
+    cachedInputTokens: v.optional(v.number()),
+    outputTokens: v.optional(v.number()),
+    firstTextMs: v.optional(v.number()),
+    totalMs: v.optional(v.number()),
   },
   handler: async (ctx, row) => {
     await ctx.db.insert("routing", row);
@@ -211,18 +219,22 @@ export const record = internalMutation({
 });
 
 /**
- * How Jev's picks have compared with what turns used, over the most recent
- * turns: `npx convex run route:report`. `wouldHaveMissed` counts turns that
- * called a tool from a group Jev left out, which is the number that has to
- * be near zero before tools are withheld by group.
+ * How Jev's picks have compared with what turns used, and how the two
+ * routing modes compare, over the most recent turns:
+ * `npx convex run route:report`.
+ *
+ * `picks` is about Jev's predictions on every turn: `wouldHaveMissed` counts
+ * turns that called a tool from a group Jev left out, which has to stay near
+ * zero for "jev" mode to be safe. `modes` puts "all" (every tool every turn)
+ * beside "jev" (only Jev's groups, with load_abilities as the way back):
+ * tokens sent, time to first words, whole-turn time, and how often a held-back
+ * group had to be loaded.
  */
 export const report = internalQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("routing").order("desc").take(1_000);
     const answered = rows.filter((row) => row.status === "ok");
-    const times = answered.map((row) => row.ms).sort((a, b) => a - b);
-    const at = (fraction: number) => times[Math.min(times.length - 1, Math.floor(times.length * fraction))] ?? null;
     const missedBy: Record<string, number> = {};
     let wouldHaveMissed = 0;
     let usedTools = 0;
@@ -234,16 +246,53 @@ export const report = internalQuery({
       if (missed.length) wouldHaveMissed += 1;
       for (const group of missed) missedBy[group] = (missedBy[group] ?? 0) + 1;
     }
+    const modes: Record<string, ReturnType<typeof summary>> = {};
+    for (const mode of ["all", "jev"]) {
+      const these = rows.filter((row) => (row.mode ?? "all") === mode);
+      if (these.length) modes[mode] = summary(these);
+    }
     return {
-      turns: rows.length,
-      answered: answered.length,
-      unanswered: rows.length - answered.length,
-      msMedian: at(0.5),
-      ms95th: at(0.95),
-      turnsThatUsedTools: usedTools,
-      wouldHaveMissed,
-      missedBy,
-      groupsPickedPerTurn: answered.length ? Math.round((pickedTotal / answered.length) * 10) / 10 : null,
+      picks: {
+        turns: rows.length,
+        answered: answered.length,
+        unanswered: rows.length - answered.length,
+        jevMsMedian: middle(answered.map((row) => row.ms)),
+        jevMs95th: percentile(answered.map((row) => row.ms), 0.95),
+        turnsThatUsedTools: usedTools,
+        wouldHaveMissed,
+        missedBy,
+        groupsPickedPerTurn: answered.length ? Math.round((pickedTotal / answered.length) * 10) / 10 : null,
+      },
+      modes,
     };
   },
 });
+
+type RoutingRow = { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; firstTextMs?: number; totalMs?: number; loaded?: string[]; started?: string[] };
+
+function percentile(values: number[], fraction: number): number | null {
+  const sorted = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] : null;
+}
+
+const middle = (values: number[]) => percentile(values, 0.5);
+const numbers = (rows: RoutingRow[], pick: (row: RoutingRow) => number | undefined) =>
+  rows.map(pick).filter((value): value is number => typeof value === "number");
+
+/** One mode's turns in figures. Pure. */
+export function summary(rows: RoutingRow[]) {
+  const started = rows.filter((row) => row.started);
+  return {
+    turns: rows.length,
+    inputTokensMedian: middle(numbers(rows, (row) => row.inputTokens)),
+    cachedInputTokensMedian: middle(numbers(rows, (row) => row.cachedInputTokens)),
+    outputTokensMedian: middle(numbers(rows, (row) => row.outputTokens)),
+    firstTextMsMedian: middle(numbers(rows, (row) => row.firstTextMs)),
+    totalMsMedian: middle(numbers(rows, (row) => row.totalMs)),
+    totalMs95th: percentile(numbers(rows, (row) => row.totalMs), 0.95),
+    groupsStartedPerTurn: started.length
+      ? Math.round((started.reduce((sum, row) => sum + (row.started?.length ?? 0), 0) / started.length) * 10) / 10
+      : null,
+    turnsThatLoadedMore: rows.filter((row) => row.loaded?.length).length,
+  };
+}

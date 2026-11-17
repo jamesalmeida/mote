@@ -1,8 +1,10 @@
 import PhotosUI
 import SwiftUI
 
-/// Draws one generated component. `Placement` picks the styling: glass chrome
-/// when it floats on the canvas, plain system rows inside a panel's list.
+/// Draws one generated component, and the parts inside it for a stack.
+/// `Placement` picks the styling: glass chrome when it floats on the canvas,
+/// plain system rows inside a panel. Sections and lists are drawn by their
+/// panel (`PanelView`); panels by the router.
 struct ComponentView: View {
     enum Placement {
         case canvas, panel
@@ -15,27 +17,183 @@ struct ComponentView: View {
     @Environment(Conversation.self) private var conversation
     @Environment(PanelRouter.self) private var router
 
+    private var actions: CanvasActions { CanvasActions(store: store, conversation: conversation, router: router) }
+
     var body: some View {
         switch component.kind {
         case .button:
-            GeneratedButton(component: component, placement: placement) {
-                CanvasActions(store: store, conversation: conversation, router: router).run(component.action)
-            }
+            GeneratedButton(component: component, placement: placement) { actions.run(component.action) }
+        case .menu:
+            GeneratedMenu(component: component, placement: placement) { actions.run($0) }
         case .text:
             Text(component.text ?? "")
-                .font(placement == .canvas ? .callout : .body)
-                .foregroundStyle(placement == .canvas ? .secondary : .primary)
-                .multilineTextAlignment(.center)
-        case .textInput:
-            MessageField(placeholder: component.text, attaches: component.attach == true, placement: placement)
-        case .setting:
-            if let key = component.settingKey, let setting = store.setting(key) {
-                SettingControl(setting: setting, placement: placement)
+                .font(Self.font(for: component.look, placement: placement))
+                .foregroundStyle(placement == .canvas && component.look == nil ? .secondary : .primary)
+                .multilineTextAlignment(placement == .canvas ? .center : .leading)
+        case .image:
+            GeneratedImage(component: component, placement: placement)
+        case .progress:
+            GeneratedProgress(component: component, placement: placement)
+        case .divider:
+            Divider()
+        case .spacer:
+            Spacer(minLength: 0)
+        case .stack:
+            let children = store.children(of: component.key)
+            if component.look == "row" {
+                HStack(spacing: 12) { parts(children) }
+            } else {
+                VStack(alignment: placement == .canvas ? .center : .leading, spacing: 12) { parts(children) }
             }
-        case .list, .panel, .none:
-            // Lists are drawn by their panel; panels by the router; unknown types not at all.
+        case .toggle, .picker, .slider, .stepper, .textField, .datePicker:
+            if let key = component.bind, let setting = store.setting(key) {
+                SettingControl(setting: setting, part: component.kind, look: component.look, label: component.label, placement: placement)
+            }
+        case .composer:
+            MessageField(placeholder: component.text, attaches: component.attach == true, placement: placement)
+        case .panel, .section, .list, .none:
             EmptyView()
         }
+    }
+
+    private func parts(_ children: [Component]) -> some View {
+        ForEach(children) { child in
+            ComponentView(component: child, placement: placement)
+        }
+    }
+
+    static func font(for look: String?, placement: Placement) -> Font {
+        switch look {
+        case "title": .title2.weight(.semibold)
+        case "headline": .headline
+        case "caption": .caption
+        default: placement == .canvas ? .callout : .body
+        }
+    }
+}
+
+/// An SF Symbol or a picture from the web.
+private struct GeneratedImage: View {
+    let component: Component
+    let placement: ComponentView.Placement
+
+    var body: some View {
+        Group {
+            if let address = component.url, let url = URL(string: address) {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: {
+                    ProgressView()
+                }
+                .frame(maxWidth: placement == .canvas ? 240 : .infinity, maxHeight: 240)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else if let icon = component.icon, UIImage(systemName: icon) != nil {
+                Image(systemName: icon)
+                    .font(.system(size: placement == .canvas ? 32 : 24))
+                    .foregroundStyle(.tint)
+            }
+        }
+        .accessibilityLabel(component.label ?? "")
+        .accessibilityHidden(component.label == nil)
+    }
+}
+
+/// How far along something is: a fixed value, or a number setting within its range.
+private struct GeneratedProgress: View {
+    let component: Component
+    let placement: ComponentView.Placement
+
+    @Environment(CanvasStore.self) private var store
+
+    /// From 0 to 1.
+    private var fraction: Double {
+        if let value = component.value { return value / 100 }
+        guard let key = component.bind, let setting = store.setting(key), let value = setting.value.numberValue else { return 0 }
+        let low = setting.min ?? 0
+        let high = setting.max ?? 100
+        return high > low ? min(max((value - low) / (high - low), 0), 1) : 0
+    }
+
+    private var label: String {
+        component.label ?? component.bind.flatMap { store.setting($0)?.label } ?? ""
+    }
+
+    var body: some View {
+        Group {
+            if component.look == "ring" {
+                Gauge(value: fraction) { Text(label) } currentValueLabel: { Text(fraction, format: .percent.precision(.fractionLength(0))) }
+                    .gaugeStyle(.accessoryCircularCapacity)
+            } else {
+                ProgressView(value: fraction) { if !label.isEmpty { Text(label) } }
+                    .frame(maxWidth: placement == .canvas ? 280 : .infinity)
+            }
+        }
+        .padding(placement == .canvas ? 12 : 0)
+        .modifier(CanvasGlass(placement: placement, shape: RoundedRectangle(cornerRadius: 20, style: .continuous)))
+    }
+}
+
+/// Glass behind a part that floats on the canvas; nothing inside a panel.
+struct CanvasGlass<S: Shape>: ViewModifier {
+    let placement: ComponentView.Placement
+    let shape: S
+
+    func body(content: Content) -> some View {
+        switch placement {
+        case .canvas: content.glassEffect(.regular, in: shape)
+        case .panel: content
+        }
+    }
+}
+
+/// A short list of choices behind an icon or a label.
+private struct GeneratedMenu: View {
+    let component: Component
+    let placement: ComponentView.Placement
+    let run: (Component.Action) -> Void
+
+    private var symbol: String? {
+        guard let icon = component.icon, UIImage(systemName: icon) != nil else { return nil }
+        return icon
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(Array((component.items ?? []).enumerated()), id: \.offset) { _, item in
+                if let icon = item.icon, UIImage(systemName: icon) != nil {
+                    Button(item.label, systemImage: icon) { run(item.action) }
+                } else {
+                    Button(item.label) { run(item.action) }
+                }
+            }
+        } label: {
+            switch placement {
+            case .canvas:
+                if let label = component.label {
+                    HStack(spacing: 8) {
+                        if let symbol { Image(systemName: symbol) }
+                        Text(label).lineLimit(1)
+                    }
+                    .font(.body.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                } else {
+                    Image(systemName: symbol ?? "ellipsis")
+                        .font(.system(size: 18, weight: .medium))
+                        .frame(width: 44, height: 44)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+            case .panel:
+                if let symbol {
+                    Label(component.label ?? "More", systemImage: symbol)
+                } else {
+                    Text(component.label ?? "More")
+                }
+            }
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel(component.label ?? component.key.replacingOccurrences(of: "_", with: " ").capitalized)
     }
 }
 
@@ -54,8 +212,11 @@ private struct GeneratedButton: View {
 
     private var spokenLabel: String {
         if let label = component.label { return label }
-        if component.action?.kind == "openPanel", let key = component.action?.panel, let title = store.panel(key)?.text {
+        if component.action?.kind == "open", let key = component.action?.panel, let title = store.panel(key)?.text {
             return title
+        }
+        if component.action?.kind == "share", let source = component.action?.source {
+            return "Share \(store.state.sources?[source]?.title.lowercased() ?? source)"
         }
         return component.key.replacingOccurrences(of: "_", with: " ").capitalized
     }

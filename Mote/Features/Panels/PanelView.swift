@@ -1,8 +1,12 @@
 import SwiftUI
 
-/// A generated panel: a sheet with a title and whatever the person asked to
-/// have inside it. Looked up by key on every draw, so edits the model makes
-/// while it's open appear in place, and removal closes it.
+/// A generated panel: a sheet or drawer with a title and whatever the person
+/// asked to have inside it. Looked up by key on every draw, so edits the model
+/// makes while it's open appear in place, and removal closes it.
+///
+/// Its body is a system list: a section part is a section, a list part gives
+/// its rows, and anything else is a row. Buttons and menus placed in the
+/// toolbar sit in the top bar instead.
 struct PanelView: View {
     let panelKey: String
 
@@ -21,6 +25,11 @@ struct PanelView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    ForEach(store.children(of: panelKey).filter(\.isInToolbar)) { item in
+                        ComponentView(component: item, placement: .panel)
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { router.open = nil }
                 }
@@ -33,103 +42,56 @@ struct PanelView: View {
 
     @ViewBuilder
     private func content(for panel: Component) -> some View {
-        let children = store.children(of: panel.key)
-        if children.isEmpty {
+        let body = store.children(of: panel.key).filter { !$0.isInToolbar }
+        if body.isEmpty {
             ContentUnavailableView(
                 "Nothing here yet",
                 systemImage: "square.dashed",
                 description: Text("Ask Mote to put something in this panel.")
             )
-        } else if let buttons = Self.barButtons(among: children) {
-            // History on its own gets the whole sheet, so it can open at the
-            // latest message; buttons asked for alongside it go in the top bar.
-            HistoryList(embedded: false)
-                .toolbar {
-                    ToolbarItemGroup(placement: .topBarLeading) {
-                        ForEach(buttons) { button in
-                            ComponentView(component: button, placement: .panel)
-                        }
-                    }
-                }
+        } else if let only = Self.standaloneList(in: body, sources: store.state.sources) {
+            // A conversation on its own gets the whole panel, so it can open at the latest message.
+            SourceList(component: only, standalone: true)
         } else {
             List {
-                ForEach(children) { child in
-                    section(for: child)
+                ForEach(body) { child in
+                    row(for: child, among: body)
                 }
             }
         }
     }
 
-    /// The buttons to put in the top bar, when a panel holds the conversation
-    /// and otherwise only buttons; nil for any other panel. Pure.
-    static func barButtons(among children: [Component]) -> [Component]? {
-        let lists = children.filter { $0.kind == .list }
-        let buttons = children.filter { $0.kind == .button }
-        guard lists.count == 1, lists[0].source == "chat.history", buttons.count == children.count - 1 else { return nil }
-        return buttons
-    }
-
     @ViewBuilder
-    private func section(for child: Component) -> some View {
-        switch (child.kind, child.source) {
-        case (.list, "chat.history"):
-            Section { HistoryList(embedded: true) }
-        case (.list, "settings.all"):
+    private func row(for child: Component, among siblings: [Component]) -> some View {
+        switch child.kind {
+        case .section:
+            let inside = store.children(of: child.key)
             Section {
-                ForEach(store.state.settings) { setting in
-                    SettingControl(setting: setting, placement: .panel)
+                ForEach(inside) { part in
+                    if part.kind == .list {
+                        SourceList(component: part)
+                    } else {
+                        ComponentView(component: part, placement: .panel)
+                    }
                 }
-            }
-        case (.list, "models.available"):
-            Section { ModelList() }
-        case (.list, "calendar.today"):
-            Section("Today") { CalendarList(span: .today) }
-        case (.list, "calendar.upcoming"):
-            Section("Next seven days") { CalendarList(span: .upcoming) }
-        case (.list, "reminders.open"):
-            Section("Reminders") { RemindersList() }
-        case (.list, "alarms.all"):
-            Section("Timers and alarms") { AlarmsList() }
-        case (.list, "memories.all"):
-            Section {
-                MemoriesList()
+            } header: {
+                if let title = child.text { Text(title) }
             } footer: {
-                Text("Swipe one away to forget it. The same on all your devices.")
+                if let footer = child.footer { Text(footer) }
             }
-        case (.list, _):
-            // A data source from a newer server than this build.
-            EmptyView()
+        case .list:
+            // Beside other things, a list is headed by what it shows.
+            SourceList(component: child, heading: siblings.count > 1 ? child.source.flatMap { store.state.sources?[$0]?.title } : nil)
         default:
             ComponentView(component: child, placement: .panel)
         }
     }
-}
 
-/// The AI models as a pick-one list. Tapping a row switches from the next reply.
-private struct ModelList: View {
-    @Environment(CanvasStore.self) private var store
-
-    var body: some View {
-        if let setting = store.setting("model") {
-            ForEach(setting.options ?? [], id: \.self) { option in
-                Button {
-                    store.set("model", to: .string(option.value))
-                } label: {
-                    HStack {
-                        Text(option.label)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        if setting.value.stringValue == option.value {
-                            Image(systemName: "checkmark")
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.tint)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(setting.value.stringValue == option.value ? .isSelected : [])
-            }
-        }
+    /// The panel's one list when that is all it holds and it is a
+    /// conversation; nil otherwise. Pure.
+    static func standaloneList(in body: [Component], sources: [String: SourceInfo]?) -> Component? {
+        guard body.count == 1, let only = body.first, only.kind == .list else { return nil }
+        let look = only.look ?? only.source.flatMap { sources?[$0]?.look }
+        return look == "messages" ? only : nil
     }
 }
