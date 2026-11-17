@@ -121,19 +121,17 @@ import Testing
         #expect(SettingControl.date(from: .string(text)) == date)
     }
 
-    @Test func theMiddleOfARowIsCentredOnTheScreen() {
+    @Test func theMiddleOfARowLinesUpWithTheOrb() {
         // Three buttons on the left and two on the right: the middle still gets
-        // equal room on both sides, so it stays under the orb (issue #5).
-        let room = CenteredRow.centerRoom(width: 800, leading: 156, trailing: 100, spacing: 12, besideTrailing: false, most: .infinity)
-        // A Duo in landscape with its status bar down the right: the orb's middle
-        // is 45 pt right of the row's, and the field is centred there instead.
-        let lopsided = CenteredRow.centerRoom(width: 800, leading: 0, trailing: 0, spacing: 12, offset: 45, besideTrailing: false, most: .infinity)
-        #expect(lopsided == CGFloat(2 * (400 - 45)), "equal room either side of the orb, inside the row")
-        #expect(room == CGFloat(800 - 2 * 168))
-        #expect(CenteredRow.centerRoom(width: 800, leading: 0, trailing: 0, spacing: 12, besideTrailing: false, most: 520) == 520)
-        #expect(CenteredRow.centerRoom(width: 300, leading: 200, trailing: 0, spacing: 12, besideTrailing: false, most: .infinity) == 0)
-        // On a folded Duo it uses the space beside the trailing corner instead.
-        #expect(CenteredRow.centerRoom(width: 800, leading: 156, trailing: 100, spacing: 12, besideTrailing: true, most: .infinity) == CGFloat(800 - 168 - 112))
+        // equal room either side of the orb's line (issue #5).
+        #expect(CenteredRow.centerRoom(width: 800, leading: 156, trailing: 100, spacing: 12) == CGFloat(800 - 2 * 168))
+        #expect(CenteredRow.centerRoom(width: 300, leading: 200, trailing: 0, spacing: 12) == 0)
+        // The orb 45 pt right of the row's middle (a Duo in landscape, its status
+        // bar down one side): equal room either side of the orb, inside the row.
+        #expect(CenteredRow.centerRoom(width: 800, leading: 0, trailing: 0, spacing: 12, offset: 45) == CGFloat(2 * (400 - 45)))
+        // A book-folded Duo: the orb in the middle of the right half. The field
+        // keeps to that half without any rule of its own about folds.
+        #expect(CenteredRow.centerRoom(width: 800, leading: 0, trailing: 0, spacing: 12, offset: 200) == 400)
     }
 
     @Test func aLongReplyStopsAboveTheBottomRow() {

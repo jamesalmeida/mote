@@ -16,6 +16,8 @@ struct CanvasView: View {
     @State private var fold: FoldDivision?
     /// Where the bottom row of the canvas starts; see `SlotsOverlay.onFloorChange`.
     @State private var floor: CGFloat?
+    /// The orb's middle on screen: the line centred slots line up on.
+    @State private var orbAxis: CGFloat?
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var wordsForPhoto = ""
@@ -36,12 +38,12 @@ struct CanvasView: View {
                 // Tapping an empty part of the canvas puts the keyboard away.
                 .onTapGesture(perform: Self.dismissKeyboard)
 
-            FoldAwareCenter(onFoldChange: { fold = $0 }) { side in
+            FoldAwareCenter(onFoldChange: { fold = $0 }, onCenterChange: { orbAxis = $0 }) { side in
                 orb(size: Self.orbSize(for: side))
             }
             .environment(\.canvasFloor, floor)
 
-            SlotsOverlay(onFloorChange: { floor = $0 })
+            SlotsOverlay(orbAxis: orbAxis, onFloorChange: { floor = $0 })
                 .environment(\.foldDivision, fold)
         }
         .overlay {

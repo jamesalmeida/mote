@@ -58,6 +58,9 @@ extension EnvironmentValues {
 /// and Duo). Reports the fold it found through `onFoldChange`.
 struct FoldAwareCenter<Content: View>: View {
     var onFoldChange: (FoldDivision?) -> Void = { _ in }
+    /// Where the content's middle is, in screen coordinates: the line anything
+    /// else centred on the canvas lines up on.
+    var onCenterChange: (CGFloat) -> Void = { _ in }
     @ViewBuilder var content: (_ side: CGFloat) -> Content
 
     var body: some View {
@@ -67,6 +70,7 @@ struct FoldAwareCenter<Content: View>: View {
             content(min(area.width, area.height))
                 .position(x: area.midX, y: area.midY)
                 .onChange(of: fold, initial: true) { _, fresh in onFoldChange(fresh) }
+                .onChange(of: geometry.frame(in: .global).minX + area.midX, initial: true) { _, axis in onCenterChange(axis) }
         }
         // Center on the physical screen, not the safe area: an open Duo keeps
         // its status items in a strip down one side, which would otherwise
