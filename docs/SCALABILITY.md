@@ -8,7 +8,7 @@
 
 ## Operating principles
 
-1. Single-user-now ≠ forever — migration story required **once the app is public**. Until then there is no backwards compatibility to keep: reshape or reset stored data instead of migrating it (James, 2026-11-17; see `docs/DESIGN.md`).
+1. Single-user-now ≠ forever — migration story required **from launch preparation on**. Until then, and only until then, there is no backwards compatibility to keep: reshape or reset stored data instead of migrating it (James, 2026-11-17; see `docs/DESIGN.md`).
 2. Greppable debt: `// scale: …` at call sites.
 3. Every model call is server-side and attributable to a user, so limits can be added in one place.
 

@@ -97,7 +97,7 @@ A new standard part still needs an app release once, for its renderer. After tha
 - `sendImage` and `shareScreen` actions → "run a tool" with parameters.
 - `setting` as its own type → a control bound to a value.
 
-**No backwards compatibility until the app is public.** Stored shapes, tool names and the app/server contract can change freely; stored screens are reshaped or reset, not carried in old forms.
+**No backwards compatibility yet.** This is temporary and ends when we get ready to launch. Until then, stored shapes, tool names and the app/server contract can change freely; stored screens are reshaped or reset, not carried in old forms. From launch preparation on, every such change needs a migration and has to work with installed builds.
 
 Model tools: `set_component` (create or replace by key), `remove_component`, `clear_screen`, `undo_last_change`, `set_setting`, `add_setting`, `remove_setting`. There is no capability-listing tool: the vocabulary, the current screen and the current settings are in the prompt every turn. A request that breaks a rule is answered with a sentence saying what to fix, so the model corrects itself instead of failing the turn. Every write is logged first, so "undo that" and clearing the screen are cheap and reversible.
 
