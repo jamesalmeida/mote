@@ -166,6 +166,17 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Permissions list (not yet on TestFlight)
+
+James asked Mote for "all of the things it has permission to access as well as things it can ask for permission but hasn't yet, with toggles" and it couldn't.
+
+- [x] `permissions` source (`PermissionCenter`): nine permissions, each allowed, partly allowed, off or not asked; refreshed when the app comes to the front
+- [x] General row option `toggle`: a switch for any yes/no field, whose flip runs the row's tap action
+- [x] `permission.request` command: asks if not yet asked, otherwise opens the Settings app (iOS lets an app ask once; only Settings changes the answer)
+- [x] `get_permissions` tool in a new `permissions` tool group, so Mote can say what it may use
+- [x] Verified in the iPad simulator against dev: Mote built a Permissions section in the settings drawer from James's words; flipping Calendar showed the system prompt and the row turned to Allowed; flipping an answered one opened Settings (the simulator landed on the Apps list rather than Mote's page); asked "what do you have permission to access", Mote called the tool and listed them correctly
+- [x] 151 server tests, 96 app tests
+
 ## Icon toggle (not yet on TestFlight; issue #2)
 
 - [x] `toggle` gains look `button` and an `iconOff` field: a round glass icon button that flips its setting, showing `icon` when on and `iconOff` (or the slashed form of `icon`) when off. General: any toggle setting, not just speech

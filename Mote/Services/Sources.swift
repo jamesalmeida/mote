@@ -25,7 +25,7 @@ enum FieldValue: Equatable {
 @MainActor
 enum Sources {
     /// The sources this build can show. Sent to the server with every turn.
-    static let names = ["chat", "memories", "settings", "models", "calendar.today", "calendar.upcoming", "reminders", "alarms"]
+    static let names = ["chat", "memories", "settings", "models", "calendar.today", "calendar.upcoming", "reminders", "alarms", "permissions"]
 
     enum Feed {
         /// Read in the view's body, so it redraws when what it reads changes.
@@ -65,6 +65,8 @@ enum Sources {
             return .streamed { phone { try await PhoneTools.shared.openReminders().map(row(for:)) } }
         case "alarms":
             return .observed { AlarmCenter.shared.entries.map(row(for:)) }
+        case "permissions":
+            return .observed { PermissionCenter.shared.entries.map(row(for:)) }
         default:
             return nil
         }
@@ -123,6 +125,13 @@ enum Sources {
         SourceRow(id: entry.id.uuidString, fields: [
             "id": .text(entry.id.uuidString), "title": .text(entry.title), "kind": .text(entry.kind.rawValue),
             "icon": .text(entry.kind == .timer ? "timer" : "alarm"), "firesAt": .date(entry.firesAt),
+        ])
+    }
+
+    static func row(for permission: PermissionCenter.Permission) -> SourceRow {
+        SourceRow(id: permission.id, fields: [
+            "id": .text(permission.id), "title": .text(permission.title), "icon": .text(permission.icon),
+            "status": .text(permission.state.words), "allowed": .bool(permission.state == .allowed),
         ])
     }
 

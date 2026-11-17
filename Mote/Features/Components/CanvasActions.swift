@@ -35,7 +35,7 @@ struct CanvasActions {
     let router: PanelRouter
 
     /// The commands a `run` action can name. Sent to the server as part of `Vocabulary.capability`.
-    static let commands = ["listen", "screen.share", "photo.send", "memory.forget", "reminder.complete", "alarm.cancel"]
+    static let commands = ["listen", "screen.share", "photo.send", "memory.forget", "reminder.complete", "alarm.cancel", "permission.request"]
 
     /// `row` is the list row the action belongs to, whose fields fill its `{field}` references.
     func run(_ action: Component.Action?, row: SourceRow? = nil) {
@@ -102,6 +102,9 @@ struct CanvasActions {
         case "alarm.cancel":
             guard let id = args["id"].flatMap(UUID.init(uuidString:)) else { return }
             try? AlarmCenter.shared.cancel(id: id)
+        case "permission.request":
+            guard let id = args["id"], !id.isEmpty else { return }
+            Task { await PermissionCenter.shared.request(id) }
         default:
             break
         }

@@ -79,6 +79,7 @@ export const componentFields = {
       subtitle: v.optional(v.string()),
       detail: v.optional(v.string()),
       checked: v.optional(v.string()),
+      toggle: v.optional(v.string()),
     }),
   ),
   tap: v.optional(actionValidator),

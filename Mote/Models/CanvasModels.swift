@@ -108,6 +108,8 @@ struct Component: Codable, Equatable, Identifiable {
         var detail: String?
         /// A field that, when true, puts a checkmark on the row.
         var checked: String?
+        /// A yes/no field shown as a switch; flipping it does the row's tap.
+        var toggle: String?
     }
 
     struct SwipeAction: Codable, Equatable {

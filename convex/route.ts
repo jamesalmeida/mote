@@ -75,6 +75,10 @@ export const TOOL_GROUPS = {
     asks: "do or build something an assistant app on a phone might not be able to do yet",
     tools: ["request_feature"],
   },
+  permissions: {
+    asks: "know, show or change which of the phone's data and features the assistant may use, such as the calendar, location, microphone or notifications",
+    tools: ["get_permissions"],
+  },
   connections: {
     asks: "use one of the outside services the person has connected",
     tools: [],

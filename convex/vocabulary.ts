@@ -168,7 +168,10 @@ export const MAX_DEPTH = 4;
 // needs, not by which source it shows, so any source with those fields can use it.
 
 export const LIST_LOOKS = {
-  rows: { doc: "one row per item from the row template: icon, title, subtitle, detail on the trailing side, checked for a checkmark", needs: [] },
+  rows: {
+    doc: "one row per item from the row template: icon, title, subtitle, detail on the trailing side, checked for a checkmark, toggle for a switch showing a yes/no field (flipping it does the row's tap)",
+    needs: [],
+  },
   messages: {
     doc: "a conversation: who spoke, what they said, any pictures; opens at the latest",
     needs: ["speaker", "text"],
@@ -182,7 +185,7 @@ export type ListLook = keyof typeof LIST_LOOKS;
 
 export type FieldType = "text" | "number" | "bool" | "date" | "pictures";
 
-export type RowTemplate = { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string };
+export type RowTemplate = { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string; toggle?: string };
 
 type SourceSpec = {
   doc: string;
@@ -274,6 +277,16 @@ export const SOURCES = {
     row: { icon: "{icon}", title: "{title}", detail: "{firesAt|countdown}" },
     swipe: [{ label: "Cancel", destructive: true, action: { kind: "run", command: "alarm.cancel", args: { id: "{id}" } } }],
   },
+  permissions: {
+    title: "What Mote can use",
+    empty: "Nothing to show.",
+    doc: "the phone's data and features Mote can use (calendar, reminders, location, notifications, alarms, microphone, speech recognition, camera, Live Activities) and whether each is allowed; its switch asks for one not yet asked, and otherwise opens the Settings app, the only place iOS lets a permission be changed",
+    fields: { id: "text", title: "text", status: "text", allowed: "bool", icon: "text" },
+    from: "phone",
+    look: "rows",
+    row: { icon: "{icon}", title: "{title}", subtitle: "{status}", toggle: "{allowed}" },
+    tap: { kind: "run", command: "permission.request", args: { id: "{id}" } },
+  },
 } as const satisfies Record<string, SourceSpec>;
 
 export type SourceName = keyof typeof SOURCES;
@@ -348,6 +361,10 @@ export const COMMANDS = {
   "memory.forget": { doc: "forget one memory", args: { id: { required: true, doc: "the memory's id" } } },
   "reminder.complete": { doc: "mark a reminder done", args: { id: { required: true, doc: "the reminder's id" } } },
   "alarm.cancel": { doc: "cancel a timer or alarm", args: { id: { required: true, doc: "its id" } } },
+  "permission.request": {
+    doc: "ask for one of the phone's permissions if it hasn't been asked yet, otherwise open Mote's page in the Settings app",
+    args: { id: { required: true, doc: "the permission's id from the permissions source" } },
+  },
 } as const satisfies Record<string, CommandSpec>;
 
 export type CommandName = keyof typeof COMMANDS;

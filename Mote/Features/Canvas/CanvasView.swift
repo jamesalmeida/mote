@@ -103,6 +103,8 @@ struct CanvasView: View {
                 AlarmCenter.shared.refresh()
                 RoutineCenter.shared.refresh()
                 PushCenter.shared.check()
+                // They may have just changed one in the Settings app.
+                Task { await PermissionCenter.shared.refresh() }
                 RoutineCenter.shared.sync()
                 // Sharing the screen turns on listening from other apps, and turns it off again.
                 ScreenShare.shared.onChange = { [conversation] sharing in conversation.setCompanion(sharing) }

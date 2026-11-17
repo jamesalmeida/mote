@@ -115,6 +115,8 @@ final class PhoneTools {
             return Self.json(try AlarmCenter.shared.cancel(id: id))
         case "location.current":
             return try await LocationFinder.shared.current()
+        case "permissions.list":
+            return await PermissionCenter.shared.list()
         case "routine.set":
             let routine = try await RoutineCenter.shared.set(RoutineCenter.plan(arguments, now: .now))
             return RoutineCenter.json(routine, now: .now, calendar: .current)

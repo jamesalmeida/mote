@@ -77,7 +77,7 @@ export type ComponentInput = {
   action?: ActionInput;
   items?: { label?: string; icon?: string; action?: ActionInput }[];
   source?: string;
-  row?: { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string };
+  row?: { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string; toggle?: string };
   tap?: ActionInput;
   swipe?: { label?: string; icon?: string; destructive?: boolean; action?: ActionInput }[];
 };
@@ -350,7 +350,7 @@ function buildList(
 
   if (input.row && typeof input.row === "object") {
     const row: NonNullable<Component["row"]> = {};
-    for (const part of ["icon", "title", "subtitle", "detail", "checked"] as const) {
+    for (const part of ["icon", "title", "subtitle", "detail", "checked", "toggle"] as const) {
       const value = clean(input.row[part], 200);
       if (!value) continue;
       const checked = checkTemplate(value, fields, `row.${part}`);

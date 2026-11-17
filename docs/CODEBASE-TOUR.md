@@ -68,6 +68,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one part, recursing into stacks), `SettingControl` (any control bound to a setting), `CanvasActions` (the six actions and the commands) + `PanelRouter`, `Vocabulary` (what this build can draw, sent with each turn). |
 | `Mote/Features/Panels/` | `PanelView` (a panel: top bar, sections, lists, rows), `SourceList` (any source in any look, with tap and swipe), `DrawerOverlay` (panels that slide in from a side). |
 | `Mote/Services/Sources.swift` | One provider per list source: live server queries (chat, memories), the phone (calendar, reminders, alarms) and the canvas (settings, models), all as rows of named fields. |
+| `Mote/Services/PermissionCenter.swift` | Every permission Mote uses and its state (allowed, partly, off, not asked), read again when the app comes to the front; `request` asks or opens Settings. Behind the `permissions` source and the `get_permissions` tool. |
 | `Mote/Services/Template.swift` | Fills `{field}` and `{field|format}` in row templates and actions. |
 | `Mote/Services/ShareExport.swift` | Any source as a text file for the share sheet (the `share` action), and `Presenter`, which shows a share sheet, alert or confirmation over whatever is in front. |
 | `Mote/Features/SafeMode/SafeModeView.swift` | Native escape hatch: undo, clear the screen, type to Mote, connections, status, `GSVBuildSection`. |

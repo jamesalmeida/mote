@@ -332,3 +332,19 @@ describe("a toggle drawn as an icon button (issue #2)", () => {
     expectError(build({ key: "sound", type: "toggle", slot: "top", bind: "handsFree", look: "button", icon: "star", iconOff: "Not A Symbol" }, []), "not an SF Symbol");
   });
 });
+
+describe("permissions with switches", () => {
+  test("a list of permissions comes with a switch on each row that asks or opens Settings", () => {
+    const list = build({ key: "access", type: "list", parent: "history_panel", source: "permissions" });
+    expect(list.ok && resolved(list.component)).toMatchObject({
+      row: { icon: "{icon}", title: "{title}", subtitle: "{status}", toggle: "{allowed}" },
+      tap: { kind: "run", command: "permission.request", args: { id: "{id}" } },
+    });
+  });
+
+  test("any row can show a switch for a yes/no field", () => {
+    const models = build({ key: "m", type: "list", parent: "history_panel", source: "models", row: { title: "{label}", toggle: "{selected}" } });
+    expect(models.ok && models.component.row).toEqual({ title: "{label}", toggle: "{selected}" });
+    expectError(build({ key: "m", type: "list", parent: "history_panel", source: "models", row: { title: "{label}", toggle: "{nope}" } }), "isn't a field");
+  });
+});

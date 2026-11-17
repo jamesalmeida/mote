@@ -73,7 +73,13 @@ struct SourceList: View {
             }
         }
         Group {
-            if let tap = component.tap {
+            let template = component.row ?? info?.row
+            if look == "rows", template?.toggle != nil {
+                // The switch is the control: flipping it does what tapping the row would.
+                TemplateRow(row: row, template: template) {
+                    if let tap = component.tap { actions.run(tap, row: row) }
+                }
+            } else if let tap = component.tap {
                 Button { actions.run(tap, row: row) } label: { drawn.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
             } else {
@@ -124,6 +130,8 @@ struct SourceList: View {
 struct TemplateRow: View {
     let row: SourceRow
     let template: Component.RowTemplate?
+    /// Called when the row's switch is flipped, if it has one.
+    var onToggle: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -151,6 +159,11 @@ struct TemplateRow: View {
             } else if let detail = Template.render(template?.detail, row) {
                 Text(detail)
                     .foregroundStyle(.secondary)
+            }
+            if let toggle = template?.toggle {
+                let isOn = Template.render(toggle, row) == "Yes"
+                Toggle(Template.render(template?.title, row) ?? "", isOn: Binding(get: { isOn }, set: { _ in onToggle?() }))
+                    .labelsHidden()
             }
             if let checked = template?.checked, Template.render(checked, row) == "Yes" {
                 Image(systemName: "checkmark")
