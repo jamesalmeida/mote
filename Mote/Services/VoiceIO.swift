@@ -176,6 +176,14 @@ final class VoiceIO {
 final class MicrophoneTap: @unchecked Sendable {
     private let lock = NSLock()
     private var receiver: (@Sendable (AVAudioPCMBuffer) -> Void)?
+    private var off = false
+
+    /// The person turned the microphone off (the `microphone` setting): its
+    /// sound goes nowhere, for every way Mote listens, until it is on again.
+    var muted: Bool {
+        get { lock.withLock { off } }
+        set { lock.withLock { off = newValue } }
+    }
 
     /// Set to start receiving, nil to stop.
     func listen(_ receiver: (@Sendable (AVAudioPCMBuffer) -> Void)?) {
@@ -183,7 +191,7 @@ final class MicrophoneTap: @unchecked Sendable {
     }
 
     func deliver(_ buffer: AVAudioPCMBuffer) {
-        let receiver = lock.withLock { self.receiver }
+        let receiver = lock.withLock { off ? nil : self.receiver }
         receiver?(buffer)
     }
 }

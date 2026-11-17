@@ -70,7 +70,7 @@ struct OrbView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Mote said: \(conversation.saying)")
         } else if store.flag("statusText", default: true) {
-            if let words = Self.captionText(phase: phase, heard: conversation.heardSoFar) {
+            if let words = Self.captionText(phase: phase, heard: conversation.heardSoFar, microphoneOn: store.flag("microphone", default: true)) {
                 Text(words)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -115,7 +115,9 @@ struct OrbView: View {
 
     /// While listening, the words heard so far replace the label: it is the
     /// only way to see that Mote understood before it answers.
-    static func captionText(phase: OrbPhase, heard: String) -> String? {
+    static func captionText(phase: OrbPhase, heard: String, microphoneOn: Bool = true) -> String? {
+        // Listening with the microphone off would look broken without saying so.
+        if phase == .listening, !microphoneOn { return "Microphone off" }
         let words = heard.trimmingCharacters(in: .whitespacesAndNewlines)
         if phase == .listening, !words.isEmpty { return latest(of: words) }
         return phase.caption

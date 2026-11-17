@@ -121,6 +121,7 @@ import Testing
 
     @Test func wordsHeardReplaceTheListeningLabel() {
         #expect(OrbView.captionText(phase: .listening, heard: "") == "Listening")
+        #expect(OrbView.captionText(phase: .listening, heard: "", microphoneOn: false) == "Microphone off")
         #expect(OrbView.captionText(phase: .listening, heard: " add a menu ") == "add a menu")
         #expect(OrbView.captionText(phase: .thinking, heard: "add a menu") == "Thinking", "only while listening")
     }

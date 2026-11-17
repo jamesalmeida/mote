@@ -97,10 +97,15 @@ final class Conversation {
         // made into speech plays out silently with its captions, and the rest
         // of the answer comes as text. Unmuting: the voice takes over from the
         // next sentence. Speech is only made while it can be heard (issue #8).
-        settings.whenSettingChanges { [weak self] key, _ in
-            guard key == "speakReplies", let self else { return }
-            self.voice.muted = !self.speaksAloud
+        settings.whenSettingChanges { [weak self] key, value in
+            guard let self else { return }
+            switch key {
+            case "speakReplies": self.voice.muted = !self.speaksAloud
+            case "microphone": VoiceIO.shared.microphone.muted = value == .bool(false)
+            default: break
+            }
         }
+        VoiceIO.shared.microphone.muted = !settings.flag("microphone", default: true)
     }
 
     /// The sentences of the current answer that came as text rather than speech.

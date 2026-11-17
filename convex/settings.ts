@@ -55,6 +55,9 @@ export const BUILTIN_SETTINGS: Definition[] = [
     default: "system",
   },
   { key: "handsFree", label: "Keep listening after each answer", kind: "toggle", default: true },
+  // Off, nothing from the microphone reaches Mote, in a conversation or on a
+  // call, without ending either (issue #14).
+  { key: "microphone", label: "Mote can hear you", kind: "toggle", default: true },
   { key: "speakReplies", label: "Speak answers out loud", kind: "toggle", default: true },
   { key: "voice", label: "Voice", kind: "choice", options: VOICE_OPTIONS, default: DEFAULT_VOICE },
   { key: "statusText", label: "Show what Mote is doing under the orb", kind: "toggle", default: true },
