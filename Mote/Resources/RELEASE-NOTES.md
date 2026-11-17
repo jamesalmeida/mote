@@ -4,6 +4,7 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 ## Unreleased
 
+- Whatever is in the middle of the top or bottom row now sits centred under the orb, even when the corners hold different numbers of buttons
 - See what Mote can use. Ask for "a list of your permissions in my settings": calendar, reminders, location, notifications, alarms, microphone, speech recognition, camera and Live Activities, each with a switch. Flipping one that hasn't been asked shows the phone's prompt; anything else opens the Settings app, the only place iOS lets you change it. Mote can also tell you out loud what it is allowed to use
 - An on/off setting can be one round icon button instead of a switch: "a single button that mutes and unmutes you" shows a speaker, or a crossed-out speaker when muted, and flips it when tapped. Works for any on/off setting
 

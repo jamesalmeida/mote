@@ -121,6 +121,17 @@ import Testing
         #expect(SettingControl.date(from: .string(text)) == date)
     }
 
+    @Test func theMiddleOfARowIsCentredOnTheScreen() {
+        // Three buttons on the left and two on the right: the middle still gets
+        // equal room on both sides, so it stays under the orb (issue #5).
+        let room = CenteredRow.centerRoom(width: 800, leading: 156, trailing: 100, spacing: 12, besideTrailing: false, most: .infinity)
+        #expect(room == 800 - 2 * 168)
+        #expect(CenteredRow.centerRoom(width: 800, leading: 0, trailing: 0, spacing: 12, besideTrailing: false, most: 520) == 520)
+        #expect(CenteredRow.centerRoom(width: 300, leading: 200, trailing: 0, spacing: 12, besideTrailing: false, most: .infinity) == 0)
+        // On a folded Duo it uses the space beside the trailing corner instead.
+        #expect(CenteredRow.centerRoom(width: 800, leading: 156, trailing: 100, spacing: 12, besideTrailing: true, most: .infinity) == 800 - 168 - 112)
+    }
+
     @Test func anIconToggleShowsWhichWayItIs() {
         #expect(IconToggle.symbol(isOn: true, icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill") == "speaker.wave.2.fill")
         #expect(IconToggle.symbol(isOn: false, icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill") == "speaker.slash.fill")

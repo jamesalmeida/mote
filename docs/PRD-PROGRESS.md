@@ -166,6 +166,12 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Middle of a row centred under the orb (not yet on TestFlight; issue #5)
+
+- [x] A row's middle slot was centred in the space the corners left, so three buttons on the left and two on the right pushed it right, and a button in one bottom corner pushed the message field the other way. `CenteredRow` now centres it on the screen and gives it equal room either side of the wider corner; on a book-folded Duo it still sits against the trailing corner, on the orb's page
+- [x] Verified on the iPad simulator: the top-centre button moved from 23 pt right of centre to centre; the message field stays centred alone and with a camera button in the bottom-right corner
+- [ ] Not reproduced: the field "left of centre when alone" in #5. Alone in its row it measured centred in portrait and landscape; on an iPhone the trade-off is a narrower field when a corner holds a button
+
 ## Filing issues on request (server only, on dev)
 
 - [x] Mote told James a request it had filed (#5) was "not a GitHub issue" because it had no GitHub connection. Its instructions never said where requests go. Now the tool's result (`filedAs`) and the prompt say it is an issue in Mote's GitHub repository, needing no connection on the person's side. Mote still just says it passed it on to the people who make Mote, mentions GitHub only if asked, and never denies it (James, 2026-11-17). It is also for "file an issue", bug reports and feedback, not only things Mote can't do
