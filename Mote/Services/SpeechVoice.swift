@@ -28,8 +28,11 @@ final class SpeechVoice {
             }
         }
     }
-    /// Speaks silently: everything carries on at speaking pace, sentence by
-    /// sentence, just without sound. Can change mid-reply, either way.
+    /// True while anything is queued or sounding (silently or not).
+    var isSpeaking: Bool { pump != nil }
+
+    /// Plays what is already queued without sound, at its own pace, so its
+    /// captions stay in step. Can change mid-reply, either way.
     var muted: Bool {
         get { player.muted }
         set { player.muted = newValue }

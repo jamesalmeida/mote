@@ -79,21 +79,33 @@ final class Conversation {
         }
         listener.onMicrophoneLost = { [weak self] in self?.audioReturned() }
         voice.onSentence = { [weak self] sentence in
-            self?.saying = sentence ?? ""
+            guard let self else { return }
+            // When the voice has said all it was given and the rest of the
+            // answer came as text, the text takes over the caption.
+            if sentence == nil, !self.shownAsText.isEmpty {
+                self.saying = self.textCaption
+            } else {
+                self.saying = sentence ?? ""
+            }
         }
         voice.onSound = { [weak self] in
             guard let self, self.phase == .thinking else { return }
             self.phase = .speaking
         }
         listener.onLevel = { [level] in level.set($0) }
-        // Muting turns the sound down, it doesn't stop the answer: it carries
-        // on silently with captions, and unmuting brings the sound back
-        // mid-sentence (issue #8). Either way, at any point in a reply.
+        // Muting mid-answer: the sound goes off at once, what was already
+        // made into speech plays out silently with its captions, and the rest
+        // of the answer comes as text. Unmuting: the voice takes over from the
+        // next sentence. Speech is only made while it can be heard (issue #8).
         settings.whenSettingChanges { [weak self] key, _ in
             guard key == "speakReplies", let self else { return }
             self.voice.muted = !self.speaksAloud
         }
     }
+
+    /// The sentences of the current answer that came as text rather than speech.
+    @ObservationIgnored private var shownAsText: [String] = []
+    private var textCaption: String { shownAsText.joined(separator: " ") }
 
     /// Whether replies can be heard. Alongside another app (screen sharing)
     /// the answer can only be heard, whatever the setting says.
@@ -455,15 +467,23 @@ final class Conversation {
         saying = ""
         log.debug("heard: \(text, privacy: .public)")
 
-        // Every reply is spoken; muted, silently (see `speaksAloud`).
-        voice.muted = !speaksAloud
+        // Each sentence is spoken or shown as it arrives, by whether speech is
+        // on at that moment (see `speaksAloud`, and `whenSettingChanges` above).
+        voice.muted = false
+        shownAsText = []
         let asked = ContinuousClock.now
         var reply = ""
         var sentences = SentenceSplitter()
         var firstWords: Duration?
 
         func say(_ chunk: String) {
-            voice.enqueue(chunk)
+            if speaksAloud {
+                voice.enqueue(chunk)
+            } else {
+                shownAsText.append(chunk.trimmingCharacters(in: .whitespacesAndNewlines))
+                // While muted speech is still playing out, its captions keep the stage.
+                if !voice.isSpeaking { saying = textCaption }
+            }
         }
 
         // A broadcast that has gone is only declared over once this turn has been
@@ -531,8 +551,30 @@ final class Conversation {
             Breadcrumbs.shared.note("spoken: \(after ?? "no sound started")")
         }
         lastVoice = voice.summary
+        // An answer that ended as text stays up long enough to read.
+        if !shownAsText.isEmpty {
+            saying = textCaption
+            leaveCaptionUp(for: Self.readingTime(for: textCaption))
+        }
         if !Task.isCancelled { settle() }
         return !Task.isCancelled
+    }
+
+    /// Takes a text answer's caption down once there has been time to read it.
+    private func leaveCaptionUp(for time: Duration) {
+        sayingFade?.cancel()
+        sayingFade = Task { [weak self] in
+            try? await Task.sleep(for: time)
+            guard !Task.isCancelled else { return }
+            self?.saying = ""
+        }
+    }
+
+    /// Long enough to read `text` at an unhurried pace: never under six
+    /// seconds, never over a minute.
+    static func readingTime(for text: String) -> Duration {
+        let words = text.split(whereSeparator: \.isWhitespace).count
+        return .seconds(min(max(Double(words) * 0.45, 6), 60))
     }
 
     /// There is no screen to put an error on, so Mote says it. The exact
