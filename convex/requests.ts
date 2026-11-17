@@ -23,8 +23,8 @@ import { internalAction, internalMutation, type ActionCtx } from "./_generated/s
  */
 
 const limiter = new RateLimiter(components.rateLimiter, {
-  requestsPerInstall: { kind: "token bucket", rate: 10, period: 24 * HOUR, capacity: 10 },
-  requestsGlobal: { kind: "fixed window", rate: 60, period: 24 * HOUR },
+  requestsPerInstall: { kind: "token bucket", rate: 100, period: 24 * HOUR, capacity: 100 },
+  requestsGlobal: { kind: "fixed window", rate: 300, period: 24 * HOUR },
 });
 
 export const MAX_TITLE_CHARS = 100;
