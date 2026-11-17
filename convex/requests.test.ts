@@ -65,7 +65,7 @@ describe("filing a request", () => {
 
   test("opens an issue, labelled, with the token and without the person", async () => {
     const { t, file } = await setup();
-    expect(await file("Export chat history")).toEqual({ ok: true, passedOn: true, askedBefore: false });
+    expect(await file("Export chat history")).toMatchObject({ ok: true, passedOn: true, filedAs: expect.stringContaining("GitHub"), askedBefore: false });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("https://api.github.com/repos/someone/somewhere/issues");
     expect(calls[0].authorization).toBe("Bearer secret-token");
@@ -77,7 +77,7 @@ describe("filing a request", () => {
   test("the same request again adds to the issue instead of opening another", async () => {
     const { t, file } = await setup();
     await file("Export chat history");
-    expect(await file("Chat history export", "They asked to email the chat to themselves.")).toEqual({ ok: true, passedOn: true, askedBefore: true });
+    expect(await file("Chat history export", "They asked to email the chat to themselves.")).toMatchObject({ ok: true, passedOn: true, filedAs: expect.stringContaining("GitHub"), askedBefore: true });
     expect(calls[1].url).toBe("https://api.github.com/repos/someone/somewhere/issues/7/comments");
     expect(calls[1].body.body).toContain("email the chat");
     expect(await t.run((ctx) => ctx.db.query("requests").collect())).toMatchObject([{ issue: 7, asks: 2 }]);

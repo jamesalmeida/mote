@@ -72,7 +72,7 @@ export const TOOL_GROUPS = {
     tools: ["set_routine", "remove_routine", "get_routines"],
   },
   requests: {
-    asks: "do or build something an assistant app on a phone might not be able to do yet",
+    asks: "do or build something an assistant app on a phone might not be able to do yet, or file an issue, bug report or feedback about the app",
     tools: ["request_feature"],
   },
   permissions: {

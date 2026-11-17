@@ -136,7 +136,10 @@ async function post(to: Destination, path: string, body: unknown): Promise<Poste
   }
 }
 
-export type Filed = { ok: true; passedOn: true; askedBefore: boolean } | { ok: false; error: string };
+/** `filedAs` is said plainly so the model never claims it isn't an issue. */
+export type Filed = { ok: true; passedOn: true; filedAs: string; askedBefore: boolean } | { ok: false; error: string };
+
+const FILED_AS = "an issue in Mote's own GitHub repository, where the people who build Mote track what to make next";
 
 /**
  * Open an issue for something Mote couldn't do, or add to the one already
@@ -162,7 +165,7 @@ export async function fileRequest(
     const noted = await post(to, `/issues/${claimed.issue}/comments`, { body: `Asked for again.\n\n${wanted}` });
     if (noted.ok) {
       await ctx.runMutation(internal.requests.record, { slug, title, issue: claimed.issue });
-      return { ok: true, passedOn: true, askedBefore: true };
+      return { ok: true, passedOn: true, filedAs: FILED_AS, askedBefore: true };
     }
     // The issue has gone (deleted, or moved to another repository): start a new one.
     if (noted.status !== 404 && noted.status !== 410) {
@@ -181,7 +184,7 @@ export async function fileRequest(
     return failed;
   }
   await ctx.runMutation(internal.requests.record, { slug, title, issue: opened.number });
-  return { ok: true, passedOn: true, askedBefore: false };
+  return { ok: true, passedOn: true, filedAs: FILED_AS, askedBefore: false };
 }
 
 /** The same thing as a function to run by hand or from a test. */

@@ -166,6 +166,11 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Filing issues on request (server only, on dev)
+
+- [x] Mote told James a request it had filed (#5) was "not a GitHub issue" because it had no GitHub connection. Its instructions never said where requests go. Now the prompt, the tool description and the tool's result (`filedAs`) all say it is an issue in Mote's GitHub repository, needing no connection on the person's side; and it is also for "file an issue", bug reports and feedback, not only things Mote can't do
+- [x] Verified on dev in both routing modes: "Make a GitHub issue that…" filed one and said so; asked again, it said it was already filed
+
 ## Permissions list (not yet on TestFlight)
 
 James asked Mote for "all of the things it has permission to access as well as things it can ask for permission but hasn't yet, with toggles" and it couldn't.
