@@ -86,23 +86,19 @@ final class Conversation {
             self.phase = .speaking
         }
         listener.onLevel = { [level] in level.set($0) }
-        settings.whenSettingChanges { [weak self] key, value in
-            guard key == "speakReplies", value == .bool(false) else { return }
-            self?.silence()
+        // Muting turns the sound down, it doesn't stop the answer: it carries
+        // on silently with captions, and unmuting brings the sound back
+        // mid-sentence (issue #8). Either way, at any point in a reply.
+        settings.whenSettingChanges { [weak self] key, _ in
+            guard key == "speakReplies", let self else { return }
+            self.voice.muted = !self.speaksAloud
         }
     }
 
-    /// True while an answer is being received or spoken.
-    @ObservationIgnored private var answering = false
-    /// The answer received so far, for showing it when speech is turned off part way.
-    @ObservationIgnored private var replySoFar = ""
-
-    /// Speech was turned off: stop talking now, and show the answer instead.
-    private func silence() {
-        guard answering, !companion else { return }
-        voice.stop()
-        saying = replySoFar.trimmingCharacters(in: .whitespacesAndNewlines)
-        if phase == .speaking { phase = .thinking }
+    /// Whether replies can be heard. Alongside another app (screen sharing)
+    /// the answer can only be heard, whatever the setting says.
+    private var speaksAloud: Bool {
+        companion || settings.flag("speakReplies", default: true)
     }
 
     /// The one gesture. What a tap means depends on what Mote is doing.
@@ -459,21 +455,14 @@ final class Conversation {
         saying = ""
         log.debug("heard: \(text, privacy: .public)")
 
-        // Alongside another app the answer can only be heard, whatever the setting says.
-        // Read each time, not once: muting part way through stops the voice at
-        // once and the rest appears as a caption (issue #8), and unmuting
-        // speaks from the next sentence.
-        var aloud: Bool { companion || settings.flag("speakReplies", default: true) }
-        answering = true
-        defer { answering = false }
+        // Every reply is spoken; muted, silently (see `speaksAloud`).
+        voice.muted = !speaksAloud
         let asked = ContinuousClock.now
         var reply = ""
-        replySoFar = ""
         var sentences = SentenceSplitter()
         var firstWords: Duration?
 
         func say(_ chunk: String) {
-            guard aloud else { return }
             voice.enqueue(chunk)
         }
 
@@ -513,9 +502,6 @@ final class Conversation {
                     if firstWords == nil { firstWords = ContinuousClock.now - asked }
                     reply += piece
                     lastReply = reply
-                    // With speech off, the caption is the only place the answer appears.
-                    if !aloud { saying = reply.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    replySoFar = reply
                     // Start talking at the first whole sentence instead of waiting for the end.
                     sentences.push(piece).forEach(say)
                 case .done(let model):
@@ -544,30 +530,9 @@ final class Conversation {
             let after = voice.summary?.soundAfter.map { "sound after \($0.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))" }
             Breadcrumbs.shared.note("spoken: \(after ?? "no sound started")")
         }
-        if aloud {
-            lastVoice = voice.summary
-        } else {
-            leaveCaptionUp(for: Self.readingTime(for: saying))
-        }
+        lastVoice = voice.summary
         if !Task.isCancelled { settle() }
         return !Task.isCancelled
-    }
-
-    /// Takes a silent reply's caption down once there has been time to read it.
-    private func leaveCaptionUp(for time: Duration) {
-        sayingFade?.cancel()
-        sayingFade = Task { [weak self] in
-            try? await Task.sleep(for: time)
-            guard !Task.isCancelled else { return }
-            self?.saying = ""
-        }
-    }
-
-    /// Long enough to read `text` at an unhurried pace: never under six
-    /// seconds, never over a minute.
-    static func readingTime(for text: String) -> Duration {
-        let words = text.split(whereSeparator: \.isWhitespace).count
-        return .seconds(min(max(Double(words) * 0.45, 6), 60))
     }
 
     /// There is no screen to put an error on, so Mote says it. The exact

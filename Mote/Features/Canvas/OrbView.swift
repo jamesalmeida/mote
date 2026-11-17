@@ -45,7 +45,8 @@ struct OrbView: View {
 
     @ViewBuilder
     private func caption(for phase: OrbPhase) -> some View {
-        if store.flag("captions", default: true), !conversation.saying.isEmpty {
+        // Muted, the captions are how the answer comes across, whatever the captions setting says.
+        if store.flag("captions", default: true) || !store.flag("speakReplies", default: true), !conversation.saying.isEmpty {
             // Mote's own words: what it is saying now, or its answer when it isn't speaking aloud.
             let words = Text(conversation.saying)
                 .font(.callout)

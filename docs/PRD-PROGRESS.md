@@ -177,7 +177,7 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 
 ## Muting mid-reply, and layouts for wide screens (not yet on TestFlight; issues #8, #9)
 
-- [x] #8: a reply decided once, at its start, whether to speak. Now `CanvasStore.whenSettingChanges` tells the conversation whenever a setting changes (a control here, or another device through the live canvas), and turning `speakReplies` off stops the voice at once and shows the answer as text; whether to speak is read per sentence. Verified on the simulator by muting from the server mid-answer
+- [x] #8: a reply decided once, at its start, whether to speak. Now muting is the volume, not a different way of answering: every reply is spoken, and `speakReplies` off plays it silently (`StreamedAudioPlayer.muted`, the player node's volume). The playback timeline stays the one source of where Mote is, so captions follow it sentence by sentence while muted and unmuting picks up mid-sentence. `CanvasStore.whenSettingChanges` tells the conversation when the setting changes (a control here, or another device). While muted the captions show whatever the captions setting says. Cost: muted replies are still synthesised. Verified on the simulator: muted mid-answer, the captions carried on sentence by sentence; unmuted, it carried on with sound
 - [x] #9: any part can have a `wide` form (another slot, another look, or hidden) used when the canvas is wider than tall. `CanvasStore.isWide` is set in one place from the canvas's own size; every placement lookup goes through `Component.shaped(wide:)`. The model built "top-right buttons into a column down the right in landscape" from James's words; checked on the simulator with `-moteDebugWide YES`
 - [x] 153 server tests, 100 app tests
 

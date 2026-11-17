@@ -28,6 +28,12 @@ final class SpeechVoice {
             }
         }
     }
+    /// Speaks silently: everything carries on at speaking pace, sentence by
+    /// sentence, just without sound. Can change mid-reply, either way.
+    var muted: Bool {
+        get { player.muted }
+        set { player.muted = newValue }
+    }
     /// Called once per reply, at the moment sound actually starts. Until then
     /// Mote is still fetching its voice, which is not yet speaking.
     var onSound: (() -> Void)?

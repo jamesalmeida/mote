@@ -17,6 +17,12 @@ final class StreamedAudioPlayer {
     private var queue = PlaybackQueue()
     private var rampUp: Task<Void, Never>?
 
+    /// Plays on, silently: the words keep their timing, so captions follow
+    /// them and turning the sound back on picks up mid-sentence (issue #8).
+    var muted = false {
+        didSet { io.player.volume = muted ? 0 : 1 }
+    }
+
     /// Called on the main actor with the output loudness (0...1) while playing.
     var onLevel: ((Double) -> Void)? {
         didSet { io.onOutputLevel = onLevel }
@@ -25,8 +31,10 @@ final class StreamedAudioPlayer {
     init() {
         // A rebuilt engine has a new player with an empty timeline.
         io.whenRebuilt { [weak self] in
-            self?.queue = PlaybackQueue()
-            self?.chunker = PCMChunker()
+            guard let self else { return }
+            self.queue = PlaybackQueue()
+            self.chunker = PCMChunker()
+            self.io.player.volume = self.muted ? 0 : 1
         }
     }
 
@@ -108,6 +116,7 @@ final class StreamedAudioPlayer {
     private func startIfNeeded() throws {
         let fresh = !io.isRunning
         try io.start()
+        io.player.volume = muted ? 0 : 1
         if !io.player.isPlaying { io.player.play() }
         // Echo cancellation needs a moment to learn the room. Starting quietly
         // and coming up to full volume keeps Mote's first words out of the

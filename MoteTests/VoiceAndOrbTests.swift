@@ -83,12 +83,6 @@ import Testing
         #expect(SpeechVoice.sentence(at: 0, in: []) == nil)
     }
 
-    @MainActor @Test func aSilentReplyStaysUpLongEnoughToRead() {
-        #expect(Conversation.readingTime(for: "Yes.") == .seconds(6))
-        #expect(Conversation.readingTime(for: Array(repeating: "word", count: 40).joined(separator: " ")) == .seconds(18))
-        #expect(Conversation.readingTime(for: Array(repeating: "word", count: 500).joined(separator: " ")) == .seconds(60))
-    }
-
     @Test func captionsFitTheSmallestPhoneAndStopGrowingOnAnIPad() {
         #expect(OrbView.captionWidth(orb: 140) <= 320 - 2 * 12)
         #expect(OrbView.captionWidth(orb: 260) == 460)
