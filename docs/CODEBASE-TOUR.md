@@ -68,6 +68,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one part, recursing into stacks), `SettingControl` (any control bound to a setting), `CanvasActions` (the six actions and the commands) + `PanelRouter`, `Vocabulary` (what this build can draw, sent with each turn). |
 | `Mote/Features/Panels/` | `PanelView` (a panel: top bar, sections, lists, rows), `SourceList` (any source in any look, with tap and swipe), `DrawerOverlay` (panels that slide in from a side). |
 | `Mote/Services/Sources.swift` | One provider per list source: live server queries (chat, memories), the phone (calendar, reminders, alarms) and the canvas (settings, models), all as rows of named fields. |
+| `Mote/Services/VoiceIO.swift` | The one audio engine: microphone in, Mote's voice out, voice processing on so the person can talk over Mote. `heldOpen` for a conversation or screen sharing; `release` otherwise. |
+| `Mote/Features/Conversation/BargeIn.swift` | Whether words heard while Mote answers are the person talking over it. Pure. |
 | `Mote/Services/PermissionCenter.swift` | Every permission Mote uses and its state (allowed, partly, off, not asked), read again when the app comes to the front; `request` asks or opens Settings. Behind the `permissions` source and the `get_permissions` tool. |
 | `Mote/Services/Template.swift` | Fills `{field}` and `{field|format}` in row templates and actions. |
 | `Mote/Services/ShareExport.swift` | Any source as a text file for the share sheet (the `share` action), and `Presenter`, which shows a share sheet, alert or confirmation over whatever is in front. |
@@ -116,6 +118,8 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 9. Build number lives in `project.yml` in **two** places (project base and the `Mote` target). Bump both, then regenerate.
 
 ## Traps
+
+- All audio goes through `VoiceIO`. A second `AVAudioEngine`, or `AVSpeechSynthesizer.speak`, plays outside the echo reference and Mote will hear itself while listening for interruptions.
 
 - Anything centred on the canvas lines up on the orb's reported middle (`FoldAwareCenter.onCenterChange` → `SlotsOverlay.orbAxis`), never on its own idea of the screen's middle. The orb ignores the safe area and moves to one side of a fold; the slots sit in the safe area.
 

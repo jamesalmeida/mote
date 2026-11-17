@@ -166,6 +166,14 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Talking over Mote (not yet on TestFlight; issue #10, part A)
+
+- [x] `VoiceIO`: one audio engine for the microphone and everything Mote says, with voice processing (echo cancellation) on the input. Echo cancellation only works when the played audio goes through the same voice-processing unit, so the three separate paths (listener's engine, the neural voice's engine, `AVSpeechSynthesizer` playing on its own) are now one. The phone's voice renders to buffers (`AVSpeechSynthesizer.write`) and plays through the same player. The engine is rebuilt on a route change and tells its users (`whenRebuilt`). The voice ramps up for 200 ms while echo cancellation settles
+- [x] `AudioRoute`: one session, `.playAndRecord` / `.voiceChat`, speaker, mixing with other audio
+- [x] `Conversation`: a conversation keeps the microphone open while Mote thinks and speaks (`converse`, `sendReply`). Words heard during an answer interrupt it (`BargeIn`: two words, or a cue word like "wait"; not Mote's own sentence leaking back; not before echo cancellation has settled; never where voice processing couldn't start). Words heard while it is still thinking are sent with the original message as a correction. Screen sharing is the same conversation, held in the background
+- [x] Simulator: replies speak through the new engine (thinking → speaking → idle); starting a conversation fails as before for want of a speech model, with no crash. 99 app tests
+- [ ] Not verified on a device: echo cancellation, talking over Mote, corrections, the microphone indicator while a typed reply is spoken (the engine has the microphone too), Bluetooth headsets, and screen sharing on the new engine. Needs TestFlight
+
 ## Rows centred on the orb, and captions above the bottom row (not yet on TestFlight)
 
 - [x] Still off centre on James's iPhone Duo in landscape after `2026.11.17.2`. Root cause: two places each worked out "the middle" (the orb from the physical screen or the fold's usable side, the slots from the safe area). Now there is one: `FoldAwareCenter` reports where it put the orb (`onCenterChange`), and `SlotsOverlay` lines the top and bottom centers up on that line (`CenteredRow.centerOffset`), with equal room either side up to the nearer corner. The book-fold special case (`centerWidth`, `centerBesideTrailing`) is gone: centring on the orb keeps the field on its page by itself. The generated vocabulary tells the model the rule. (A first attempt recomputed the screen's middle from safe-area insets, a second copy of the orb's maths; replaced, at James's request, by this.)

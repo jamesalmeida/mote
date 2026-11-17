@@ -1,71 +1,54 @@
 import AVFoundation
 
-/// Plays PCM audio as it arrives from the network, so a sentence starts
-/// sounding before all of it has been downloaded.
+/// Plays Mote's voice through `VoiceIO`'s player, as it arrives, so a
+/// sentence starts sounding before all of it has been downloaded. Both the
+/// server's neural voice (16-bit PCM over the network) and the phone's own
+/// voice (rendered to buffers) come through here, so both are in the
+/// microphone's echo reference and the person can talk over either.
 ///
-/// Samples are scheduled back to back on one player node; `drain()` waits for
-/// what has been scheduled to finish sounding. Progress is read from the
-/// player's clock rather than per-buffer callbacks, so a route change or a
-/// stopped engine can never leave a caller waiting forever.
+/// Samples are scheduled back to back; `drain()` waits for what has been
+/// scheduled to finish sounding. Progress is read from the player's clock
+/// rather than per-buffer callbacks, so a route change or a stopped engine
+/// can never leave a caller waiting forever.
 @MainActor
 final class StreamedAudioPlayer {
-    enum Failure: Error {
-        /// There is nowhere for sound to go right now.
-        case noOutput
-    }
-
-    private let engine = AVAudioEngine()
-    private let node = AVAudioPlayerNode()
-    private let format: AVAudioFormat
+    private var io: VoiceIO { .shared }
     private var chunker = PCMChunker()
     private var queue = PlaybackQueue()
-    private var running = false
-    private var tapInstalled = false
-
-    /// Keep the engine running between replies instead of starting it for
-    /// each one. Set while the app is being talked to from the background,
-    /// where iOS won't let audio start, only continue.
-    var staysRunning = false
+    private var rampUp: Task<Void, Never>?
 
     /// Called on the main actor with the output loudness (0...1) while playing.
-    var onLevel: ((Double) -> Void)?
-
-    init(sampleRate: Double) {
-        format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
-        engine.attach(node)
-        // Held open, the engine has to come straight back after the audio
-        // setup changes; waiting for the next reply would mean starting it
-        // from the background, which iOS may refuse.
-        NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.resumeIfHeldOpen() }
-        }
+    var onLevel: ((Double) -> Void)? {
+        didSet { io.onOutputLevel = onLevel }
     }
 
-    private func resumeIfHeldOpen() {
-        guard staysRunning, running, !engine.isRunning else { return }
-        do {
-            try engine.start()
-            Breadcrumbs.shared.note("speaker: restarted after the audio setup changed")
-        } catch {
-            Breadcrumbs.shared.note("speaker: couldn't restart (\(error.localizedDescription))")
+    init() {
+        // A rebuilt engine has a new player with an empty timeline.
+        io.whenRebuilt { [weak self] in
+            self?.queue = PlaybackQueue()
+            self?.chunker = PCMChunker()
         }
     }
 
     /// Adds raw 16-bit little-endian mono PCM to the end of what is playing.
-    /// Starts the engine on first use. Throws if audio can't start.
+    /// Starts the audio on first use. Throws if it can't start.
     func schedule(_ data: Data) throws {
         let samples = chunker.push(data)
         guard !samples.isEmpty else { return }
-        try startIfNeeded()
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: io.voiceFormat, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
         buffer.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { source in
             buffer.floatChannelData![0].update(from: source.baseAddress!, count: samples.count)
         }
-        node.scheduleBuffer(buffer)
-        queue.queue(seconds: Double(samples.count) / format.sampleRate, playerTime: playerTime ?? 0)
+        try schedule(buffer)
+    }
+
+    /// Adds a buffer already in `VoiceIO.voiceFormat`.
+    func schedule(_ buffer: AVAudioPCMBuffer) throws {
+        guard buffer.frameLength > 0 else { return }
+        try startIfNeeded()
+        io.player.scheduleBuffer(buffer)
+        queue.queue(seconds: Double(buffer.frameLength) / io.voiceFormat.sampleRate, playerTime: playerTime ?? 0)
     }
 
     /// Marks the end of one piece of audio: a stray half sample must not shift
@@ -78,35 +61,24 @@ final class StreamedAudioPlayer {
     func drain() async {
         // Never longer than the audio itself plus a margin, whatever the clock says.
         let limit = ContinuousClock.now + .seconds(queue.remaining(playerTime: playerTime ?? 0) + 3)
-        while running, !Task.isCancelled, ContinuousClock.now < limit {
-            guard engine.isRunning, let remaining = remainingSeconds, remaining > 0 else { return }
+        while !Task.isCancelled, ContinuousClock.now < limit {
+            guard io.engine.isRunning, let remaining = remainingSeconds, remaining > 0 else { return }
             try? await Task.sleep(for: .milliseconds(min(Int(remaining * 1_000) + 20, 100)))
         }
     }
 
-    /// Starts the engine now, with nothing to play yet.
+    /// Starts the audio now, with nothing to play yet.
     func warmUp() throws {
         try startIfNeeded()
     }
 
-    /// Cuts the sound off and forgets anything scheduled.
+    /// Cuts the sound off and forgets anything scheduled. The engine, and
+    /// with it the microphone, keeps running.
     func stop() {
-        guard running else { return }
-        if staysRunning {
-            // Silence the player but leave the engine going.
-            node.stop()
-            queue = PlaybackQueue()
-            chunker = PCMChunker()
-            onLevel?(0)
-            return
-        }
-        running = false
-        node.stop()
-        if tapInstalled {
-            engine.mainMixerNode.removeTap(onBus: 0)
-            tapInstalled = false
-        }
-        engine.stop()
+        rampUp?.cancel()
+        io.player.stop()
+        if io.isRunning { io.player.play() }
+        io.engine.mainMixerNode.outputVolume = 1
         queue = PlaybackQueue()
         chunker = PCMChunker()
         onLevel?(0)
@@ -114,7 +86,7 @@ final class StreamedAudioPlayer {
 
     /// Seconds of scheduled audio not yet played, or nil if nothing is rendering.
     private var remainingSeconds: Double? {
-        guard engine.isRunning else { return nil }
+        guard io.engine.isRunning else { return nil }
         // No clock yet means the first buffers haven't reached the hardware.
         guard let playerTime else { return queue.endsAt > 0 ? 0.05 : 0 }
         return queue.remaining(playerTime: playerTime)
@@ -127,44 +99,30 @@ final class StreamedAudioPlayer {
 
     /// Where the player is on its own timeline, in seconds. Nil until sound is rendering.
     var playerTime: Double? {
-        guard let renderTime = node.lastRenderTime, renderTime.isSampleTimeValid,
-              let time = node.playerTime(forNodeTime: renderTime)
+        guard let renderTime = io.player.lastRenderTime, renderTime.isSampleTimeValid,
+              let time = io.player.playerTime(forNodeTime: renderTime)
         else { return nil }
         return Double(time.sampleTime) / time.sampleRate
     }
 
     private func startIfNeeded() throws {
-        guard !running else {
-            // A route change (headphones in or out) stops the engine; pick up where it left off.
-            if !engine.isRunning { try engine.start() }
-            if !node.isPlaying { node.play() }
-            return
+        let fresh = !io.isRunning
+        try io.start()
+        if !io.player.isPlaying { io.player.play() }
+        // Echo cancellation needs a moment to learn the room. Starting quietly
+        // and coming up to full volume keeps Mote's first words out of the
+        // microphone meanwhile.
+        if fresh || !io.settled() {
+            let mixer = io.engine.mainMixerNode
+            mixer.outputVolume = 0.3
+            rampUp?.cancel()
+            rampUp = Task { @MainActor in
+                for step in 1...8 {
+                    try? await Task.sleep(for: .milliseconds(25))
+                    guard !Task.isCancelled else { return }
+                    mixer.outputVolume = 0.3 + 0.7 * Float(step) / 8
+                }
+            }
         }
-        // The output can be missing for a moment while the audio route is
-        // changing (a call ending, headphones connecting). Starting the engine
-        // then is a crash, not an error, so check first; the caller falls back
-        // to the phone's own voice.
-        let hardware = engine.outputNode.outputFormat(forBus: 0)
-        guard hardware.sampleRate > 0, hardware.channelCount > 0 else { throw Failure.noOutput }
-
-        let mixer = engine.mainMixerNode
-        // Connected afresh each time: the route may have changed since last time.
-        engine.connect(node, to: mixer, format: format)
-        let onLevel = onLevel
-        mixer.installTap(onBus: 0, bufferSize: 1_024, format: nil) { buffer, _ in
-            let level = AudioLevel.level(of: buffer)
-            Task { @MainActor in onLevel?(level) }
-        }
-        tapInstalled = true
-        engine.prepare()
-        do {
-            try engine.start()
-        } catch {
-            mixer.removeTap(onBus: 0)
-            tapInstalled = false
-            throw error
-        }
-        node.play()
-        running = true
     }
 }

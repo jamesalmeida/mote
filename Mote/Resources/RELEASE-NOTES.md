@@ -4,6 +4,7 @@ Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
 ## Unreleased
 
+- Talk over Mote. Once you tap the orb, the microphone stays open for the whole conversation, even while Mote thinks and speaks. Start talking and it stops to listen; no tap needed. If you spoke too soon or said the wrong thing, just keep talking while it's still thinking: your correction is sent together with what you said before. The conversation ends when you go quiet for a few seconds, or tap the orb when it's listening
 - The message field and anything else in the middle of the top or bottom row now line up with the orb on an iPhone Duo in landscape, where the status bar runs down one side
 - A long answer under the orb no longer runs behind the message field: it stops above it and scrolls, showing the newest words
 

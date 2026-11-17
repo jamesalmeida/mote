@@ -1,38 +1,32 @@
 import AVFoundation
 
-/// Which way the app uses the phone's audio.
-///
-/// Normally Mote takes turns: it opens the microphone to listen, closes it,
-/// then plays its answer, and holds nothing in between. That can't survive
-/// the app being minimized, because iOS suspends an app the moment it stops
-/// using audio and won't let it start again from the background.
-///
-/// While the person is sharing their screen they talk to Mote from other
-/// apps, so for that time one session is held open for both listening and
-/// speaking, and the microphone stays on (the system shows its indicator the
-/// whole time). It mixes with other apps' sound rather than pausing it.
+/// The audio session Mote uses: one for listening and speaking both, so the
+/// microphone can stay open while Mote talks and its voice can be cancelled
+/// out of what the microphone hears (see `VoiceIO`). It mixes with other
+/// apps' sound rather than pausing it, and plays through the speaker, not the
+/// earpiece.
 @MainActor
 enum AudioRoute {
-    private(set) static var isContinuous = false
+    private(set) static var isActive = false
 
-    /// Opens, or re-asserts, the held-open session.
-    static func enterContinuous() throws {
+    /// Opens, or re-asserts, the session.
+    static func enterConversation() throws {
         let session = AVAudioSession.sharedInstance()
         // Asked for once: setting it again while the microphone is running can make the audio hiccup.
-        if !isContinuous || session.category != .playAndRecord {
+        if !isActive || session.category != .playAndRecord || session.mode != .voiceChat {
             try session.setCategory(
-                .playAndRecord, mode: .default,
-                // Without the speaker option this category plays through the earpiece.
+                .playAndRecord, mode: .voiceChat,
                 options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers]
             )
         }
         try session.setActive(true)
-        isContinuous = true
+        isActive = true
     }
 
-    static func leaveContinuous() {
-        guard isContinuous else { return }
-        isContinuous = false
+    static func leaveConversation() {
+        guard isActive else { return }
+        isActive = false
+        // Deactivate so iOS clears the orange microphone indicator.
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

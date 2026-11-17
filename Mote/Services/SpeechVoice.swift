@@ -56,12 +56,11 @@ final class SpeechVoice {
     }
 
     private let backend = MoteBackend()
-    private let player = StreamedAudioPlayer(sampleRate: MoteBackend.speechSampleRate)
+    private let player = StreamedAudioPlayer()
     private let system = SystemVoice()
     private var feed: AsyncStream<Sentence>.Continuation?
     private var pump: Task<Void, Never>?
     private var neural = true
-    private var sessionActive = false
     private var soundStarted = false
     /// When each queued sentence starts, on the player's clock.
     private var timeline: [(start: Double, text: String)] = []
@@ -71,20 +70,14 @@ final class SpeechVoice {
     private var loudest = 0.0
     private let log = Logger(subsystem: "com.gsv.mote", category: "voice")
 
-    /// Keeps the speaker side running between replies (see `StreamedAudioPlayer.staysRunning`).
-    /// Turned on while the app is still on screen, so that nothing has to start once it isn't.
-    func holdOpen(_ on: Bool) {
-        if on {
-            player.staysRunning = true
-            do {
-                try player.warmUp()
-                Breadcrumbs.shared.note("speaker: held open")
-            } catch {
-                Breadcrumbs.shared.note("speaker: couldn't be held open (\(error.localizedDescription))")
-            }
-        } else {
-            player.staysRunning = false
-            player.stop()
+    /// Starts the audio now, while the app is still on screen, so that
+    /// nothing has to start once it isn't (screen sharing).
+    func warmUp() {
+        do {
+            try player.warmUp()
+            Breadcrumbs.shared.note("audio: started ahead of time")
+        } catch {
+            Breadcrumbs.shared.note("audio: couldn't start ahead of time (\(error.localizedDescription))")
         }
     }
 
@@ -135,7 +128,6 @@ final class SpeechVoice {
                 self?.noteSentence()
             }
         }
-        activateSession()
         let (sentences, feed) = AsyncStream<Sentence>.makeStream()
         self.feed = feed
         pump = Task { [weak self] in
@@ -161,16 +153,12 @@ final class SpeechVoice {
             onSentence?(nil)
         }
         player.stop()
-        deactivateSession()
+        VoiceIO.shared.release()
     }
 
     private func say(_ sentence: Sentence) async {
         guard let audio = sentence.audio, !fellBack else {
-            await player.drain()
-            guard !Task.isCancelled else { return }
-            noteSound()
-            announce(sentence.text)
-            await system.speak(sentence.text)
+            await sayWithPhoneVoice(sentence.text)
             return
         }
         var heardAny = false
@@ -198,21 +186,26 @@ final class SpeechVoice {
             summary?.problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.error("natural voice failed, using the phone's: \(error.localizedDescription, privacy: .public)")
             player.endOfPiece()
-            if !heardAny {
-                await player.drain()
-                guard !Task.isCancelled else { return }
-                noteSound()
-                announce(sentence.text)
-                await system.speak(sentence.text)
-            }
+            if !heardAny { await sayWithPhoneVoice(sentence.text) }
         }
     }
 
-    /// The phone's voice says one sentence at a time, so the one handed to it is the one sounding.
-    private func announce(_ text: String) {
-        timeline = []
-        sounding = text
-        onSentence?(text)
+    /// The phone's own voice, rendered to audio and played through the same
+    /// player, so it is timed and echo-cancelled like the neural one.
+    private func sayWithPhoneVoice(_ text: String) async {
+        var first = true
+        for await buffer in system.render(text) {
+            guard !Task.isCancelled else { return }
+            if first { timeline.append((player.nextStart, text)) }
+            do {
+                try player.schedule(buffer)
+            } catch {
+                summary?.problem = error.localizedDescription
+                return
+            }
+            if first { noteSound() }
+            first = false
+        }
     }
 
     /// Works out which streamed sentence the player has reached.
@@ -234,70 +227,39 @@ final class SpeechVoice {
         summary?.soundAfter = ContinuousClock.now - began
         onSound?()
     }
-
-    private func activateSession() {
-        guard !sessionActive else { return }
-        sessionActive = true
-        // While a session is being held open for listening and speaking both, use it as it is.
-        if AudioRoute.isContinuous {
-            try? AudioRoute.enterContinuous()
-            return
-        }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-        try? session.setActive(true)
-    }
-
-    private func deactivateSession() {
-        guard sessionActive else { return }
-        sessionActive = false
-        guard !AudioRoute.isContinuous else { return }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
 }
 
-/// The phone's own synthesizer: no network, no cost, always there.
+/// The phone's own synthesizer: no network, no cost, always there. Renders
+/// to audio rather than playing it, so it goes through `VoiceIO` like
+/// everything else Mote says.
 @MainActor
-private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
+private final class SystemVoice {
     private let synthesizer = AVSpeechSynthesizer()
-    /// The utterance being waited on. Tracked by identity: after `stop()`, the
-    /// cancellation for an old one arrives late and must not end the next.
-    private var current: ObjectIdentifier?
-    private var waiter: CheckedContinuation<Void, Never>?
 
-    override init() {
-        super.init()
-        synthesizer.delegate = self
-    }
-
-    /// Says `text` and returns when it has been said, or speech was stopped.
-    func speak(_ text: String) async {
+    /// `text` as audio in `VoiceIO.voiceFormat`, a buffer at a time.
+    func render(_ text: String) -> AsyncStream<AVAudioPCMBuffer> {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.bestVoice
-        current = ObjectIdentifier(utterance)
-        synthesizer.speak(utterance)
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { waiter = $0 }
-        } onCancel: {
-            Task { @MainActor in self.stop() }
+        let format = VoiceIO.shared.voiceFormat
+        let (stream, continuation) = AsyncStream<AVAudioPCMBuffer>.makeStream()
+        let converter = AudioBufferConverter()
+        synthesizer.write(utterance) { buffer in
+            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
+                // An empty buffer marks the end.
+                continuation.finish()
+                return
+            }
+            if let converted = try? converter.convert(pcm, to: format) { continuation.yield(converted) }
         }
+        continuation.onTermination = { [weak self] reason in
+            guard case .cancelled = reason else { return }
+            Task { @MainActor in self?.stop() }
+        }
+        return stream
     }
 
     func stop() {
-        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
-        current = nil
-        release()
-    }
-
-    private func ended(_ id: ObjectIdentifier) {
-        guard current == id else { return }
-        current = nil
-        release()
-    }
-
-    private func release() {
-        waiter?.resume()
-        waiter = nil
+        synthesizer.stopSpeaking(at: .immediate)
     }
 
     /// The highest-quality voice installed for the device language. People who
@@ -313,14 +275,4 @@ private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
         }
         return ranked.first ?? AVSpeechSynthesisVoice(language: language)
     }()
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        let id = ObjectIdentifier(utterance)
-        Task { @MainActor in self.ended(id) }
-    }
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        let id = ObjectIdentifier(utterance)
-        Task { @MainActor in self.ended(id) }
-    }
 }

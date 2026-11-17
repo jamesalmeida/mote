@@ -42,56 +42,33 @@ final class SpeechListener {
     /// and couldn't be reopened here. The conversation has to start over.
     var onMicrophoneLost: (() -> Void)?
 
-    private var audioEngine = AVAudioEngine()
     private let gate = ListeningGate()
     private var transcriber: DictationTranscriber?
     private var analyzer: SpeechAnalyzer?
     private var inputBuilder: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Never>?
     private var reservedLocale: Locale?
-    private var tapInstalled = false
-    private var recentReopens: [ContinuousClock.Instant] = []
     private var finalizedText = ""
     private var volatileText = ""
 
+    /// The microphone is `VoiceIO`'s, shared with Mote's voice so its echo
+    /// can be cancelled. This only decides where its sound goes.
     init() {
-        // Headphones connecting, a call ending, a screen broadcast starting:
-        // the microphone's format can change under a tap that was installed
-        // for the old one.
-        NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main
-        ) { [weak self] note in
-            let changed = (note.object as AnyObject?).map(ObjectIdentifier.init)
-            Task { @MainActor in self?.microphoneChanged(changed) }
+        let gate = gate
+        VoiceIO.shared.microphone.listen { [weak self] buffer in
+            guard let sink = gate.current() else { return }
+            let level = AudioLevel.level(of: buffer)
+            Task { @MainActor in self?.onLevel?(level) }
+            guard let converted = try? sink.converter.convert(buffer, to: sink.format) else { return }
+            sink.builder.yield(AnalyzerInput(buffer: converted))
         }
-    }
-
-    private func microphoneChanged(_ changed: ObjectIdentifier?) {
-        guard changed == ObjectIdentifier(audioEngine) else { return }
-        Breadcrumbs.shared.note("microphone: the audio setup changed")
-        closeMicrophone(fresh: true)
-        // Turn by turn, a turn cut short like this simply ends in silence and
-        // the next tap starts clean. Held open, nobody is going to tap: put
-        // the microphone straight back, feeding the same recognizer.
-        guard staysOpen else { return }
-        // Reopening can itself be answered with another change. A few in a
-        // row means the audio isn't settling; hand it back rather than spin.
-        let now = ContinuousClock.now
-        recentReopens = recentReopens.filter { now - $0 < .seconds(5) } + [now]
-        guard recentReopens.count <= 3 else {
-            Breadcrumbs.shared.note("microphone: keeps changing, starting over")
-            recentReopens = []
-            onMicrophoneLost?()
-            return
-        }
-        do {
+        // A rebuilt engine has a new microphone format; the converter must start over.
+        VoiceIO.shared.whenRebuilt { [weak self] in
             if let sink = gate.sink {
                 gate.sink = .init(builder: sink.builder, format: sink.format, converter: AudioBufferConverter())
             }
-            try openMicrophone()
-        } catch {
-            Breadcrumbs.shared.note("microphone: couldn't reopen (\(error.localizedDescription))")
-            onMicrophoneLost?()
+            // It restarts itself if it was running; if it couldn't, whoever holds it open has to start over.
+            if let self, self.staysOpen, !VoiceIO.shared.isRunning { self.onMicrophoneLost?() }
         }
     }
 
@@ -104,8 +81,6 @@ final class SpeechListener {
             try await prepare()
         } catch {
             await teardown()
-            // Whatever went wrong, don't let the next attempt inherit this engine.
-            closeMicrophone(fresh: true)
             throw error
         }
         gate.isOpen = true
@@ -139,7 +114,7 @@ final class SpeechListener {
 
         // Nothing reaches the recognizer from here on, whether or not the microphone keeps running.
         gate.sink = nil
-        if !staysOpen { closeMicrophone() }
+        if !staysOpen { VoiceIO.shared.release() }
         inputBuilder?.finish()
         inputBuilder = nil
 
@@ -156,37 +131,6 @@ final class SpeechListener {
         finalizedText = ""
         volatileText = ""
         text = ""
-    }
-
-    /// Stops the microphone itself. In the usual turn-by-turn use this happens
-    /// after every turn; with `staysOpen`, only when that ends.
-    ///
-    /// `fresh` also throws the engine away. An engine remembers the format the
-    /// microphone had when it first looked, and installing a tap with a format
-    /// that is no longer true is a crash, not an error. So whenever the audio
-    /// setup has changed underneath it, the next use gets a new engine.
-    func closeMicrophone(fresh: Bool = false) {
-        if audioEngine.isRunning { audioEngine.stop() }
-        if tapInstalled {
-            audioEngine.inputNode.removeTap(onBus: 0)
-            tapInstalled = false
-        }
-        if fresh { audioEngine = AVAudioEngine() }
-        guard !AudioRoute.isContinuous else { return }
-        // Deactivate so iOS clears the orange microphone indicator.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    /// Installs the tap and starts the engine, whichever of those is missing.
-    private func openMicrophone() throws {
-        if !tapInstalled { try installMicrophoneTap() }
-        guard !audioEngine.isRunning else { return }
-        do {
-            audioEngine.prepare()
-            try audioEngine.start()
-        } catch {
-            throw Failure.audioSetupFailed("Microphone failed to start: \(error.localizedDescription)")
-        }
     }
 
     private func prepare() async throws {
@@ -214,17 +158,6 @@ final class SpeechListener {
         }
         try await analyzer.prepareToAnalyze(in: format)
 
-        do {
-            if staysOpen {
-                try AudioRoute.enterContinuous()
-            } else {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-                try session.setActive(true)
-            }
-        } catch {
-            throw Failure.audioSetupFailed("Audio session failed: \(error.localizedDescription)")
-        }
 
         let (sequence, builder) = AsyncStream<AnalyzerInput>.makeStream()
         inputBuilder = builder
@@ -251,7 +184,11 @@ final class SpeechListener {
         try await analyzer.start(inputSequence: sequence)
         // A microphone left running from the last turn only needs pointing at the new recognizer.
         gate.sink = .init(builder: builder, format: format, converter: AudioBufferConverter())
-        try openMicrophone()
+        do {
+            try VoiceIO.shared.start()
+        } catch {
+            throw Failure.audioSetupFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
     }
 
     private func ensureModelInstalled(for transcriber: DictationTranscriber, locale: Locale) async throws {
@@ -264,35 +201,6 @@ final class SpeechListener {
         }
         let nowInstalled = await Set(DictationTranscriber.installedLocales.map { $0.identifier(.bcp47) })
         if !nowInstalled.contains(wanted) { throw Failure.assetUnavailable }
-    }
-
-    private func installMicrophoneTap() throws {
-        let gate = gate
-        let input = audioEngine.inputNode
-        let micFormat = input.outputFormat(forBus: 0)
-
-        guard micFormat.sampleRate > 0, micFormat.channelCount > 0 else {
-            throw Failure.audioSetupFailed("The microphone isn't ready yet.")
-        }
-        // Installing a tap whose format disagrees with the hardware aborts the
-        // app (this crashed build 2026.11.15.3 while sharing the screen). If
-        // the two disagree, the engine is out of date: fail, and the caller
-        // tries again with a new one.
-        let hardware = input.inputFormat(forBus: 0)
-        guard hardware.sampleRate == micFormat.sampleRate, hardware.channelCount > 0 else {
-            throw Failure.audioSetupFailed("The microphone changed while it was being opened.")
-        }
-        if staysOpen { Breadcrumbs.shared.note("microphone: opened at \(Int(micFormat.sampleRate)) Hz") }
-        input.installTap(onBus: 0, bufferSize: 2048, format: micFormat) { [weak self] buffer, _ in
-            // Where the sound goes is looked up each time, so the same tap can
-            // feed one turn's recognizer after another, or nothing in between.
-            guard let sink = gate.current() else { return }
-            let level = AudioLevel.level(of: buffer)
-            Task { @MainActor in self?.onLevel?(level) }
-            guard let converted = try? sink.converter.convert(buffer, to: sink.format) else { return }
-            sink.builder.yield(AnalyzerInput(buffer: converted))
-        }
-        tapInstalled = true
     }
 
     private static func requestSpeechPermission() async -> Bool {

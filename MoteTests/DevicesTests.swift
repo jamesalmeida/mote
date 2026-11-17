@@ -140,6 +140,16 @@ import Testing
         #expect(OrbView.captionRoom(orbBottom: nil, floor: 900) == .infinity)
     }
 
+    @Test func talkingOverMoteNeedsToBeThePerson() {
+        let saying = "The tides come from the moon pulling on the oceans."
+        #expect(BargeIn.counts("wait", saying: saying, settled: true), "a cue word on its own")
+        #expect(BargeIn.counts("no I meant tomorrow", saying: saying, settled: true))
+        #expect(!BargeIn.counts("um", saying: saying, settled: true), "one stray word that isn't a cue")
+        #expect(!BargeIn.counts("pulling on the oceans", saying: saying, settled: true), "Mote's own words leaking back")
+        #expect(!BargeIn.counts("no wait", saying: saying, settled: false), "not before echo cancellation has settled")
+        #expect(BargeIn.counts("what about the sun", saying: saying, settled: true))
+    }
+
     @Test func anIconToggleShowsWhichWayItIs() {
         #expect(IconToggle.symbol(isOn: true, icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill") == "speaker.wave.2.fill")
         #expect(IconToggle.symbol(isOn: false, icon: "speaker.wave.2.fill", iconOff: "speaker.slash.fill") == "speaker.slash.fill")
