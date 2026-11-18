@@ -170,7 +170,7 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 
 - [x] A `timeline` list look for any rows with a time: row template parts `at` and `until` (each one date field; default `{start}`, `{end}`) and `tint` (#RRGGBB or a field; the calendar source now has each calendar's `color`). Hours down the side, blocks tinted with a bar, overlapping rows side by side (`TimelineLayout.place`, tested), all-day rows along the top, a red now line with the time. Several days: a timeline per day. One day of the `calendar` look draws as a timeline. Alone in a panel it fills it and opens at now (or the first thing on); beside other parts, only the hours that matter. Modelled on James's Planner example
 - [x] Found while testing: a left-over temporary panel cleared at launch was also marked seen, so a new one under the same key didn't open; left-over ones now have their own set, ignored only until they are gone. The scroll target was placed by offset, which scrolling ignores; it is now laid out at its height
-- [x] Verified on the simulator: five events with two overlapping, side by side; the now line; opening at now. 165 server tests, 104 app tests
+- [x] Verified on the simulator: five events with two overlapping, side by side; the now line; opening at now. 165 server tests, 103 app tests
 
 ## Calendar views, temporary panels, the microphone setting, and one voice on calls (shipped in `2026.11.17.4`; issues #11–#15)
 
