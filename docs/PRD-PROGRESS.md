@@ -166,7 +166,7 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
-## Calendar views, temporary panels, the microphone setting, and one voice on calls (not yet on TestFlight; issues #11–#15)
+## Calendar views, temporary panels, the microphone setting, and one voice on calls (shipped in `2026.11.17.4`; issues #11–#15)
 
 - [x] #12/#13: the call instructions described Mote as a separate helper behind `ask_mote`. Now the voice is the assistant (by its name), speaks of everything in the first person, and never mentions a tool, another model or a hand-off; its one tool is `act`, described as its own abilities; `turns:fromCall` replies in the first person. The app forwards whichever function the session defines. Probed against both providers and through Claude on dev: "One sec, I'm adding that now", "I added a star button…", "I've filed that as an issue…"
 - [x] #14: a built-in `microphone` setting ("Mote can hear you"). Off, `MicrophoneTap` hands sound to nobody, for every way Mote listens (conversation or call), without ending either; the orb says "Microphone off" while listening. The model built a mic / mic.slash icon toggle bound to it from James's words
