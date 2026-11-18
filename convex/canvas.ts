@@ -165,8 +165,46 @@ export const dismissFromApp = mutation({
     const panel = docs.find((doc) => doc.key === key);
     if (!panel || panel.type !== "panel" || !panel.temporary) return { removed: 0 };
     const gone = removalSet(key, docs.map(toComponent));
+    // Kept, so the answer it belonged to can show it again from the history.
+    // One put back from the history is kept already.
+    if (!panel.shownFrom) {
+      await ctx.db.insert("shown", {
+        installId: panel.installId,
+        at: panel._creationTime,
+        title: panel.text ?? "",
+        components: docs.filter((doc) => gone.includes(doc.key)).map(toComponent),
+      });
+    }
     for (const doc of docs) if (gone.includes(doc.key)) await ctx.db.delete("components", doc._id);
     return { removed: gone.length };
+  },
+});
+
+/**
+ * Shows a closed temporary panel again, from the history: the same panel
+ * and what was in it, temporary again, with today's data in it.
+ */
+export const showAgainFromApp = mutation({
+  args: { installToken: v.string(), id: v.id("shown") },
+  handler: async (ctx, { installToken, id }): Promise<{ key: string } | null> => {
+    const install = await findInstall(ctx, installToken);
+    if (!install) return null;
+    const owner = await ownerOf(ctx, install._id);
+    const shown = await ctx.db.get("shown", id);
+    if (!shown || shown.installId !== owner) return null;
+    const docs = await loadDocs(ctx, install._id);
+    const present = new Set(docs.map((doc) => doc.key));
+    const panel = shown.components.find((c) => c.type === "panel");
+    if (!panel) return null;
+    // Still on screen from before: nothing to put back.
+    if (present.has(panel.key)) return { key: panel.key };
+    if (docs.length + shown.components.length > MAX_COMPONENTS) return null;
+    for (const component of shown.components) {
+      if (present.has(component.key)) continue;
+      const marked = component.type === "panel" ? { ...component, shownFrom: id } : component;
+      await ctx.db.insert("components", { installId: owner, ...marked });
+    }
+    return { key: panel.key };
   },
 });
 

@@ -209,9 +209,26 @@ struct MessageRow: View {
                 Text(words)
                     .textSelection(.enabled)
             }
+            // What was shown on screen with this answer; a tap shows it again.
+            if case .shown(let items) = row["shown"] {
+                ForEach(items, id: \.self) { item in
+                    Button {
+                        Task { try? await MoteBackend().showAgain(item.id) }
+                    } label: {
+                        Label(item.title, systemImage: "rectangle.portrait.on.rectangle.portrait")
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .accessibilityHint("Shows it again")
+                }
+            }
         }
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 

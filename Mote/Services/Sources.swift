@@ -18,6 +18,8 @@ enum FieldValue: Equatable {
     case date(Date)
     /// Addresses of pictures.
     case pictures([String])
+    /// Things shown on screen with a message, which can be shown again.
+    case shown([HistoryMessage.Shown])
 }
 
 /// Where each list's rows come from. Phone data (calendar, reminders, alarms)
@@ -98,6 +100,7 @@ enum Sources {
             "fromPerson": .bool(message.isFromPerson),
         ]
         if let images = message.images, !images.isEmpty { fields["images"] = .pictures(images) }
+        if let shown = message.shown, !shown.isEmpty { fields["shown"] = .shown(shown) }
         return SourceRow(id: message.id, fields: fields)
     }
 

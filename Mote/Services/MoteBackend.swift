@@ -298,6 +298,11 @@ struct MoteBackend {
         _ = try await call(.mutation, "settings:setFromApp", ["key": key, "value": value.jsonValue])
     }
 
+    /// Puts back something shown with an earlier answer (from the history).
+    func showAgain(_ id: String) async throws {
+        _ = try await call(.mutation, "canvas:showAgainFromApp", ["id": id])
+    }
+
     /// A temporary panel was closed; it is removed.
     func dismissPanel(_ key: String) async throws {
         _ = try await call(.mutation, "canvas:dismissFromApp", ["key": key])

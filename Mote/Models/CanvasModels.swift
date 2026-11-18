@@ -270,6 +270,13 @@ struct HistoryMessage: Codable, Equatable, Identifiable {
     var model: String?
     /// Addresses of pictures sent with the message.
     var images: [String]?
+    /// What Mote showed on screen with this answer and has since been closed.
+    var shown: [Shown]?
+
+    struct Shown: Codable, Equatable, Hashable {
+        var id: String
+        var title: String
+    }
 
     var isFromPerson: Bool { role == "user" }
 }

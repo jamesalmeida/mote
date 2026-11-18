@@ -56,6 +56,7 @@ enum ShareExport {
                 if case .text(let speaker) = row["speaker"] { lines.append("\(speaker)\(said)") }
                 if case .text(let words) = row["text"], !words.isEmpty { lines.append(words) }
                 if case .pictures(let pictures) = row["images"], !pictures.isEmpty { lines.append("(\(counted(pictures.count, "picture")))") }
+                if case .shown(let items) = row["shown"], !items.isEmpty { lines.append("(Showed: \(items.map(\.title).joined(separator: ", ")))") }
             }
         } else {
             lines.append("")

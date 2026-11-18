@@ -88,6 +88,8 @@ export const componentFields = {
   range: v.optional(v.object({ from: v.optional(v.string()), days: v.number() })),
   /** A panel that opens by itself and is removed once closed. */
   temporary: v.optional(v.boolean()),
+  /** A temporary panel put back from the history: the `shown` record it came from. */
+  shownFrom: v.optional(v.string()),
   tap: v.optional(actionValidator),
   swipe: v.optional(
     v.array(v.object({ label: v.string(), icon: v.optional(v.string()), destructive: v.optional(v.boolean()), action: actionValidator })),
@@ -274,6 +276,18 @@ export default defineSchema({
     firstTextMs: v.optional(v.number()),
     totalMs: v.optional(v.number()),
   }),
+
+  /**
+   * What a temporary panel showed, kept when it is closed, so the answer it
+   * belonged to can show it again from the history. `at` is when the panel
+   * was made: the history attaches it to the first answer after that.
+   */
+  shown: defineTable({
+    installId: v.id("installs"),
+    at: v.number(),
+    title: v.string(),
+    components: v.array(v.object(componentFields)),
+  }).index("by_installId_and_at", ["installId", "at"]),
 
   /**
    * Undo log for everything a person can change: components and settings.

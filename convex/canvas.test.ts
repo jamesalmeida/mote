@@ -239,3 +239,37 @@ describe("settings", () => {
     await expect(t.mutation(api.settings.setFromApp, { installToken: TOKEN, key: "appearance", value: "purple" })).rejects.toThrow();
   });
 });
+
+describe("showing something again from the history (issue #11)", () => {
+  test("a closed temporary panel is kept, and comes back temporary with what was in it", async () => {
+    const { t, installId, keys } = await setup();
+    await t.mutation(internal.canvas.setComponent, { installId, batch: 1, component: { key: "week", type: "panel", text: "Week of November 24", temporary: true } });
+    await t.mutation(internal.canvas.setComponent, { installId, batch: 1, component: { key: "week_list", type: "list", parent: "week", source: "calendar", look: "calendar", range: { from: "2026-11-24", days: 7 } } });
+
+    expect(await t.mutation(api.canvas.dismissFromApp, { installToken: TOKEN, key: "week" })).toEqual({ removed: 2 });
+    expect(await keys()).toEqual([]);
+    const shown = await t.run((ctx) => ctx.db.query("shown").collect());
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toMatchObject({ title: "Week of November 24" });
+    expect(shown[0].components.map((c) => c.key).sort()).toEqual(["week", "week_list"]);
+
+    expect(await t.mutation(api.canvas.showAgainFromApp, { installToken: TOKEN, id: shown[0]._id })).toEqual({ key: "week" });
+    expect(await keys()).toEqual(["week", "week_list"]);
+    const back = (await t.query(internal.canvas.snapshot, { installId })).components;
+    expect(back.find((c) => c.key === "week")?.temporary).toBe(true);
+    expect(back.find((c) => c.key === "week_list")?.range).toEqual({ from: "2026-11-24", days: 7 });
+    // Asking again while it is open changes nothing.
+    expect(await t.mutation(api.canvas.showAgainFromApp, { installToken: TOKEN, id: shown[0]._id })).toEqual({ key: "week" });
+    expect(await keys()).toEqual(["week", "week_list"]);
+    // Closing it again keeps nothing new: the history already has it, on its own answer.
+    await t.mutation(api.canvas.dismissFromApp, { installToken: TOKEN, key: "week" });
+    expect(await t.run((ctx) => ctx.db.query("shown").collect())).toHaveLength(1);
+  });
+
+  test("a lasting panel isn't removed or kept by closing it", async () => {
+    const { t, installId, keys } = await setup();
+    await buildMenu(t, installId, 1);
+    expect(await t.mutation(api.canvas.dismissFromApp, { installToken: TOKEN, key: "history_panel" })).toEqual({ removed: 0 });
+    expect(await keys()).toEqual(["history_list", "history_panel", "menu_button"]);
+  });
+});

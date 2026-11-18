@@ -209,6 +209,8 @@ struct CanvasView: View {
     }
 
     private func dismissTemporary(_ key: String) {
+        // Shown again later (from the history), it should open by itself again.
+        seenTemporary.remove(key)
         Task { try? await MoteBackend().dismissPanel(key) }
     }
 

@@ -2,7 +2,7 @@ import { listMessages } from "@convex-dev/agent";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { query } from "./_generated/server";
-import { findInstall, threadOf } from "./identity";
+import { findInstall, ownerOf, threadOf } from "./identity";
 
 const MAX_MESSAGES = 200;
 /** The most an export asks for. */
@@ -17,6 +17,19 @@ export function imagesIn(content: unknown): string[] {
     const address = image instanceof URL ? image.href : image;
     return typeof address === "string" && /^https:\/\//.test(address) ? [address] : [];
   });
+}
+
+type Listed = { id: string; role: "user" | "assistant"; at: number } & Record<string, unknown>;
+
+/** Each shown panel on the first answer made after it; the rest of the list as it was. Pure. */
+export function attachShown<T extends Listed>(messages: T[], shown: { id: string; title: string; at: number }[]): (T & { shown?: { id: string; title: string }[] })[] {
+  const byMessage = new Map<string, { id: string; title: string }[]>();
+  for (const item of [...shown].sort((a, b) => a.at - b.at)) {
+    const answer = messages.find((m) => m.role === "assistant" && m.at >= item.at);
+    if (!answer) continue;
+    byMessage.set(answer.id, [...(byMessage.get(answer.id) ?? []), { id: item.id, title: item.title || "What I showed" }]);
+  }
+  return messages.map((m) => (byMessage.has(m.id) ? { ...m, shown: byMessage.get(m.id) } : m));
 }
 
 /**
@@ -52,6 +65,14 @@ export const list = query({
         model: doc.message!.role === "assistant" ? (doc.model ?? null) : null,
       }))
       .reverse();
-    return JSON.stringify(messages);
+    // What was shown on screen with an answer, and since closed: attached to
+    // the first answer made after it, so the history can show it again.
+    const owner = await ownerOf(ctx, install._id);
+    const oldest = messages[0]?.at ?? Date.now();
+    const shown = await ctx.db
+      .query("shown")
+      .withIndex("by_installId_and_at", (q) => q.eq("installId", owner).gte("at", oldest - 60_000))
+      .take(200);
+    return JSON.stringify(attachShown(messages, shown.map((s) => ({ id: s._id, title: s.title, at: s.at }))));
   },
 });

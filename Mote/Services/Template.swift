@@ -45,6 +45,7 @@ enum Template {
         case .number(let number): return number.formatted()
         case .bool(let flag): return flag ? "Yes" : "No"
         case .pictures(let addresses): return addresses.count == 1 ? "1 picture" : "\(addresses.count) pictures"
+        case .shown(let items): return items.map(\.title).joined(separator: ", ")
         case .date(let date):
             var style: Date.FormatStyle
             switch format {
