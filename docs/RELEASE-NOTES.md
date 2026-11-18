@@ -2,7 +2,7 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
-## Unreleased
+## 2026.11.18.1 — 2026-11-18
 
 - Your day as a timeline: "show me my day" draws the hours with each event as a block in its calendar's colour, overlapping events side by side, all-day ones along the top and a red line at the current time; it opens at now. Anything with a time can be shown this way, like reminders by when they're due
 
