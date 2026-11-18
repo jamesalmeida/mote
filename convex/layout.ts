@@ -78,7 +78,7 @@ export type ComponentInput = {
   action?: ActionInput;
   items?: { label?: string; icon?: string; action?: ActionInput }[];
   source?: string;
-  row?: { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string; toggle?: string };
+  row?: { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string; toggle?: string; at?: string; until?: string; tint?: string };
   tap?: ActionInput;
   swipe?: { label?: string; icon?: string; destructive?: boolean; action?: ActionInput }[];
   range?: { from?: string; days?: number };
@@ -386,11 +386,20 @@ function buildList(
 
   if (input.row && typeof input.row === "object") {
     const row: NonNullable<Component["row"]> = {};
-    for (const part of ["icon", "title", "subtitle", "detail", "checked", "toggle"] as const) {
+    for (const part of ["icon", "title", "subtitle", "detail", "checked", "toggle", "at", "until", "tint"] as const) {
       const value = clean(input.row[part], 200);
       if (!value) continue;
       const checked = checkTemplate(value, fields, `row.${part}`);
       if (!checked.ok) return checked;
+      // A time on a timeline is one date field, nothing else.
+      if (part === "at" || part === "until") {
+        const field = /^\{([a-zA-Z][a-zA-Z0-9]*)\}$/.exec(value)?.[1];
+        const dates = Object.keys(fields).filter((f) => fields[f] === "date");
+        if (!field || fields[field] !== "date") return fail(`row.${part} is one date field, like {${dates[0] ?? "start"}}. Date fields here: ${dates.join(", ") || "none"}.`);
+      }
+      if (part === "tint" && !/^#[0-9a-fA-F]{6}$/.test(value) && !/^\{[a-zA-Z][a-zA-Z0-9]*\}$/.test(value)) {
+        return fail("row.tint is a colour, #RRGGBB, or a field holding one like {color}.");
+      }
       row[part] = value;
     }
     if (Object.keys(row).length) {

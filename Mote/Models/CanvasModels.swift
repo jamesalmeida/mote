@@ -158,6 +158,11 @@ struct Component: Codable, Equatable, Identifiable {
         var checked: String?
         /// A yes/no field shown as a switch; flipping it does the row's tap.
         var toggle: String?
+        /// For a timeline: the date field a row starts at, and the one it lasts until.
+        var at: String?
+        var until: String?
+        /// A colour, #RRGGBB or a field holding one.
+        var tint: String?
     }
 
     struct SwipeAction: Codable, Equatable {

@@ -114,6 +114,7 @@ enum Sources {
             "allDay": .bool(event.allDay), "calendar": .text(event.calendar),
         ]
         if let location = event.location { fields["location"] = .text(location) }
+        if let color = event.color { fields["color"] = .text(color) }
         // One event can repeat, so the day is part of what makes the row itself.
         return SourceRow(id: "\(event.id)@\(event.start.timeIntervalSince1970)", fields: fields)
     }

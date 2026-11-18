@@ -169,6 +169,24 @@ import Testing
         #expect(CalendarLook<EmptyView>.days(from: start, to: end, calendar: calendar).count == 7)
     }
 
+    @Test func overlappingThingsSitSideBySideOnATimeline() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let hour: TimeInterval = 3_600
+        // 4–5 and 4:30–5:30 overlap; 5–6 follows the first; 6–8 is on its own.
+        let slots = TimelineLayout.place([
+            ("lo", base, base + hour),
+            ("angel", base + hour / 2, base + hour * 1.5),
+            ("dinner", base + hour, base + hour * 2),
+            ("bedtime", base + hour * 2, base + hour * 4),
+        ])
+        #expect(slots["lo"] == .init(column: 0, columns: 2))
+        #expect(slots["angel"] == .init(column: 1, columns: 2))
+        #expect(slots["dinner"] == .init(column: 0, columns: 2), "takes the first column free again")
+        #expect(slots["bedtime"] == .init(column: 0, columns: 1), "on its own, the full width")
+        #expect(TimelineItem.color("#FF8000") != nil)
+        #expect(TimelineItem.color("orange") == nil)
+    }
+
     @Test func aPartTakesItsWideFormOnAWideScreen() {
         let gear = Component(key: "settings", type: "button", slot: "topTrailing", wide: .init(slot: "trailing"))
         #expect(gear.shaped(wide: false)?.slot == "topTrailing")

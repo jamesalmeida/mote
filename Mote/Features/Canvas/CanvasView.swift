@@ -18,8 +18,11 @@ struct CanvasView: View {
     @State private var floor: CGFloat?
     /// The orb's middle on screen: the line centred slots line up on.
     @State private var orbAxis: CGFloat?
-    /// Temporary panels already opened (or found left over) this launch.
+    /// Temporary panels already opened this launch.
     @State private var seenTemporary: Set<String> = []
+    /// Ones left over from before this launch, being cleared: ignored until they
+    /// are gone, so a new one under the same key still opens.
+    @State private var staleTemporary: Set<String> = []
     @State private var showsPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var wordsForPhoto = ""
@@ -112,12 +115,13 @@ struct CanvasView: View {
         // before this launch belonged to an old answer and are cleared.
         .onChange(of: store.isLive) { _, live in
             guard live else { return }
-            for key in store.temporaryPanels { dismissTemporary(key) }
-            seenTemporary = Set(store.temporaryPanels)
+            staleTemporary = Set(store.temporaryPanels)
+            for key in staleTemporary { dismissTemporary(key) }
         }
         .onChange(of: store.temporaryPanels) { _, keys in
             guard store.isLive else { return }
-            for key in keys where !seenTemporary.contains(key) {
+            staleTemporary.formIntersection(keys)
+            for key in keys where !seenTemporary.contains(key) && !staleTemporary.contains(key) {
                 seenTemporary.insert(key)
                 router.open = .init(key: key)
             }

@@ -82,6 +82,9 @@ export const componentFields = {
       detail: v.optional(v.string()),
       checked: v.optional(v.string()),
       toggle: v.optional(v.string()),
+      at: v.optional(v.string()),
+      until: v.optional(v.string()),
+      tint: v.optional(v.string()),
     }),
   ),
   /** A ranged source's days: from (YYYY-MM-DD, absent for today) and how many. */

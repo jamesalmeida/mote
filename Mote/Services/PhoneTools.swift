@@ -38,6 +38,8 @@ final class PhoneTools {
         var calendar: String
         /// One of a repeating series; `start` says which one.
         var repeats = false
+        /// The calendar's colour, as #RRGGBB.
+        var color: String? = nil
     }
 
     struct Reminder: Identifiable, Equatable, Sendable {
@@ -447,7 +449,8 @@ final class PhoneTools {
             allDay: event.isAllDay,
             location: event.location.flatMap { $0.isEmpty ? nil : $0 },
             calendar: event.calendar?.title ?? "",
-            repeats: event.hasRecurrenceRules
+            repeats: event.hasRecurrenceRules,
+            color: event.calendar?.cgColor.flatMap(Self.hex)
         )
     }
 
@@ -458,6 +461,15 @@ final class PhoneTools {
             due: reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) },
             list: reminder.calendar?.title ?? ""
         )
+    }
+
+    /// A colour as #RRGGBB, for passing as a field. Pure.
+    nonisolated static func hex(_ color: CGColor) -> String? {
+        guard let rgb = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil),
+              let parts = rgb.components, parts.count >= 3
+        else { return nil }
+        let byte = { (value: CGFloat) in Int((min(max(value, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(parts[0]), byte(parts[1]), byte(parts[2]))
     }
 
     private static func json(_ event: Event) -> [String: Any] {

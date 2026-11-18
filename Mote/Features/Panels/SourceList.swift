@@ -29,7 +29,10 @@ struct SourceList: View {
         let rows: [SourceRow] = if case .observed(let read) = feed { read() } else { streamed }
         let loaded = if case .observed = feed { true } else { hasLoaded }
         Group {
-            if standalone {
+            if standalone, look == "timeline" || look == "calendar" {
+                // The timeline scrolls itself, to now.
+                content(rows, loaded: loaded)
+            } else if standalone {
                 ScrollViewReader { proxy in
                     List { content(rows, loaded: loaded) }
                         .onChange(of: rows.last?.id) { _, latest in
@@ -49,6 +52,10 @@ struct SourceList: View {
     @ViewBuilder private func content(_ rows: [SourceRow], loaded: Bool) -> some View {
         if let problem {
             AccessProblem(message: problem)
+        } else if look == "timeline" || (look == "calendar" && (component.range?.days ?? 1) == 1) {
+            TimelineLook(rows: rows, range: component.range ?? .init(days: 1), template: component.row ?? info?.row, standalone: standalone) { row in
+                if let tap = component.tap { CanvasActions(store: store, conversation: conversation, router: router).run(tap, row: row) }
+            }
         } else if look == "calendar" {
             CalendarLook(rows: rows, range: component.range ?? .init(days: 1), empty: loaded ? info?.empty ?? "Nothing then." : "Loading…") { row in
                 item(row)

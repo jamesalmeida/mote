@@ -2,6 +2,10 @@
 
 Newest first. Bundled with the app for Safe Mode → Build / release notes.
 
+## Unreleased
+
+- Your day as a timeline: "show me my day" draws the hours with each event as a block in its calendar's colour, overlapping events side by side, all-day ones along the top and a red line at the current time; it opens at now. Anything with a time can be shown this way, like reminders by when they're due
+
 ## 2026.11.17.4 — 2026-11-17
 
 - Ask what's on your calendar for a day, a week or a month and Mote answers and shows it: a week as a list by day, a month as a calendar where tapping a day shows what's on it. It appears just for that answer and is gone once you close it, so your layout doesn't change. The answer keeps a button for it in your conversation history: tap it to see it again, with what's on those days now. Any list of your calendar can now cover whatever days you like

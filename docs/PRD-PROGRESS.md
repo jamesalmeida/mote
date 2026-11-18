@@ -166,6 +166,12 @@ Asked for by James on 2026-11-15: "Can we sync memories and settings via iCloud 
 - [ ] Limit: needs iCloud Keychain on. Without it a device stays on its own, silently
 - [ ] Later: Sign in with Apple would attach to the same `people` row for someone without iCloud Keychain
 
+## Timeline look (not yet on TestFlight)
+
+- [x] A `timeline` list look for any rows with a time: row template parts `at` and `until` (each one date field; default `{start}`, `{end}`) and `tint` (#RRGGBB or a field; the calendar source now has each calendar's `color`). Hours down the side, blocks tinted with a bar, overlapping rows side by side (`TimelineLayout.place`, tested), all-day rows along the top, a red now line with the time. Several days: a timeline per day. One day of the `calendar` look draws as a timeline. Alone in a panel it fills it and opens at now (or the first thing on); beside other parts, only the hours that matter. Modelled on James's Planner example
+- [x] Found while testing: a left-over temporary panel cleared at launch was also marked seen, so a new one under the same key didn't open; left-over ones now have their own set, ignored only until they are gone. The scroll target was placed by offset, which scrolling ignores; it is now laid out at its height
+- [x] Verified on the simulator: five events with two overlapping, side by side; the now line; opening at now. 165 server tests, 104 app tests
+
 ## Calendar views, temporary panels, the microphone setting, and one voice on calls (shipped in `2026.11.17.4`; issues #11–#15)
 
 - [x] #12/#13: the call instructions described Mote as a separate helper behind `ask_mote`. Now the voice is the assistant (by its name), speaks of everything in the first person, and never mentions a tool, another model or a hand-off; its one tool is `act`, described as its own abilities; `turns:fromCall` replies in the first person. The app forwards whichever function the session defines. Probed against both providers and through Claude on dev: "One sec, I'm adding that now", "I added a star button…", "I've filed that as an issue…"

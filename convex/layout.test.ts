@@ -382,7 +382,7 @@ describe("calendars and temporary panels (issues #11, #15)", () => {
 
   test("a calendar's rows leave the day to its headings", () => {
     const week = build({ key: "week", type: "list", parent: "history_panel", source: "calendar", look: "calendar", range: { days: 7 } });
-    expect(week.ok && resolved(week.component).row).toEqual({ title: "{title}", subtitle: "{start|time} – {end|time}" });
+    expect(week.ok && resolved(week.component).row).toEqual({ title: "{title}", subtitle: "{start|time} – {end|time}", tint: "{color}" });
     const plain = build({ key: "today", type: "list", parent: "history_panel", source: "calendar" });
     expect(plain.ok && resolved(plain.component).row?.subtitle).toContain("{start|day}");
   });
@@ -396,5 +396,19 @@ describe("calendars and temporary panels (issues #11, #15)", () => {
     expect(shown.ok && shown.component.temporary).toBe(true);
     const lasting = build({ key: "friday", type: "panel", text: "Friday" }, []);
     expect(lasting.ok && lasting.component.temporary).toBeUndefined();
+  });
+});
+
+describe("the timeline look", () => {
+  test("rows sit on a timeline by a date field, by default start and end", () => {
+    const day = build({ key: "day", type: "list", parent: "history_panel", source: "calendar", look: "timeline" });
+    expect(day.ok && resolved(day.component)).toMatchObject({ look: "timeline", row: { at: "{start}", until: "{end}", tint: "{color}" } });
+    const reminders = build({ key: "r", type: "list", parent: "history_panel", source: "reminders", look: "timeline", row: { title: "{title}", at: "{due}" } });
+    expect(reminders.ok && reminders.component.row).toEqual({ title: "{title}", at: "{due}" });
+  });
+
+  test("at and until must each be one date field", () => {
+    expectError(build({ key: "r", type: "list", parent: "history_panel", source: "reminders", look: "timeline", row: { title: "{title}", at: "{title}" } }), "one date field");
+    expectError(build({ key: "r", type: "list", parent: "history_panel", source: "reminders", look: "timeline", row: { title: "{title}", at: "at {due}" } }), "one date field");
   });
 });

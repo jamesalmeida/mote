@@ -73,6 +73,7 @@
 		BA52759107FE0AD5B0DC063A /* ScreenShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4FB1FC4E706E276C2CB578C /* ScreenShare.swift */; };
 		BB0A477E83CA3CC66D209728 /* DrawerOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B14EF8AAB2A9B99BBB4F4D6B /* DrawerOverlay.swift */; };
 		C0F2DAD474D61FED1C5CDF14 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48257B51B09314D19037DE8D /* ShareViewController.swift */; };
+		C29B8F9BBC1E0B47F67315CB /* TimelineLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4DB1FCE0F87B0878BF19A7 /* TimelineLook.swift */; };
 		C42417CE2B880C190702D844 /* InstallIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9260E51B90A8B7615ED3A5AC /* InstallIdentity.swift */; };
 		C856118B78E592E1298F3268 /* SlotsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905C2A197C30F52C1D8FA1D1 /* SlotsOverlay.swift */; };
 		CDF374ED5111A8BF856C6981 /* MoteActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3C49FCCF3033CF9C90F74D1 /* MoteActivityAttributes.swift */; };
@@ -182,6 +183,7 @@
 		634456C524668AAA8AFC8102 /* LiveActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityTests.swift; sourceTree = "<group>"; };
 		65F01D3865D5A628E6E10DA0 /* SentenceSplitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceSplitter.swift; sourceTree = "<group>"; };
 		6752F8E2AAF1461773BCA55A /* SentenceSplitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceSplitterTests.swift; sourceTree = "<group>"; };
+		6A4DB1FCE0F87B0878BF19A7 /* TimelineLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineLook.swift; sourceTree = "<group>"; };
 		6AEA6B0B36D2673C64867083 /* SettingControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingControl.swift; sourceTree = "<group>"; };
 		6C7501F977967D7BB35A19F6 /* AlarmCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmCenter.swift; sourceTree = "<group>"; };
 		6EBC5178928BAF92536ACCF7 /* MoteShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MoteShare.entitlements; sourceTree = "<group>"; };
@@ -430,6 +432,7 @@
 				B14EF8AAB2A9B99BBB4F4D6B /* DrawerOverlay.swift */,
 				1C2CC0B1AEB2FDE3D5DC4055 /* PanelView.swift */,
 				AD7FA510E18083ED90B80EA4 /* SourceList.swift */,
+				6A4DB1FCE0F87B0878BF19A7 /* TimelineLook.swift */,
 			);
 			path = Panels;
 			sourceTree = "<group>";
@@ -691,6 +694,7 @@
 				2F4CB248390A3640A44F5956 /* SpeechVoice.swift in Sources */,
 				94DDB4EF96C5C45000B3A81F /* StreamedAudioPlayer.swift in Sources */,
 				823335B94EC5FA5A23FD46F5 /* Template.swift in Sources */,
+				C29B8F9BBC1E0B47F67315CB /* TimelineLook.swift in Sources */,
 				F6746B3881BA7D050E49DBB8 /* Vocabulary.swift in Sources */,
 				E930B735754694F0A513D178 /* VoiceIO.swift in Sources */,
 			);

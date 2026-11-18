@@ -92,6 +92,9 @@ struct PanelView: View {
     static func standaloneList(in body: [Component], sources: [String: SourceInfo]?) -> Component? {
         guard body.count == 1, let only = body.first, only.kind == .list else { return nil }
         let look = only.look ?? only.source.flatMap { sources?[$0]?.look }
-        return look == "messages" ? only : nil
+        // A conversation opens at its latest message; a day's timeline at now.
+        if look == "messages" || look == "timeline" { return only }
+        if look == "calendar", (only.range?.days ?? 1) == 1 { return only }
+        return nil
     }
 }

@@ -145,7 +145,7 @@ export const PARTS = {
     doc: "live rows from a source, drawn in a look; rows can do something when tapped (tap) or swiped (swipe)",
     where: IN_PANELS,
     fields: ["source", "look", "row", "tap", "swipe", "range"],
-    looks: ["rows", "messages", "controls", "calendar"],
+    looks: ["rows", "messages", "controls", "calendar", "timeline"],
   },
   composer: {
     doc: "a field for typing a message to you instead of speaking, placeholder in text; attach adds a button for photos",
@@ -179,11 +179,16 @@ export const LIST_LOOKS = {
     needs: ["speaker", "text"],
   },
   controls: { doc: "each row is the working control for one setting", needs: ["key", "kind", "value"] },
+  timeline: {
+    doc: "the rows on a timeline of the day, by time: each at row.at (default {start}) lasting until row.until (default {end}), as blocks against the hours; rows with no time, or all day, sit along the top; a line marks now. Any rows with a time can use it: give row.at the date field, like {due} for reminders or {firesAt} for timers and alarms. Over several days, a timeline per day",
+    needs: [],
+    row: { title: "{title}", subtitle: "{location}", detail: "{start|time} – {end|time}", at: "{start}", until: "{end}", tint: "{color}" },
+  },
   calendar: {
-    doc: "the rows on a calendar by their start: a day or a few as an agenda grouped by day, longer as a month grid where tapping a day shows what is on it",
+    doc: "the rows on a calendar by their start: one day as a timeline, a few as an agenda grouped by day, longer as a month grid where tapping a day shows what is on it",
     needs: ["start"],
     // The day is the heading, so a row needn't say it again.
-    row: { title: "{title}", subtitle: "{start|time} – {end|time}" },
+    row: { title: "{title}", subtitle: "{start|time} – {end|time}", tint: "{color}" },
   },
 } as const satisfies Record<string, { doc: string; needs: readonly string[]; row?: RowTemplate }>;
 export type ListLook = keyof typeof LIST_LOOKS;
@@ -193,7 +198,19 @@ export type ListLook = keyof typeof LIST_LOOKS;
 
 export type FieldType = "text" | "number" | "bool" | "date" | "pictures";
 
-export type RowTemplate = { icon?: string; title?: string; subtitle?: string; detail?: string; checked?: string; toggle?: string };
+export type RowTemplate = {
+  icon?: string;
+  title?: string;
+  subtitle?: string;
+  detail?: string;
+  checked?: string;
+  toggle?: string;
+  /** A colour for the row, as #RRGGBB or a field holding one ({color}). */
+  tint?: string;
+  /** For a timeline: the date field a row starts at, and the one it lasts until. */
+  at?: string;
+  until?: string;
+};
 
 type SourceSpec = {
   doc: string;
@@ -253,7 +270,7 @@ export const SOURCES = {
     title: "Calendar",
     empty: "Nothing on your calendar then.",
     doc: "events from the phone's calendar over a range of days (range: from and days; leave from out for today, so it moves with the date)",
-    fields: { id: "text", title: "text", start: "date", end: "date", allDay: "bool", location: "text", calendar: "text" },
+    fields: { id: "text", title: "text", start: "date", end: "date", allDay: "bool", location: "text", calendar: "text", color: "text" },
     from: "phone",
     look: "rows",
     row: { title: "{title}", subtitle: "{start|day} · {start|time} – {end|time}" },
@@ -445,6 +462,7 @@ export function describeVocabulary(can: Capability = EVERYTHING): string {
     "List looks:",
     ...looks,
     `A list's row template (row: icon, title, subtitle, detail, checked) and its tap and swipe actions may use the source's fields as {field}, or {field|format} with a format of: ${formats.join(", ")}. Leave row, tap and swipe out to get the source's own, listed above; a list stored without them still has them.`,
+    "A row's at and until name date fields ({start}, {end}), for the timeline look; its tint is a colour, #RRGGBB or a field holding one ({color}).",
     "A list of a source that takes a range shows the days in range: from (YYYY-MM-DD; leave it out for today, so it moves with the date) and days (1 to 62). Their day is days 1; this week from today is days 7; a whole month is from its first day with that month's number of days.",
     "Actions, for a button, a menu item, a row's tap, or a swipe (label, optional icon and destructive, and its action). Any action can have confirm: a short question asked before it happens, for anything that can't be taken back.",
     ...actions,
