@@ -1,7 +1,7 @@
 # ROADMAP — Mote
 
-> **Last updated:** 2026-11-15  
-> **Status:** Stage 0 shipped. Stage 1 is code-complete on `main` and waiting for a device test and an upload.
+> **Last updated:** 2026-11-18  
+> **Status:** Stage 0 and Stage 1 shipped. Stage 2 is under way: device tools, memory, routines, multi-device, live calls with OpenAI and Grok, calendar views and timelines.
 
 See `PRD.md` / `DESIGN.md` / `STRATEGY.md` (milestone table lives in `STRATEGY.md`).
 
@@ -9,7 +9,7 @@ See `PRD.md` / `DESIGN.md` / `STRATEGY.md` (milestone table lives in `STRATEGY.m
 
 ## Where we are
 
-On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet uploaded: the whole core loop. You talk (or type), any of four providers answers, and asking for UI puts native components on screen that persist. It works in the simulator; none of it has run on a phone.
+On TestFlight through `2026.11.18.1`: the core loop (talk or type, any of four providers answers, asking for UI puts native components on screen that persist), live calls with OpenAI or Grok, talking over Mote and muting mid-answer, memory, location, routines that run by themselves, web search, pictures and the share sheet, screen sharing, timers and alarms with Live Activities, calendar and reminders with agenda/month/timeline views, a permissions list, and one Mote across a person's devices. What remains in Stage 2 is Gemini Live, self-updating Live Activities, data-bound connections, a wake word and Sign in with Apple.
 
 ---
 
@@ -20,7 +20,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 - [x] Canvas + orb + Safe Mode on the simulator
 - [x] Bundle ID registered
 - [x] ASC app created ("Mote AI")
-- [ ] First TestFlight build
+- [x] First TestFlight build (`2026.11.14.1`)
 
 **Done when:** James installs Mote from TestFlight.
 
@@ -38,7 +38,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 
 ## Stage 2 — Ground zero (M5–M8)
 
-- [ ] Realtime voice engines (OpenAI, xAI, Gemini)
+- [x] Realtime voice engines: OpenAI and Grok live calls (`2026.11.17.3`); Gemini Live to do
 - [x] Device tools: calendar ✓, reminders ✓, alarms/timers ✓, Live Activities ✓ (self-updating ones still to do)
 - [x] Pictures in, and Mote in the share sheet
 - [x] Memory ✓, location ✓, routines ✓ (run by themselves and push the answer; a notification to tap where push isn't available)
@@ -46,7 +46,7 @@ On TestFlight: the blank canvas and orb (`2026.11.14.2`). On `main`, not yet upl
 - [ ] Live Activities that update themselves (the same key; needs a push token per activity)
 - [ ] Wake word for hands-free use
 - [ ] Connections: MCP servers ✓, API-key services, data-bound components
-- [ ] Accounts and multi-device
+- [x] Accounts and multi-device: one Mote across a person's devices via iCloud Keychain (`2026.11.15.6`); Sign in with Apple still open
 
 **Done when:** Mote is the first thing James opens to see his day across services.
 

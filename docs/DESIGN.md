@@ -2,7 +2,7 @@
 
 > **An app that starts as a blank canvas with one orb you talk to, and becomes whatever you ask it to be.**
 
-> **Last updated:** 2026-11-17
+> **Last updated:** 2026-11-18
 
 ## Product vision
 
@@ -104,7 +104,7 @@ Model tools: `set_component` (create or replace by key), `remove_component`, `cl
 | agent component thread | Every turn: role, text, model used, tool calls. Saved from the first word, shown only when asked for. (Lives in the agent component's tables, keyed by `installs.threadId`, instead of a hand-rolled `messages` table.) |
 | `components` | The user's UI tree, one row per component. |
 | `changes` | Undo log for components **and** settings. Everything one request changes shares a batch, so undo reverts the request. |
-| `settings` | Stored values, plus the definition of any setting the person added. Built-ins (`model`, `appearance`, `handsFree`, `speakReplies`, `assistantName`) are defined in `convex/settings.ts` and exist with no UI until requested. Added settings are shown to the model every turn, so they work as preferences. |
+| `settings` | Stored values, plus the definition of any setting the person added. Built-ins (`model`, `appearance`, `handsFree`, `microphone`, `speakReplies`, `voice`, `statusText`, `captions`, `assistantName`, `toolRouting`, `voiceMode`) are defined in `convex/settings.ts` and exist with no UI until requested. Added settings are shown to the model every turn, so they work as preferences. |
 | `connections` | Outside services reached over MCP: name, address, cached tool list, and the token (server-side only, never returned to the app or shown to the model). |
 | `deviceActions` | Queue of tool calls that must run on the phone, with their results. The turn waits on the row; the app watches `device:pending` and answers with `device:complete`. |
 
@@ -124,18 +124,18 @@ Two interchangeable engines behind one "voice engine" setting, so they can be co
 | Engine | How | Providers | When |
 |--------|-----|-----------|------|
 | **Pipeline** | on-device speech recognition → any text model → speech synthesis (a neural voice streamed from the server a sentence at a time; the phone's own synthesizer when that fails or is chosen) | all four | built; makes model comparisons like-for-like |
-| **Realtime** | speech-to-speech session straight from the phone, using a short-lived token minted by Convex; tool calls forwarded to the same Convex executor | OpenAI Realtime (WebRTC), xAI Voice Agent API (WebSocket), Gemini Live (native audio) | after the pipeline works |
+| **Realtime** | speech-to-speech session straight from the phone, using a short-lived token minted by Convex; tool calls forwarded to the same Convex executor | OpenAI Realtime (WebSocket) and xAI Voice Agent API (WebSocket), shipped in `2026.11.17.3` as live calls behind the `voiceMode` setting; Gemini Live (native audio) still to do | built; OpenAI and Grok verified against the providers from a Mac and in the simulator |
 
 The orb is the pipeline's only display. Each phase has one look that never varies (ring at rest, ball of dots listening, orbiting dots thinking, ribbon speaking), it moves with the loudness of whoever is talking, and a caption underneath names the phase until the person turns it off. A second caption shows Mote's own words as they are spoken (or the whole reply when speech is off), because an answer that can only be heard, or only found in a history panel, is easy to miss. This came from the first device test: with a different shape on every tap and no words, the states could not be learned.
 
-As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, so Claude models run through the pipeline engine. Token lifetimes, Gemini's API version for ephemeral tokens and its synchronous-only function calling were reported by secondary sources; confirm against official docs when building the realtime engine.
+As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, so Claude models run through the pipeline engine. Gemini Live remains the only realtime engine not yet built.
 
 ## Connections (later milestones)
 
 - **MCP servers** are called from Convex. Built: a connection is added by touch in Safe Mode (name, address, optional token), its tools are listed once and cached, and they join the model's tools. Adding one is deliberately **not** a conversation, because a token must never be spoken or typed into a chat; the model points people to Safe Mode. Planned: a connection's data as a `source` components can bind to, and plain API-key services.
 - Addresses must be public `https`; the server refuses localhost and private ranges, since it is the one making the request.
 - What a service returns is treated as information, not instructions, and is clipped before it reaches the model.
-- **iOS integrations** run on the phone as device tools. Built: calendar and reminders via EventKit (read, create, change, move, delete, tick off; any calendar or list by name); timers and alarms via AlarmKit, delivered as a notification instead when the person refuses alarms. Live Activities via ActivityKit: a running timer gets one, and the person can ask for others (a title, a line, an icon, and a countdown or a percentage). They change only when the person tells Mote, since there is no push path yet.
+- **iOS integrations** run on the phone as device tools. Built: calendar and reminders via EventKit (read, create, change, move, delete, tick off; any calendar or list by name; agenda, month and day-timeline views, with a temporary panel that can be shown again from the conversation history); timers and alarms via AlarmKit, delivered as a notification instead when the person refuses alarms. Live Activities via ActivityKit: a running timer gets one, and the person can ask for others (a title, a line, an icon, and a countdown or a percentage). They change only when the person tells Mote, since there is no push path yet. A `permissions` source lists every permission Mote uses with a switch, and a `microphone` setting stops Mote hearing anything without ending a conversation or call.
 - **Pictures** reach Mote two ways: attached in the app (a photo button on a text field, or a button that sends one, both added only when asked for) and shared from another app through the share sheet, which also takes links and text and shows the reply in place. The app shrinks a picture before upload; the server stores it against the install and hands the model its address.
 - **Seeing the screen.** The person can start a system screen broadcast to Mote and then talk to it from any app. A broadcast extension holds the latest frame; when a question is asked, that one frame is uploaded and sent with it. Mote never watches continuously, and can't act on the phone. For the conversation to continue with Mote minimized, the app holds one audio session open and keeps the microphone on for as long as sharing lasts.
 - **Web search** is one ordinary tool on the server (`convex/search.ts`), not each provider's built-in search, so a conversation can change model mid-way; only the plain-text answer is stored.
@@ -160,4 +160,4 @@ As of 2026-11, a web check found no first-party Anthropic speech-to-speech API, 
 - Which parts to add next. Real requests the vocabulary couldn't express (issues labelled `from-mote`) say which general parts are missing, not which features to add.
 - Whether Jev should pick each turn's tools and instructions (the `toolRouting` setting; compare with `npx convex run route:report`). With every tool on, the instructions are the same from message to message and are cached; with Jev picking they vary, which costs cache hits.
 - The current layout and settings are sent in full each turn, after the stable part of the prompt. Fine at 40 components; revisit with prompt caching once turns are streamed.
-- Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate).
+- Barge-in and end-of-speech detection in the pipeline engine (a Jev candidate). Barge-in and talking over Mote shipped in `2026.11.17.3` on one echo-cancelled audio engine; end-of-speech is still a fixed pause.

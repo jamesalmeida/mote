@@ -2,7 +2,7 @@
 
 > Engineering mental model + traps. Product: `DESIGN.md`. Visual: `DESIGN_LANGUAGE.md`. Start: `CLAUDE.md`.
 
-> **Last updated:** 2026-11-17
+> **Last updated:** 2026-11-18
 
 ## One-paragraph mental model
 
@@ -66,7 +66,7 @@ phone:   tool call → device.askPhone queues a deviceActions row and polls → 
 | `Mote/Services/CanvasStore.swift` | The screen as data: live query, disk cache, setting reads, optimistic setting writes. |
 | `Mote/Services/MoteConvex.swift` | WebSocket client; `live(path)` turns a JSON-string query into a decoded stream. |
 | `Mote/Features/Components/` | Renderer: `SlotsOverlay` (layout), `ComponentView` (one part, recursing into stacks), `SettingControl` (any control bound to a setting), `CanvasActions` (the six actions and the commands) + `PanelRouter`, `Vocabulary` (what this build can draw, sent with each turn). |
-| `Mote/Features/Panels/` | `PanelView` (a panel: top bar, sections, lists, rows), `SourceList` (any source in any look, with tap and swipe), `DrawerOverlay` (panels that slide in from a side). |
+| `Mote/Features/Panels/` | `PanelView` (a panel: top bar, sections, lists, rows), `SourceList` (any source in any look, with tap and swipe), `TimelineLook` (hours, timed blocks with tints, overlaps, all-day rows and a now line; `TimelineLayout` is pure and tested), `DrawerOverlay` (panels that slide in from a side). |
 | `Mote/Services/Sources.swift` | One provider per list source: live server queries (chat, memories), the phone (calendar, reminders, alarms) and the canvas (settings, models), all as rows of named fields. |
 | `Mote/Services/RealtimeCall.swift` | A live speech-to-speech call (OpenAI or Grok, same protocol): WebSocket, microphone out, voice in, `ask_mote` handed to `turns:fromCall`. |
 | `convex/realtime.ts` | Starts a live call: mints the provider's short-lived key and writes the session; saves what was said (`note`). |

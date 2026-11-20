@@ -4,7 +4,7 @@
 
 On first launch Mote is an empty screen and an orb you talk to. You ask for the things you want to see, such as a menu with your chat history, a settings button or a text field, and they appear, are saved, and come back next launch. Each person's Mote ends up unique, and over time it becomes their one dashboard for every service they use.
 
-> **Status:** On TestFlight (`2026.11.15.6`): talk or type, any of four AI providers answers in a natural voice, and asking for UI puts native components on screen that persist. Also memory, location, routines that run by themselves, web search, pictures and the camera, the share sheet, screen sharing, timers and alarms with Live Activities, calendar and reminders, and outside services over MCP — see [`docs/DESIGN.md`](docs/DESIGN.md).
+> **Status:** On TestFlight (`2026.11.18.1`): talk or type, any of four AI providers answers in a natural voice, and asking for UI puts native components on screen that persist. Also live calls with OpenAI or Grok, talking over Mote and muting mid-answer, memory, location, routines that run by themselves, web search, pictures and the camera, the share sheet, screen sharing, timers and alarms with Live Activities, calendar and reminders (agenda, month and day-timeline views), a permissions list, one Mote across your devices, and outside services over MCP — see [`docs/DESIGN.md`](docs/DESIGN.md).
 
 **Bundle ID:** `com.gsv.mote`
 
