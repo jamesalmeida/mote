@@ -1,6 +1,6 @@
 # Mote Progress Tracker
 
-> **Last updated:** 2026-11-17
+> **Last updated:** 2026-11-18
 
 > Bundle ID: `com.gsv.mote`
 
@@ -12,13 +12,13 @@
 |---|---|---|
 | M0 | Foundation + archive script | ✅ |
 | M1 | First TestFlight | ✅ |
-| M2 | Talk | 🟡 works on a device (James, build .3); neural voice and reworked orb shipped in `2026.11.15.1`, awaiting a listen |
-| M3 | Build | ✅ shipped; drawers in `2026.11.15.1` |
-| M4 | Grow | 🟡 everything except Jev triage |
-| M5 | Realtime voice | ⏳ |
-| M6 | Device tools | 🟡 calendar and reminders (full editing), timers and alarms (AlarmKit confirmed on a device), Live Activities; the last two changes await a device check in `2026.11.15.2` |
+| M2 | Talk | 🟡 works on a device (James, build .3); neural voice, live calls with OpenAI and Grok, talking over Mote and mute shipped |
+| M3 | Build | ✅ shipped; general parts, calendar and timeline looks, temporary panels and permissions in `2026.11.17.1`–`2026.11.18.1` |
+| M4 | Grow | ✅ shipped; Jev triage is the `toolRouting` setting (`all` or `jev`), with tool picks recorded and compared |
+| M5 | Realtime voice | 🟡 OpenAI and Grok live calls shipped in `2026.11.17.3`; Gemini Live still to do |
+| M6 | Device tools | 🟡 calendar and reminders (full editing, agenda/month/timeline views), timers and alarms (AlarmKit confirmed on a device), Live Activities, permissions list |
 | M7 | Connections | 🟡 MCP over HTTP works; no data-bound components yet |
-| M8 | Accounts | ⏳ |
+| M8 | Accounts | 🟡 one Mote across a person's devices via iCloud Keychain (`2026.11.15.6`); Sign in with Apple pending |
 
 **Legend:** ✅ done · 🟡 in progress · ⏳ pending
 
@@ -37,7 +37,7 @@
 
 ## M1 — First TestFlight
 
-_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet), `2026.11.15.3` (camera, screen sharing with conversation from other apps), `2026.11.15.4` (screen-sharing crash and background silence fixed, event log), `2026.11.15.5` (memory, location, routines that run by themselves and push the answer, memories and settings shared across devices, Jev in front of every turn, screen-sharing fixes)._
+_Shipped: `2026.11.14.1` (first build), `2026.11.14.2` (universal: iPad + iPhone Duo), `2026.11.14.3` (talk, build, settings, calendar and reminders, connections), `2026.11.15.1` (natural voice, captioned orb, web search, timers and alarms, drawers), `2026.11.15.2` (Live Activities, calendar and reminder editing, captions of replies, keyboard fix, pictures, share sheet), `2026.11.15.3` (camera, screen sharing with conversation from other apps), `2026.11.15.4` (screen-sharing crash and background silence fixed, event log), `2026.11.15.5` (memory, location, routines that run by themselves and push the answer, memories and settings shared across devices, Jev in front of every turn, screen-sharing fixes), `2026.11.15.6` (one Mote across a person's devices, memories list, chat export, requests passed on), `2026.11.17.1` (component vocabulary as general parts, prompt caching), `2026.11.17.2` (permissions list, icon toggle, rows centred on the orb, issues filed on request), `2026.11.17.3` (live calls with OpenAI or Grok, talking over Mote, muting mid-answer, wide-screen layouts), `2026.11.17.4` (calendar views, temporary panels shown again from history, microphone setting, one voice on calls), `2026.11.18.1` (day timeline)._
 
 - [x] Initial commit `9b60143`; private GitHub repo `jamesalmeida/mote`
 - [x] Register App ID `com.gsv.mote` (name "Mote", registered 2026-11-14 via ASC API; no capabilities enabled yet)
